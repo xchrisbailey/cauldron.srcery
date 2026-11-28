@@ -122,6 +122,16 @@ struct RecipesRoot: View {
     .onDisappear {
       if let presentation = distilling { sharing?.importClosed(presentation.id) }
     }
+    // A foldable iPhone that opens or closes keeps the recipe it had open: the list's
+    // selection becomes the pushed page, and the pushed page becomes the selection.
+    .onChange(of: sideBySide) { _, beside in
+      if beside {
+        selection = path.last
+        path = []
+      } else {
+        path = selection.map { [$0] } ?? []
+      }
+    }
     #if os(macOS)
       .focusedSceneValue(
         \.libraryCommands,

@@ -2,8 +2,13 @@ import CauldronKit
 import SwiftData
 import SwiftUI
 
-/// The app's frame: a tab bar on iPhone, and a sidebar next to the section on a Mac or an iPad.
+/// The app's frame: tabs on iPhone and iPad, and a sidebar next to the section on a Mac.
 /// The selection lives here, so a window that changes size keeps its place.
+///
+/// On iPhone and iPad the tabs are one `TabView` whatever the width. It draws a tab bar in a
+/// compact width and offers a sidebar in a regular one, without rebuilding the sections. A
+/// foldable iPhone changes width when it opens or closes, and swapping the whole frame then
+/// would close an open recipe, a sheet or brew mode.
 struct AppShell: View {
   @State private var destination = AppDestination.recipes
   /// Counts the links that asked for today's diary. The tracker is rebuilt on each, so it comes
@@ -13,16 +18,17 @@ struct AppShell: View {
   @Environment(SyncStatusModel.self) private var sync
   @Environment(SharedImportQueue.self) private var sharing: SharedImportQueue?
   #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    /// Brew mode covers the whole app from here, so it stays open when the width changes.
+    @State private var brew = BrewLauncher()
   #endif
 
   var body: some View {
     Group {
-      if usesTabBar {
+      #if os(iOS)
         tabs
-      } else {
+      #else
         sidebar
-      }
+      #endif
     }
     .safeAreaInset(edge: .top, spacing: 0) {
       VStack {
@@ -33,6 +39,12 @@ struct AppShell: View {
       }
     }
     .background(Brand.Colors.base.ignoresSafeArea())
+    #if os(iOS)
+      .environment(brew)
+      .fullScreenCover(item: $brew.session) { session in
+        BrewScreen(model: session.model, recipe: session.recipe, onClose: { brew.session = nil })
+      }
+    #endif
     // Something shared to Cauldron opens its import in Recipes.
     .onChange(of: sharing?.readyToOpen ?? false, initial: true) { _, ready in
       if ready { destination = .recipes }
@@ -58,69 +70,51 @@ struct AppShell: View {
     }
   }
 
-  private var usesTabBar: Bool {
-    #if os(iOS)
-      horizontalSizeClass == .compact
-    #else
-      false
-    #endif
-  }
-
-  private var tabs: some View {
-    TabView(selection: $destination) {
-      ForEach(AppDestination.allCases) { destination in
-        Tab(value: destination) {
-          AppDestinationView(destination: destination, visit: visit(of: destination))
-        } label: {
-          AppDestinationLabel(destination: destination)
-        }
-      }
-    }
-  }
-
-  /// On iPad the selected row is drawn here, `magic` with `base` text, rather than left to the
-  /// system. The system's own fill is the accent while the list has focus and a dim grey when it
-  /// doesn't (focus is in the detail), and `base` text is unreadable on the grey. This fill is the
-  /// same in every focus state, in both appearances. The Mac keeps the system highlight.
-  private func sidebarRow(_ row: AppDestination) -> some View {
-    let label = AppDestinationLabel(destination: row)
-    #if os(iOS)
-      let selected = destination == row
-      return
-        label
-        .foregroundStyle(selected ? Brand.Colors.base : Brand.Colors.ink)
-        .tag(row)
-        .listRowBackground(
-          Capsule().fill(selected ? Brand.Colors.magic : Color.clear).padding(.horizontal, 8))
-    #else
-      return label.tag(row)
-    #endif
-  }
-
-  private var sidebar: some View {
-    // `List` selection is optional; a deselect keeps the current destination.
-    let selection = Binding<AppDestination?>(
-      get: { destination },
-      set: { if let next = $0 { destination = next } })
-    return NavigationSplitView {
-      List(selection: selection) {
-        Section {
-          ForEach(AppDestination.sections) { section in
-            sidebarRow(section)
+  #if os(iOS)
+    private var tabs: some View {
+      TabView(selection: $destination) {
+        ForEach(AppDestination.allCases) { destination in
+          Tab(value: destination) {
+            AppDestinationView(destination: destination, visit: visit(of: destination))
+          } label: {
+            AppDestinationLabel(destination: destination)
           }
         }
-        Section {
-          sidebarRow(.settings)
-        }
       }
-      .listStyle(.sidebar)
-      .scrollContentBackground(.hidden)
-      .background(Brand.Colors.mantle)
-      .navigationTitle(Copy.ui.appName.text)
-    } detail: {
-      AppDestinationView(destination: destination, visit: visit(of: destination))
+      .tabViewStyle(.sidebarAdaptable)
     }
-  }
+  #endif
+
+  #if os(macOS)
+    private func sidebarRow(_ row: AppDestination) -> some View {
+      AppDestinationLabel(destination: row).tag(row)
+    }
+
+    private var sidebar: some View {
+      // `List` selection is optional; a deselect keeps the current destination.
+      let selection = Binding<AppDestination?>(
+        get: { destination },
+        set: { if let next = $0 { destination = next } })
+      return NavigationSplitView {
+        List(selection: selection) {
+          Section {
+            ForEach(AppDestination.sections) { section in
+              sidebarRow(section)
+            }
+          }
+          Section {
+            sidebarRow(.settings)
+          }
+        }
+        .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
+        .background(Brand.Colors.mantle)
+        .navigationTitle(Copy.ui.appName.text)
+      } detail: {
+        AppDestinationView(destination: destination, visit: visit(of: destination))
+      }
+    }
+  #endif
 
   private func visit(of destination: AppDestination) -> Int {
     destination == .tracker ? trackerVisits : 0

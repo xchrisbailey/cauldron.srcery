@@ -17,19 +17,31 @@ struct BrewScreen: View {
   @State private var logging = false
   @State private var editing = false
   @ScaledMetric(relativeTo: .title) private var stepSize: CGFloat = 24
+  /// Whether the screen is wide enough for the step and what it needs side by side.
+  @State private var wide = false
+
+  /// From this width the step's text and its ingredients and timer sit in two columns: an open
+  /// foldable iPhone, an iPad, a wide Mac window. Two equal columns put the gap where a
+  /// foldable's crease is, so no line of the step runs across it.
+  static let twoColumnWidth: CGFloat = 760
+  static let gutter: CGFloat = 48
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       header
       progressBar
       if model.hasSteps {
-        ScrollView {
-          VStack(alignment: .leading, spacing: 24) {
-            stepBody
+        if twoColumns {
+          HStack(alignment: .top, spacing: Self.gutter) {
+            column { stepText }
+            column { stepAids }
           }
-          .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+          column {
+            stepText
+            stepAids
+          }
         }
-        .scrollIndicators(.hidden)
         otherTimers
         controls
       } else {
@@ -48,8 +60,13 @@ struct BrewScreen: View {
     }
     .padding(.horizontal, 20)
     .padding(.vertical, 18)
-    .frame(maxWidth: 680, maxHeight: .infinity, alignment: .top)
+    .frame(maxWidth: wide ? 1200 : 680, maxHeight: .infinity, alignment: .top)
     .frame(maxWidth: .infinity)
+    .onGeometryChange(for: Bool.self) { proxy in
+      proxy.size.width >= Self.twoColumnWidth
+    } action: {
+      wide = $0
+    }
     .background(Brand.Colors.base.ignoresSafeArea())
     .foregroundStyle(Brand.Colors.ink)
     .task {
@@ -119,8 +136,25 @@ struct BrewScreen: View {
 
   // MARK: The step
 
+  /// Two columns only when the step has something to put in the second.
+  private var twoColumns: Bool {
+    wide && (model.timerSeconds != nil || !model.plan.ingredients(for: model.index).isEmpty)
+  }
+
+  /// One scrolling column of the step.
+  private func column(@ViewBuilder _ content: () -> some View) -> some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 24) {
+        content()
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .scrollIndicators(.hidden)
+  }
+
+  /// The step's section and its text.
   @ViewBuilder
-  private var stepBody: some View {
+  private var stepText: some View {
     if let step = model.step {
       if let section = step.section, !section.isEmpty {
         Text(verbatim: section)
@@ -135,6 +169,13 @@ struct BrewScreen: View {
             verbatim: Copy.display.accessibleStep(
               Copy.brewing.stepOf(model.index + 1, model.plan.count).text, text: step.text
             ).text))
+    }
+  }
+
+  /// What the step needs: its ingredients and its timer.
+  @ViewBuilder
+  private var stepAids: some View {
+    if model.step != nil {
       let ingredients = model.plan.ingredients(for: model.index)
       if !ingredients.isEmpty {
         VStack(alignment: .leading, spacing: 8) {

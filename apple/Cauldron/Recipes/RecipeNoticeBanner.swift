@@ -23,9 +23,7 @@ struct RecipeNoticeBanner: View {
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 4)
-    .background(Brand.Colors.mantle, in: RoundedRectangle(cornerRadius: 12))
-    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Brand.Colors.surface1, lineWidth: 1))
-    .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
+    .brandFloatingGlass(in: BrandGlassShape.notice, interactive: true)
     .accessibilityElement(children: .contain)
   }
 }
