@@ -25,3 +25,16 @@ struct BrewSession: Identifiable {
     return make(recipe: recipe, scale: scale, context: context)
   }
 }
+
+#if os(iOS)
+  import Observation
+
+  /// Where brew mode opens from on iPhone and iPad. The shell owns it and covers the whole app
+  /// with the brew it holds, so the brew survives the recipe's page being rebuilt, as it is when
+  /// a foldable iPhone opens or closes and the library and the recipe move side by side.
+  @MainActor
+  @Observable
+  final class BrewLauncher {
+    var session: BrewSession?
+  }
+#endif
