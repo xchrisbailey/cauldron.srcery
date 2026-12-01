@@ -6,7 +6,7 @@ IOS_SIMULATOR ?= platform=iOS Simulator,name=iPhone 17,OS=27.0
 PLATFORM ?= macos
 CONFIGURATION ?= Debug
 
-.PHONY: ready format lint lint-store lint-buttons lint-copy lint-project test test-kit test-app test-mac test-ios build project test-focused tooling-test setup-hooks workflow-status release-build release-preflight
+.PHONY: ready format lint lint-store lint-buttons lint-colors lint-copy lint-project test test-kit test-app test-mac test-ios build project test-focused tooling-test setup-hooks workflow-status release-build release-preflight
 
 ## standard readiness; Mac UI automation is opt-in (docs/native/ui-evidence.md)
 ready:
@@ -17,7 +17,7 @@ format:
 	swift format format --in-place --recursive --parallel $(SWIFT_SOURCES)
 
 ## fail on anything `make format` would change, and on lint rules
-lint: lint-store lint-buttons lint-copy lint-project
+lint: lint-store lint-buttons lint-colors lint-copy lint-project
 	swift format lint --strict --recursive --parallel $(SWIFT_SOURCES)
 
 ## Only CauldronStore may open a store. A container made anywhere else can land on
@@ -30,6 +30,11 @@ lint-store:
 ## fill, so the text disappears. Use `.brandProminent` instead.
 lint-buttons:
 	python3 -B ../tools/hooks.py lint-native --policy buttons
+
+## Bedrock tokens only (AGENTS.md B1): no raw colours, system colours or Palette ramps outside
+## Shared/BrandColors.swift.
+lint-colors:
+	python3 -B ../tools/hooks.py lint-native --policy colors
 
 ## SwiftSyntax parses app view expressions so only visible literal copy is caught.
 lint-copy:

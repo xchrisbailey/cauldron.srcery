@@ -6,7 +6,7 @@ extension View {
   /// and over a narrow column only as wide as the column. Does nothing on iPhone and iPad.
   func brandWindowToolbar() -> some View {
     #if os(macOS)
-      toolbarBackground(Brand.Colors.base, for: .windowToolbar)
+      toolbarBackground(Brand.Colors.bg, for: .windowToolbar)
         .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
     #else
       self

@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronImports
 import CauldronKit
 import SwiftUI
@@ -20,8 +21,8 @@ struct IngredientFixView: View {
             Text(verbatim: Copy.editor.fix.text)
           }
           .buttonStyle(.borderless)
-          .brandText(.control)
-          .tint(Brand.Colors.magic)
+          .bedrockType(.callout)
+          .tint(Brand.Colors.primary)
           .accessibilityLabel(Text(verbatim: Copy.editor.fixLine(row.text).text))
           .accessibilityAddTraits(open ? .isSelected : [])
         }
@@ -56,7 +57,7 @@ private struct IngredientFixFields: View {
       FlowLayout(spacing: 10) {
         field(Copy.editor.quantity) {
           TextField("", text: quantityBinding)
-            .brandText(.quantity)
+            .bedrockType(.code)
             #if os(iOS)
               .keyboardType(.numbersAndPunctuation)
             #endif
@@ -74,30 +75,30 @@ private struct IngredientFixFields: View {
           }
           .labelsHidden()
           .pickerStyle(.menu)
-          .tint(Brand.Colors.magic)
+          .tint(Brand.Colors.primary)
           .frame(width: 130, alignment: .leading)
         }
         field(Copy.editor.item) {
           TextField("", text: itemBinding)
-            .brandText(.body)
+            .bedrockType(.body)
             .frame(width: 170)
         }
         field(Copy.editor.note) {
           TextField("", text: noteBinding)
-            .brandText(.body)
+            .bedrockType(.body)
             .frame(width: 170)
         }
       }
       if quantityInvalid {
         Text(verbatim: Copy.editor.badQuantity.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.heat)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.dangerText)
       }
       HStack {
         Toggle(isOn: optionalBinding) {
-          Text(verbatim: Copy.editor.optional.text).brandText(.control)
+          Text(verbatim: Copy.editor.optional.text).bedrockType(.callout)
         }
-        .tint(Brand.Colors.magic)
+        .tint(Brand.Colors.primary)
         .fixedSize()
         Spacer(minLength: 8)
         if row?.corrected == true {
@@ -110,13 +111,13 @@ private struct IngredientFixFields: View {
             Text(verbatim: Copy.editor.resetLine.text)
           }
           .buttonStyle(.borderless)
-          .brandText(.control)
-          .tint(Brand.Colors.magic)
+          .bedrockType(.callout)
+          .tint(Brand.Colors.primary)
         }
       }
     }
     .padding(10)
-    .background(Brand.Colors.crust, in: RoundedRectangle(cornerRadius: 10))
+    .background(Brand.Colors.bgMuted, in: RoundedRectangle(cornerRadius: 10))
   }
 
   /// A labelled box for one field, drawn on `surface0`.
@@ -125,13 +126,13 @@ private struct IngredientFixFields: View {
   {
     VStack(alignment: .leading, spacing: 4) {
       Text(verbatim: label.text)
-        .brandText(.control)
-        .foregroundStyle(Brand.Colors.subtext)
+        .bedrockType(.callout)
+        .foregroundStyle(Brand.Colors.textMuted)
       content()
         .textFieldStyle(.plain)
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .background(Brand.Colors.surface0, in: RoundedRectangle(cornerRadius: 8))
+        .background(Brand.Colors.bgSubtle, in: RoundedRectangle(cornerRadius: 8))
         .accessibilityLabel(Text(verbatim: label.text))
     }
   }

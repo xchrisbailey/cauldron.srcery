@@ -167,15 +167,10 @@ targets:
     sources:
       - CauldronWidgets
       - Shared
-      # The brand colours. As in the app, a synced folder alone gets no Resources phase, so the
-      # catalogue is named as a resource.
-      - path: Shared/Brand.xcassets
-        buildPhase: resources
     dependencies:
       - package: CauldronKit
       - package: Bedrock
-    # Outside the synced folders: the Resources phase the brand catalogue needs would bundle an
-    # Info.plist found in one as a resource as well.
+    # Outside the synced folders, so it is never bundled as a resource.
     info:
       path: Config/CauldronWidgets-Info.plist
       properties:
@@ -203,9 +198,6 @@ targets:
       - CauldronShare
       - Shared
       - ShareSheet
-      # The brand colours the confirmation draws with, named as a resource as the widget's are.
-      - path: Shared/Brand.xcassets
-        buildPhase: resources
     dependencies:
       - package: CauldronKit
       - package: Bedrock

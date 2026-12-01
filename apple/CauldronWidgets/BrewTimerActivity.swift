@@ -1,18 +1,23 @@
 #if os(iOS)
   import ActivityKit
+  import Bedrock
   import CauldronKit
   import SwiftUI
   import WidgetKit
 
   /// The Lock Screen and Dynamic Island views for a step timer. They only draw what the app put
   /// in `BrewTimerAttributes`: the countdown is the system's own `Text(timerInterval:)`, which
-  /// keeps counting with the app suspended. The brand's colours and Geist Mono live in the app
-  /// target, so these use system colours and the monospaced system face for now.
+  /// keeps counting with the app suspended. Colours are Bedrock's, through `Brand.Colors`; Geist
+  /// is bundled only in the app, so the extension uses Bedrock's system font set, with the
+  /// countdown in its monospaced face.
   struct BrewTimerActivity: Widget {
     var body: some WidgetConfiguration {
       ActivityConfiguration(for: BrewTimerAttributes.self) { context in
         BrewTimerLockScreen(attributes: context.attributes, state: context.state)
-          .padding(16)
+          .padding(Space.s4)
+          .foregroundStyle(Brand.Colors.text)
+          .activityBackgroundTint(Brand.Colors.bgSurface)
+          .activitySystemActionForegroundColor(Brand.Colors.primary)
       } dynamicIsland: { context in
         DynamicIsland {
           DynamicIslandExpandedRegion(.leading) {
@@ -26,13 +31,13 @@
             BrewTimerProgress(attributes: context.attributes, state: context.state)
           }
         } compactLeading: {
-          Image(systemName: "timer").foregroundStyle(.orange)
+          Image(systemName: "timer").foregroundStyle(Brand.Colors.primary)
         } compactTrailing: {
           BrewTimerCountdown(state: context.state)
             .font(.system(.footnote, design: .monospaced, weight: .semibold))
             .frame(maxWidth: 52)
         } minimal: {
-          Image(systemName: "timer").foregroundStyle(.orange)
+          Image(systemName: "timer").foregroundStyle(Brand.Colors.primary)
         }
       }
     }
@@ -43,12 +48,12 @@
     let state: BrewTimerAttributes.ContentState
 
     var body: some View {
-      VStack(alignment: .leading, spacing: 10) {
+      VStack(alignment: .leading, spacing: Space.s3) {
         HStack(alignment: .firstTextBaseline) {
           BrewTimerTitle(attributes: attributes)
           Spacer()
           BrewTimerCountdown(state: state)
-            .font(.system(size: 34, weight: .semibold, design: .monospaced))
+            .font(.system(.largeTitle, design: .monospaced, weight: .semibold))
         }
         BrewTimerProgress(attributes: attributes, state: state)
       }
@@ -60,13 +65,13 @@
     let attributes: BrewTimerAttributes
 
     var body: some View {
-      VStack(alignment: .leading, spacing: 2) {
+      VStack(alignment: .leading, spacing: Space.s1) {
         Text(verbatim: attributes.recipeTitle)
-          .font(.headline)
+          .bedrockType(.title3)
           .lineLimit(1)
         Text(verbatim: attributes.label)
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.textMuted)
       }
     }
   }
@@ -78,14 +83,14 @@
     var body: some View {
       if state.finished {
         Text(verbatim: Copy.brewing.timeUp.text)
-          .foregroundStyle(.orange)
+          .foregroundStyle(Brand.Colors.dangerText)
       } else if let endsAt = state.endsAt {
         Text(timerInterval: Date.now...max(endsAt, Date.now), countsDown: true)
           .monospacedDigit()
       } else {
         Text(Duration.seconds(state.remainingSeconds), format: .time(pattern: .minuteSecond))
           .monospacedDigit()
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Brand.Colors.textMuted)
       }
     }
   }
@@ -102,18 +107,19 @@
         } currentValueLabel: {
           EmptyView()
         }
-        .tint(.orange)
+        .tint(Brand.Colors.primary)
       } else if state.finished {
-        ProgressView(value: 1).tint(.orange)
+        // Time up is a state, so it takes `danger`.
+        ProgressView(value: 1).tint(Brand.Colors.danger)
       } else {
         HStack {
           ProgressView(
             value: Double(state.remainingSeconds), total: Double(max(1, attributes.totalSeconds))
           )
-          .tint(.secondary)
+          .tint(Brand.Colors.textMuted)
           Text(verbatim: Copy.brewMode.paused.text)
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .bedrockType(.caption)
+            .foregroundStyle(Brand.Colors.textMuted)
         }
       }
     }

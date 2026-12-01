@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronImports
 import CauldronKit
 import SwiftData
@@ -30,8 +31,8 @@ struct RecipeEditorForm: View {
           HStack(alignment: .firstTextBaseline) {
             if let keptNote {
               Text(verbatim: keptNote.text)
-                .brandText(.control)
-                .foregroundStyle(Brand.Colors.subtext)
+                .bedrockType(.callout)
+                .foregroundStyle(Brand.Colors.textMuted)
             }
             Spacer(minLength: 8)
             if let onStartOver {
@@ -39,28 +40,28 @@ struct RecipeEditorForm: View {
                 Text(verbatim: Copy.editor.startOver.text)
               }
               .buttonStyle(.borderless)
-              .brandText(.control)
-              .tint(Brand.Colors.magic)
+              .bedrockType(.callout)
+              .tint(Brand.Colors.primary)
             }
           }
         }
-        .listRowBackground(Brand.Colors.mantle)
+        .listRowBackground(Brand.Colors.bgSurface)
       }
       if showsSummary, let errors, !errors.isEmpty {
         Section {
           Text(verbatim: Copy.editor.fixErrors.text)
-            .brandText(.control)
-            .foregroundStyle(Brand.Colors.heat)
+            .bedrockType(.callout)
+            .foregroundStyle(Brand.Colors.dangerText)
         }
-        .listRowBackground(Brand.Colors.mantle)
+        .listRowBackground(Brand.Colors.bgSurface)
       }
       if couldntSave {
         Section {
           Text(verbatim: Copy.editor.couldntSave.text)
-            .brandText(.control)
-            .foregroundStyle(Brand.Colors.heat)
+            .bedrockType(.callout)
+            .foregroundStyle(Brand.Colors.dangerText)
         }
-        .listRowBackground(Brand.Colors.mantle)
+        .listRowBackground(Brand.Colors.bgSurface)
       }
 
       if let imported = draft.imported {
@@ -80,7 +81,7 @@ struct RecipeEditorForm: View {
           focus: focus, field: .summary,
           axis: .vertical, flagged: draft.review.contains(.description))
       }
-      .listRowBackground(Brand.Colors.mantle)
+      .listRowBackground(Brand.Colors.bgSurface)
 
       Section {
         EditorField(
@@ -101,7 +102,7 @@ struct RecipeEditorForm: View {
           numeric: true,
           flagged: draft.review.contains(.totalMinutes))
       }
-      .listRowBackground(Brand.Colors.mantle)
+      .listRowBackground(Brand.Colors.bgSurface)
 
       RecipeTagsSection(
         draft: $draft, error: errors?[.tags], flagged: draft.review.contains(.tags))
@@ -112,7 +113,7 @@ struct RecipeEditorForm: View {
           focus: focus, field: .sourceURL,
           url: true, flagged: draft.review.contains(.sourceUrl))
       }
-      .listRowBackground(Brand.Colors.mantle)
+      .listRowBackground(Brand.Colors.bgSurface)
 
       RecipeIngredientsSection(draft: $draft, recipe: recipe, errors: errors)
       RecipeStepsSection(draft: $draft, recipe: recipe, errors: errors)
@@ -123,7 +124,7 @@ struct RecipeEditorForm: View {
           field: .notes, axis: .vertical,
           flagged: draft.review.contains(.notes))
       }
-      .listRowBackground(Brand.Colors.mantle)
+      .listRowBackground(Brand.Colors.bgSurface)
     }
     // A List, not a Form: on a Mac a Form lays a field out as a value to the right of a label.
     #if os(iOS)
@@ -136,8 +137,8 @@ struct RecipeEditorForm: View {
       .environment(\.editMode, .constant(.active))
     #endif
     .scrollContentBackground(.hidden)
-    .background(Brand.Colors.base)
-    .foregroundStyle(Brand.Colors.ink)
+    .background(Brand.Colors.bg)
+    .foregroundStyle(Brand.Colors.text)
   }
 }
 
@@ -162,15 +163,15 @@ struct EditorField: View {
     VStack(alignment: .leading, spacing: 4) {
       HStack(spacing: 6) {
         Text(verbatim: label.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.subtext)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.textMuted)
         if flagged { FlagNote() }
       }
       tracked(entry)
         .textFieldStyle(.plain)
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .brandText(mono ? .quantity : .body)
+        .bedrockType(mono ? .code : .body)
         #if os(iOS)
           .keyboardType(numeric ? .numberPad : url ? .URL : .default)
           .textInputAutocapitalization(url ? .never : nil)
@@ -179,8 +180,8 @@ struct EditorField: View {
         .accessibilityLabel(Text(verbatim: label.text))
       if let error {
         Text(verbatim: error.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.heat)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.dangerText)
       }
     }
     .flagged(flagged)
@@ -219,21 +220,21 @@ struct FlagNote: View {
       verbatim: Copy.display.withLabelAndDetail(Copy.editor.needsALook.text, detail: detail?.text)
         .text
     )
-    .brandText(.control)
-    .foregroundStyle(Brand.Colors.tips)
+    .bedrockType(.callout)
+    .foregroundStyle(Brand.Colors.warningText)
   }
 }
 
 extension View {
-  /// The Tips colour around a field an importer wasn't sure of (`flagged` in the web editor).
+  /// The warning wash around a field an importer wasn't sure of (`flagged` in the web editor).
   func flagged(_ on: Bool) -> some View {
-    padding(on ? 8 : 0)
+    padding(on ? Space.s2 : 0)
       .background(
-        Brand.Colors.tips.opacity(on ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 12)
+        on ? Brand.Colors.warningSubtle : .clear, in: RoundedRectangle(cornerRadius: Radius.md)
       )
       .overlay(
-        RoundedRectangle(cornerRadius: 12).stroke(
-          Brand.Colors.tips.opacity(on ? 0.45 : 0), lineWidth: 1)
+        RoundedRectangle(cornerRadius: Radius.md).stroke(
+          on ? Brand.Colors.warning : .clear, lineWidth: 1)
       )
   }
 }

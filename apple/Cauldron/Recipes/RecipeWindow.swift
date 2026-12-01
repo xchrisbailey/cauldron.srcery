@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronKit
 import SwiftData
 import SwiftUI
@@ -75,8 +76,8 @@ struct RecipeWindow: View {
           .navigationTitle(Copy.pageTitles.recipe.text)
       }
     }
-    .foregroundStyle(Brand.Colors.ink)
-    .background(Brand.Colors.base)
+    .foregroundStyle(Brand.Colors.text)
+    .background(Brand.Colors.bg)
     #if os(macOS)
       .frame(minWidth: 520, minHeight: 480)
     #endif
@@ -86,15 +87,15 @@ struct RecipeWindow: View {
     VStack(spacing: 12) {
       Image(systemName: AppDestination.recipes.systemImage)
         .font(.system(size: 40, weight: .light))
-        .foregroundStyle(Brand.Colors.magic)
+        .foregroundStyle(Brand.Colors.primary)
         .accessibilityHidden(true)
       Text(verbatim: message)
-        .brandText(.body)
-        .foregroundStyle(Brand.Colors.subtext)
+        .bedrockType(.body)
+        .foregroundStyle(Brand.Colors.textMuted)
         .multilineTextAlignment(.center)
         .frame(maxWidth: 360)
       action()
-        .brandText(.control)
+        .bedrockType(.callout)
     }
     .padding(24)
     .frame(maxWidth: .infinity, maxHeight: .infinity)

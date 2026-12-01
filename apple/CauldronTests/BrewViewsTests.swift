@@ -60,7 +60,7 @@ import UserNotifications
 
     @Test func aStepsTextSetsItsMeasuresApart() {
       let text = BrewStepText.attributed("Bake at 180°C for 25 minutes.", size: 20)
-      let mono = Font.brand(.quantity, size: 20 * 0.92)
+      let mono = Font.brand(.code, size: 20 * 0.92)
       let measures = text.runs.filter { $0.font == mono }.map { String(text[$0.range].characters) }
       #expect(measures == ["180°C", "25 minutes"])
       #expect(String(text.characters) == "Bake at 180°C for 25 minutes.")

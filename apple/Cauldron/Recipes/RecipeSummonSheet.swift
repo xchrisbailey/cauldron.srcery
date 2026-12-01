@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronKit
 import SwiftData
 import SwiftUI
@@ -38,11 +39,11 @@ struct RecipeSummonSheet: View {
     let current = (results.first { $0.id == lit } ?? results.first)?.recipe
     VStack(alignment: .leading, spacing: 12) {
       TextField(Copy.recipes.summon.text, text: $query)
-        .brandText(.body)
+        .bedrockType(.body)
         .textFieldStyle(.plain)
         .padding(12)
-        .background(Brand.Colors.mantle, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Brand.Colors.surface0, lineWidth: 1))
+        .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Brand.Colors.border, lineWidth: 1))
         .focused($focused)
         .autocorrectionDisabled()
         #if os(iOS)
@@ -53,8 +54,8 @@ struct RecipeSummonSheet: View {
         .onKeyPress(.upArrow) { step(-1, in: results, from: current) }
         .accessibilityLabel(Text(verbatim: Copy.recipes.summon.text))
       Text(verbatim: heading(results))
-        .brandText(.control)
-        .foregroundStyle(Brand.Colors.subtext)
+        .bedrockType(.callout)
+        .foregroundStyle(Brand.Colors.textMuted)
       ScrollView {
         LazyVStack(spacing: 2) {
           ForEach(results.exact) { match in
@@ -67,12 +68,12 @@ struct RecipeSummonSheet: View {
       }
       #if os(macOS)
         Text(verbatim: Copy.library.summonHelp.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.subtext)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.textMuted)
       #endif
     }
     .padding(16)
-    .background(Brand.Colors.base)
+    .background(Brand.Colors.bg)
     #if os(macOS)
       .frame(minWidth: 460, minHeight: 360)
     #else
@@ -99,7 +100,7 @@ struct RecipeSummonSheet: View {
       HStack(alignment: .firstTextBaseline, spacing: 12) {
         VStack(alignment: .leading, spacing: 2) {
           Text(verbatim: recipe.title)
-            .brandText(.body)
+            .bedrockType(.body)
             .lineLimit(1)
           if let reason = match.shortReasonLine {
             MatchReasonLine(text: reason, lines: 1)
@@ -108,15 +109,16 @@ struct RecipeSummonSheet: View {
         Spacer(minLength: 0)
         if let time = RecipeTimes(recipe).total {
           Text(verbatim: time)
-            .brandText(.quantity)
-            .foregroundStyle(Brand.Colors.subtext)
+            .bedrockType(.code)
+            .foregroundStyle(Brand.Colors.textMuted)
         }
       }
       .padding(.horizontal, 10)
       .padding(.vertical, 9)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(
-        lit ? Brand.Colors.magic.opacity(0.18) : Color.clear, in: RoundedRectangle(cornerRadius: 8)
+        lit ? Brand.Colors.primary.opacity(0.18) : Color.clear,
+        in: RoundedRectangle(cornerRadius: 8)
       )
       .contentShape(RoundedRectangle(cornerRadius: 8))
     }

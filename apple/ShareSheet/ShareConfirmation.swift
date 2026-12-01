@@ -95,14 +95,14 @@ struct ShareConfirmation: View {
       case .sent(let title, let detail):
         Text(verbatim: title)
           .font(ShareFonts.font(size: titleSize, weight: 650))
-          .foregroundStyle(Brand.Colors.ink)
+          .foregroundStyle(Brand.Colors.text)
         Text(verbatim: detail)
           .font(ShareFonts.font(size: bodySize, weight: 400))
-          .foregroundStyle(Brand.Colors.subtext)
+          .foregroundStyle(Brand.Colors.textMuted)
       case .failed(let message):
         Text(verbatim: message)
           .font(ShareFonts.font(size: bodySize, weight: 400))
-          .foregroundStyle(Brand.Colors.heat)
+          .foregroundStyle(Brand.Colors.dangerText)
       }
     }
     .multilineTextAlignment(.center)
@@ -110,7 +110,7 @@ struct ShareConfirmation: View {
     .frame(maxWidth: 360)
     .padding(24)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Brand.Colors.base.ignoresSafeArea())
+    .background(Brand.Colors.bg.ignoresSafeArea())
     .accessibilityElement(children: .combine)
   }
 
@@ -123,8 +123,8 @@ struct ShareConfirmation: View {
 
   private var accent: Color {
     switch outcome {
-    case .sent: Brand.Colors.magic
-    case .failed: Brand.Colors.heat
+    case .sent: Brand.Colors.primary
+    case .failed: Brand.Colors.danger
     }
   }
 }

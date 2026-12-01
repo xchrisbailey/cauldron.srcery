@@ -4,7 +4,7 @@ import CoreText
 import Foundation
 import SwiftUI
 
-/// Draws a `RecipePrintout` as a PDF on white paper, in the brand's type and Latte colours,
+/// Draws a `RecipePrintout` as a PDF on white paper, in Geist and Bedrock's light colours,
 /// onto as many pages as it takes. It uses CoreText rather than a SwiftUI view so the text
 /// breaks between lines at the page edge, and so the same code prints on both platforms.
 enum RecipePDF {
@@ -55,7 +55,7 @@ enum RecipePDF {
     let magic: CGColor
     let heat: CGColor
 
-    /// The brand's Latte colours, whatever the appearance the app is in: paper is always light.
+    /// Bedrock's light colours, whatever the appearance the app is in: paper is always light.
     init() {
       var environment = EnvironmentValues()
       environment.colorScheme = .light
@@ -65,10 +65,10 @@ enum RecipePDF {
           srgbRed: CGFloat(resolved.red), green: CGFloat(resolved.green),
           blue: CGFloat(resolved.blue), alpha: 1)
       }
-      ink = resolve(Brand.Colors.ink)
-      subtext = resolve(Brand.Colors.subtext)
-      magic = resolve(Brand.Colors.magic)
-      heat = resolve(Brand.Colors.heat)
+      ink = resolve(Brand.Colors.text)
+      subtext = resolve(Brand.Colors.textMuted)
+      magic = resolve(Brand.Colors.primary)
+      heat = resolve(Brand.Colors.primaryText)
     }
   }
 

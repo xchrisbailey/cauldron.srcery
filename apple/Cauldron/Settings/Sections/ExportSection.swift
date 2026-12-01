@@ -21,10 +21,10 @@ struct ExportSection: View {
       case .ready(let result):
         exportButton
         Text(Copy.export.ready(recipes: result.recipeCount, photos: result.photoCount).text)
-          .foregroundStyle(Brand.Colors.subtext)
+          .foregroundStyle(Brand.Colors.textMuted)
         if result.skipped > 0 {
           Text(Copy.export.skipped(result.skipped).text)
-            .foregroundStyle(Brand.Colors.subtext)
+            .foregroundStyle(Brand.Colors.textMuted)
         }
         ShareLink(items: result.urls) {
           Label(Copy.export.share.text, systemImage: "square.and.arrow.up")

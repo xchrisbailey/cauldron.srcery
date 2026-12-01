@@ -12,6 +12,7 @@ from unittest import mock
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
+import hooks  # noqa: E402
 
 
 class HookTests(unittest.TestCase):
@@ -65,6 +66,17 @@ class HookTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("CauldronStore", result.stderr)
         self.assertEqual(path.read_text(), "let safe = 1\n")
+
+    def test_colors_policy_rejects_raw_colours_outside_the_brand_layer(self):
+        for line in ("Text(x).foregroundStyle(.orange)", "let c = Color(red: 1, green: 0, blue: 0)",
+                     "let c = Color.blue", "let c = Palette.teal100", "let c = UIColor.systemRed"):
+            errors = hooks.native_policy("apple/Cauldron/View.swift", line + "\n", "colors")
+            self.assertTrue(errors, line)
+            self.assertIn("raw colour", errors[0])
+        allowed = "let c = Brand.Colors.primary\nlet d = Color.clear\n"
+        self.assertEqual(hooks.native_policy("apple/Cauldron/View.swift", allowed, "colors"), [])
+        self.assertEqual(
+            hooks.native_policy("apple/Shared/BrandColors.swift", "let c = Palette.teal100\n", "colors"), [])
 
     def test_project_policy_rejects_xcodegen_placeholder_ids_staged_and_in_lint(self):
         path = self.root / "apple/Cauldron.xcodeproj/project.pbxproj"

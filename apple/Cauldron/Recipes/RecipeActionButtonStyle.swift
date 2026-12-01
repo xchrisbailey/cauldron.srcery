@@ -1,3 +1,4 @@
+import Bedrock
 import SwiftUI
 
 /// The look of a button in a recipe's action bar: `primary` is the one filled in `magic`,
@@ -15,7 +16,7 @@ struct RecipeActionButtonStyle: ButtonStyle {
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .brandText(.control)
+      .bedrockType(.callout)
       .lineLimit(1)
       // Asks for the whole label, so a row of buttons that can't fit stacks instead.
       .fixedSize(horizontal: true, vertical: false)
@@ -31,15 +32,15 @@ struct RecipeActionButtonStyle: ButtonStyle {
 
   private var foreground: Color {
     switch kind {
-    case .primary: Brand.Colors.base
-    case .secondary, .quiet: Brand.Colors.ink
+    case .primary: Brand.Colors.bg
+    case .secondary, .quiet: Brand.Colors.text
     }
   }
 
   private var fill: Color {
     switch kind {
-    case .primary: Brand.Colors.magic
-    case .secondary: Brand.Colors.surface0
+    case .primary: Brand.Colors.primary
+    case .secondary: Brand.Colors.bgSubtle
     case .quiet: Color.clear
     }
   }

@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronImports
 import CauldronKit
 import SwiftUI
@@ -16,11 +17,11 @@ struct StepTimerView: View {
       HStack(spacing: 10) {
         if let seconds = step.timerSeconds {
           Label {
-            Text(verbatim: formatTimer(seconds)).brandText(.quantity)
+            Text(verbatim: formatTimer(seconds)).bedrockType(.code)
           } icon: {
             Image(systemName: "timer")
           }
-          .foregroundStyle(Brand.Colors.heat)
+          .foregroundStyle(Brand.Colors.primaryText)
         }
         Button(action: toggle) {
           Text(
@@ -28,8 +29,8 @@ struct StepTimerView: View {
               .text)
         }
         .buttonStyle(.borderless)
-        .brandText(.control)
-        .tint(Brand.Colors.magic)
+        .bedrockType(.callout)
+        .tint(Brand.Colors.primary)
         .accessibilityAddTraits(open ? .isSelected : [])
       }
       if open { StepTimerFields(draft: $draft, stepID: step.id) }
@@ -56,11 +57,11 @@ private struct StepTimerFields: View {
   var body: some View {
     HStack(spacing: 10) {
       Text(verbatim: Copy.editor.timerMinutes.text)
-        .brandText(.control)
-        .foregroundStyle(Brand.Colors.subtext)
+        .bedrockType(.callout)
+        .foregroundStyle(Brand.Colors.textMuted)
       TextField("", text: binding)
         .textFieldStyle(.plain)
-        .brandText(.quantity)
+        .bedrockType(.code)
         #if os(iOS)
           .keyboardType(.decimalPad)
         #endif
@@ -68,7 +69,7 @@ private struct StepTimerFields: View {
         .frame(width: 80)
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .background(Brand.Colors.surface0, in: RoundedRectangle(cornerRadius: 8))
+        .background(Brand.Colors.bgSubtle, in: RoundedRectangle(cornerRadius: 8))
         .accessibilityLabel(Text(verbatim: Copy.editor.timerMinutes.text))
       if seconds != nil {
         Button {
@@ -78,12 +79,12 @@ private struct StepTimerFields: View {
           Text(verbatim: Copy.editor.clearTimer.text)
         }
         .buttonStyle(.borderless)
-        .brandText(.control)
-        .tint(Brand.Colors.magic)
+        .bedrockType(.callout)
+        .tint(Brand.Colors.primary)
       }
     }
     .padding(10)
-    .background(Brand.Colors.crust, in: RoundedRectangle(cornerRadius: 10))
+    .background(Brand.Colors.bgMuted, in: RoundedRectangle(cornerRadius: 10))
   }
 
   private var binding: Binding<String> {

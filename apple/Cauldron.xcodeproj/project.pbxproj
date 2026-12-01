@@ -12,9 +12,7 @@
 		3A30F78A24A185F05C4EBAED /* CauldronShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A7C7A6B3E3A68D3D6AFDCD3A /* CauldronShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		3BEACD04EC0FB0ADC59A2B75 /* CauldronKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7B095F85BF8DE216FFC6A7E6 /* CauldronKit */; };
 		4E9F1DAE1A6FF5D50514AA86 /* CauldronWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4F7D342209BC9C55DA50B923 /* CauldronWidgets.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		523C6FFDE6A4AEC99E2E292E /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 586D5EF8D6F672933F5AFA93 /* Brand.xcassets */; };
 		548C561A566A064B61FDFDAB /* CauldronImports.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 28EE24C916A604FDFBC2C0F1 /* CauldronImports.framework */; };
-		67D88703EBBA8970F67FA8C2 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 586D5EF8D6F672933F5AFA93 /* Brand.xcassets */; };
 		7EF3CB031B83B9970D7ED682 /* Bedrock in Frameworks */ = {isa = PBXBuildFile; productRef = E19B2BC4889F00499EA551BD /* Bedrock */; };
 		880788B498F61837DFC72AAA /* Bedrock in Frameworks */ = {isa = PBXBuildFile; productRef = 33B84F3ABB82B6EC0FC690CE /* Bedrock */; };
 		8966A50E92AF91F56A2D6DC8 /* Bedrock in Frameworks */ = {isa = PBXBuildFile; productRef = F348A42A5E52F3AA369982A9 /* Bedrock */; };
@@ -110,7 +108,6 @@
 		2E2ACB0A663CD91CABA65CDB /* CauldronUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CauldronUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2F991AE14529F0FF243617B5 /* Cauldron.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Cauldron.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4F7D342209BC9C55DA50B923 /* CauldronWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = CauldronWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		586D5EF8D6F672933F5AFA93 /* Brand.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Brand.xcassets; sourceTree = "<group>"; };
 		A7C7A6B3E3A68D3D6AFDCD3A /* CauldronShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = CauldronShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA5B1D4AFCC1B249C22520A7 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = OFL.txt; sourceTree = "<group>"; };
 		ABE388FC6227175A3BF548F7 /* CauldronKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CauldronKit; path = CauldronKit; sourceTree = SOURCE_ROOT; };
@@ -281,14 +278,6 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		CB6F8DF74E722531A4147D2E /* Shared */ = {
-			isa = PBXGroup;
-			children = (
-				586D5EF8D6F672933F5AFA93 /* Brand.xcassets */,
-			);
-			path = Shared;
-			sourceTree = "<group>";
-		};
 		D94BA9855C4BC9ABBEBE8DE9 /* Fonts */ = {
 			isa = PBXGroup;
 			children = (
@@ -322,7 +311,6 @@
 				57DBE4B24C1F91D533590753 /* ShareSheet */,
 				D94BA9855C4BC9ABBEBE8DE9 /* Fonts */,
 				DBE63DD144F2F41305297219 /* Packages */,
-				CB6F8DF74E722531A4147D2E /* Shared */,
 				4825101513FB21FD6BC1EC0B /* Products */,
 			);
 			sourceTree = "<group>";
@@ -349,7 +337,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				FD0D1AFAAA0B04AEEBBA2A21 /* Cauldron */,
-				57DBE4B24C1F91D533590753 /* ShareSheet */,
+				CECD1D2A1D6F0C2A397593F7 /* ShareSheet */,
 				772BB1DCA60483B50D6459FF /* Shared */,
 			);
 			name = Cauldron;
@@ -390,7 +378,6 @@
 			buildConfigurationList = 785CE096126AB372D6742BA1 /* Build configuration list for PBXNativeTarget "CauldronShare" */;
 			buildPhases = (
 				74D9EA316911EF07E8FB4387 /* Sources */,
-				10EE684769AC46BAEBF37611 /* Resources */,
 				E694602715D51D26E85A92DB /* Frameworks */,
 			);
 			buildRules = (
@@ -400,8 +387,8 @@
 			);
 			fileSystemSynchronizedGroups = (
 				42B06C750BCE9B7F3059D1D9 /* CauldronShare */,
-				CECD1D2A1D6F0C2A397593F7 /* ShareSheet */,
-				667BABEF98556BB64AE8CA91 /* Shared */,
+				57DBE4B24C1F91D533590753 /* ShareSheet */,
+				3DABC10515F3549713FFCAF0 /* Shared */,
 			);
 			name = CauldronShare;
 			packageProductDependencies = (
@@ -417,7 +404,6 @@
 			buildConfigurationList = 4F042AA1117EA9F860A48521 /* Build configuration list for PBXNativeTarget "CauldronWidgets" */;
 			buildPhases = (
 				03DC2488CD90B2B002BA5284 /* Sources */,
-				086CA641E695FD6CD517BDAA /* Resources */,
 				A1415A47A918694F5658928B /* Frameworks */,
 			);
 			buildRules = (
@@ -426,7 +412,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				B955E7B52B381F82754A1563 /* CauldronWidgets */,
-				3DABC10515F3549713FFCAF0 /* Shared */,
+				667BABEF98556BB64AE8CA91 /* Shared */,
 			);
 			name = CauldronWidgets;
 			packageProductDependencies = (
@@ -545,22 +531,6 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		086CA641E695FD6CD517BDAA /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				523C6FFDE6A4AEC99E2E292E /* Brand.xcassets in Resources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		10EE684769AC46BAEBF37611 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				67D88703EBBA8970F67FA8C2 /* Brand.xcassets in Resources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		90A7866C3FB2725C9B848311 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;

@@ -1,3 +1,4 @@
+import Bedrock
 import SwiftUI
 
 /// A short-lived line at the bottom of the library: what just happened, and Undo when it can
@@ -9,13 +10,13 @@ struct RecipeNoticeBanner: View {
   var body: some View {
     HStack(spacing: 12) {
       Text(verbatim: notice.text)
-        .brandText(.body)
+        .bedrockType(.body)
         .lineLimit(2)
       if let undo = notice.undoLabel {
         Button(action: onUndo) {
           Text(verbatim: undo)
-            .brandText(.control)
-            .foregroundStyle(Brand.Colors.magic)
+            .bedrockType(.callout)
+            .foregroundStyle(Brand.Colors.primary)
             .frame(minHeight: 44)
         }
         .buttonStyle(.plain)

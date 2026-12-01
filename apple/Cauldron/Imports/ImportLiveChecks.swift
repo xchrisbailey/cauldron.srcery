@@ -59,8 +59,9 @@
             model.start()
           } label: {
             VStack(alignment: .leading, spacing: 2) {
-              Text(verbatim: check.name).brandText(.body)
-              Text(verbatim: check.expect).brandText(.control).foregroundStyle(Brand.Colors.subtext)
+              Text(verbatim: check.name).bedrockType(.body)
+              Text(verbatim: check.expect).bedrockType(.callout).foregroundStyle(
+                Brand.Colors.textMuted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
           }
@@ -70,7 +71,9 @@
         // copylint:ignore -- developer-only diagnostic heading, absent from release builds
         Text(verbatim: "Live checks (debug builds)")
       }
-      .listRowBackground(Brand.Colors.mantle)
+      .listRowBackground(Brand.Colors.bgSurface)
     }
   }
 #endif
+
+import Bedrock

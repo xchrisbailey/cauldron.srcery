@@ -198,7 +198,7 @@ struct RecipesRoot: View {
       Divider()
       detail(of: selection)
     }
-    .background(Brand.Colors.base)
+    .background(Brand.Colors.bg)
     .searchable(
       text: $search, placement: .automatic,
       prompt: Text(verbatim: Copy.library.searchPlaceholder.text)
@@ -409,7 +409,7 @@ extension View {
     self
       .listStyle(.plain)
       .scrollContentBackground(.hidden)
-      .background(Brand.Colors.base)
+      .background(Brand.Colors.bg)
   }
 }
 
@@ -445,7 +445,7 @@ extension RecipesRoot {
     } label: {
       Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text)
     }
-    .tint(Brand.Colors.heat)
+    .tint(Brand.Colors.danger)
   }
 
   // MARK: Detail
@@ -458,10 +458,10 @@ extension RecipesRoot {
     } else {
       Image(systemName: AppDestination.recipes.systemImage)
         .font(.system(size: 40, weight: .light))
-        .foregroundStyle(Brand.Colors.magic)
+        .foregroundStyle(Brand.Colors.primary)
         .accessibilityHidden(true)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Brand.Colors.base)
+        .background(Brand.Colors.bg)
     }
   }
 

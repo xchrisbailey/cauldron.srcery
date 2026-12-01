@@ -12,9 +12,9 @@ import Testing
 struct BundleResourcesTests {
   @Test func assetCatalogueIsBundled() {
     #if canImport(UIKit)
-      let colour = UIColor(named: "base", in: Brand.bundle, compatibleWith: nil)
+      let colour = UIColor(named: "AccentColor", in: Brand.bundle, compatibleWith: nil)
     #else
-      let colour = NSColor(named: "base", bundle: Brand.bundle)
+      let colour = NSColor(named: "AccentColor", bundle: Brand.bundle)
     #endif
     #expect(colour != nil)
   }

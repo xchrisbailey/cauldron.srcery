@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronKit
 import SwiftData
 import SwiftUI
@@ -66,8 +67,8 @@ struct BrewScreen: View {
     } action: {
       wide = $0
     }
-    .background(Brand.Colors.base.ignoresSafeArea())
-    .foregroundStyle(Brand.Colors.ink)
+    .background(Brand.Colors.bg.ignoresSafeArea())
+    .foregroundStyle(Brand.Colors.text)
     .task {
       await model.begin()
       // Notice timers that ran out. The notification for each was scheduled when it started.
@@ -93,8 +94,8 @@ struct BrewScreen: View {
           Image(systemName: "chevron.left").accessibilityHidden(true)
           Text(verbatim: model.plan.recipe.title).lineLimit(1)
         }
-        .brandText(.control)
-        .foregroundStyle(Brand.Colors.subtext)
+        .bedrockType(.callout)
+        .foregroundStyle(Brand.Colors.textMuted)
         .frame(minHeight: 44)
       }
       .buttonStyle(.plain)
@@ -110,8 +111,8 @@ struct BrewScreen: View {
       Spacer()
       if model.hasSteps {
         Text(verbatim: Copy.brewing.stepOf(model.index + 1, model.plan.count).text)
-          .brandText(.quantity)
-          .foregroundStyle(Brand.Colors.overlay1)
+          .bedrockType(.code)
+          .foregroundStyle(Brand.Colors.textMuted)
       }
     }
   }
@@ -119,8 +120,8 @@ struct BrewScreen: View {
   private var progressBar: some View {
     GeometryReader { proxy in
       ZStack(alignment: .leading) {
-        Capsule().fill(Brand.Colors.surface0)
-        Capsule().fill(Brand.Colors.magic)
+        Capsule().fill(Brand.Colors.bgSubtle)
+        Capsule().fill(Brand.Colors.primary)
           .frame(width: proxy.size.width * model.progress)
       }
     }
@@ -154,8 +155,8 @@ struct BrewScreen: View {
     if let step = model.step {
       if let section = step.section, !section.isEmpty {
         Text(verbatim: section)
-          .brandText(.quantity)
-          .foregroundStyle(Brand.Colors.subtext)
+          .bedrockType(.code)
+          .foregroundStyle(Brand.Colors.textMuted)
           .textCase(.uppercase)
       }
       Text(BrewStepText.attributed(step.text, size: stepSize))
@@ -176,8 +177,8 @@ struct BrewScreen: View {
       if !ingredients.isEmpty {
         VStack(alignment: .leading, spacing: 8) {
           Text(verbatim: Copy.brewing.forThisStep.text)
-            .brandText(.control)
-            .foregroundStyle(Brand.Colors.subtext)
+            .bedrockType(.callout)
+            .foregroundStyle(Brand.Colors.textMuted)
             .accessibilityAddTraits(.isHeader)
           ForEach(Array(ingredients.enumerated()), id: \.offset) { _, line in
             IngredientLineView(line: line)
@@ -209,13 +210,13 @@ struct BrewScreen: View {
                         ? Copy.brewing.timeUp.text
                         : BrewClock.text(model.timers.remaining(of: timer.step))
                     )
-                    .brandText(.quantity)
+                    .bedrockType(.code)
                   }
-                  .brandText(.control)
+                  .bedrockType(.callout)
                   .padding(.horizontal, 12)
                   .frame(minHeight: 44)
                   .background(
-                    timer.state == .done ? Brand.Colors.heat.opacity(0.24) : Brand.Colors.surface0,
+                    timer.state == .done ? Brand.Colors.dangerSubtle : Brand.Colors.bgSubtle,
                     in: Capsule())
                 }
               }
@@ -246,22 +247,22 @@ struct BrewScreen: View {
       }
       if couldntSave {
         Text(verbatim: Copy.errors.internal.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.heat)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.dangerText)
       }
       if model.timers.notificationsRefused && !model.timers.board.timers.isEmpty {
         Text(verbatim: Copy.brewMode.notificationsRefused.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.heat)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.dangerText)
       }
       #if os(iOS)
         Text(verbatim: Copy.brewing.wakeOn.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.overlay1)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.textMuted)
       #else
         Text(verbatim: Copy.brewing.keys.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.overlay1)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.textMuted)
       #endif
     }
   }
@@ -331,18 +332,17 @@ struct BrewTimerRing: View {
         let total = max(1, timer?.totalSeconds ?? seconds)
         let done = timer?.state == .done
         ZStack {
-          Circle().stroke(Brand.Colors.surface0, lineWidth: 8)
+          Circle().stroke(Brand.Colors.bgMuted, lineWidth: 8)
           Circle()
             .trim(from: 0, to: done ? 0 : CGFloat(left) / CGFloat(total))
             .stroke(
-              Brand.Colors.heat,
+              Brand.Colors.primary,
               style: StrokeStyle(lineWidth: 8, lineCap: .round)
             )
             .rotationEffect(.degrees(-90))
           Text(verbatim: done ? Copy.brewing.timeUp.text : BrewClock.text(left))
-            .font(.brand(.quantity, size: done ? 20 : 40))
-            .monospacedDigit()
-            .foregroundStyle(Brand.Colors.heat)
+            .brandTimerFace(compact: done)
+            .foregroundStyle(done ? Brand.Colors.dangerText : Brand.Colors.text)
         }
         .frame(width: 190, height: 190)
         .accessibilityElement()
@@ -404,7 +404,7 @@ enum BrewStepText {
       if let lower = AttributedString.Index(range.lowerBound, within: result),
         let upper = AttributedString.Index(range.upperBound, within: result)
       {
-        result[lower..<upper].font = .brand(.quantity, size: size * 0.92)
+        result[lower..<upper].font = .brand(.code, size: size * 0.92)
       }
     }
     return result

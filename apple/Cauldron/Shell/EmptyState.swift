@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronKit
 import SwiftUI
 
@@ -11,17 +12,17 @@ struct EmptyState: View {
     VStack(spacing: 12) {
       Image(systemName: systemImage)
         .font(.system(size: 40, weight: .light))
-        .foregroundStyle(Brand.Colors.magic)
+        .foregroundStyle(Brand.Colors.primary)
         .accessibilityHidden(true)
       Text(verbatim: message.text)
-        .brandText(.body)
-        .foregroundStyle(Brand.Colors.subtext)
+        .bedrockType(.body)
+        .foregroundStyle(Brand.Colors.textMuted)
         .multilineTextAlignment(.center)
         .frame(maxWidth: 360)
     }
     .padding(24)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Brand.Colors.base)
+    .background(Brand.Colors.bg)
     .accessibilityElement(children: .combine)
   }
 }

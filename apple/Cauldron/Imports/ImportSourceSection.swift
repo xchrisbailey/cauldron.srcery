@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronImports
 import CauldronKit
 import SwiftUI
@@ -27,36 +28,36 @@ struct ImportSourceSection: View {
       if imported.rough {
         Label {
           Text(verbatim: Copy.importNative.rough.text)
-            .brandText(.control)
+            .bedrockType(.callout)
             .fixedSize(horizontal: false, vertical: true)
         } icon: {
           Image(systemName: "exclamationmark.triangle")
-            .foregroundStyle(Brand.Colors.tips)
+            .foregroundStyle(Brand.Colors.warningText)
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.Colors.tips.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Brand.Colors.tips.opacity(0.45)))
+        .background(Brand.Colors.warningSubtle, in: RoundedRectangle(cornerRadius: Radius.md))
+        .overlay(RoundedRectangle(cornerRadius: Radius.md).stroke(Brand.Colors.warning))
       }
       if draft.needsReview {
         Text(verbatim: Copy.imports.review.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.subtext)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.textMuted)
       }
       VStack(alignment: .leading, spacing: 4) {
         Text(verbatim: Copy.imports.source.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.subtext)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.textMuted)
         if let link {
           Link(destination: link) {
-            Text(verbatim: draft.sourceURL).brandText(.body).multilineTextAlignment(.leading)
+            Text(verbatim: draft.sourceURL).bedrockType(.body).multilineTextAlignment(.leading)
           }
-          .tint(Brand.Colors.magic)
+          .tint(Brand.Colors.primary)
         } else {
-          Text(verbatim: Copy.imports.pasted.text).brandText(.body)
+          Text(verbatim: Copy.imports.pasted.text).bedrockType(.body)
         }
         if !byline.isEmpty {
-          Text(verbatim: byline).brandText(.control).foregroundStyle(Brand.Colors.subtext)
+          Text(verbatim: byline).bedrockType(.callout).foregroundStyle(Brand.Colors.textMuted)
         }
       }
       if let duplicate {
@@ -68,21 +69,21 @@ struct ImportSourceSection: View {
                 saveAnyway: Copy.imports.saveAnyway.text
               ).text
           )
-          .brandText(.control)
+          .bedrockType(.callout)
           .fixedSize(horizontal: false, vertical: true)
           Button(action: onOpenDuplicate) {
             Text(verbatim: Copy.imports.openDuplicate.text)
           }
           .buttonStyle(.borderless)
-          .brandText(.control)
-          .tint(Brand.Colors.magic)
+          .bedrockType(.callout)
+          .tint(Brand.Colors.primary)
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.Colors.tips.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Brand.Colors.tips.opacity(0.45)))
+        .background(Brand.Colors.warningSubtle, in: RoundedRectangle(cornerRadius: Radius.md))
+        .overlay(RoundedRectangle(cornerRadius: Radius.md).stroke(Brand.Colors.warning))
       }
     }
-    .listRowBackground(Brand.Colors.mantle)
+    .listRowBackground(Brand.Colors.bgSurface)
   }
 }

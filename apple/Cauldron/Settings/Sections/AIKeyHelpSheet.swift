@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronKit
 import SwiftUI
 
@@ -14,13 +15,13 @@ struct AIKeyHelpSheet: View {
             index, step in
             HStack(alignment: .firstTextBaseline, spacing: 12) {
               Text(index + 1, format: .number)
-                .brandText(.quantity)
-                .foregroundStyle(Brand.Colors.magic)
+                .bedrockType(.code)
+                .foregroundStyle(Brand.Colors.primary)
               Text(verbatim: step.text)
-                .brandText(.body)
-                .foregroundStyle(Brand.Colors.ink)
+                .bedrockType(.body)
+                .foregroundStyle(Brand.Colors.text)
             }
-            .listRowBackground(Brand.Colors.mantle)
+            .listRowBackground(Brand.Colors.bgSurface)
           }
         } footer: {
           Text(verbatim: Copy.settings.ai.keyPrivacy.text)
@@ -34,14 +35,14 @@ struct AIKeyHelpSheet: View {
                 Image(systemName: "arrow.up.right.square")
               }
             }
-            .brandText(.control)
-            .listRowBackground(Brand.Colors.mantle)
+            .bedrockType(.callout)
+            .listRowBackground(Brand.Colors.bgSurface)
           }
         }
       }
       .formStyle(.grouped)
       .scrollContentBackground(.hidden)
-      .background(Brand.Colors.base)
+      .background(Brand.Colors.bg)
       .navigationTitle(Copy.settings.ai.keyHelpTitle(provider).text)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {

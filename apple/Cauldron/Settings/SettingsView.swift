@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronImports
 import CauldronKit
 import SwiftUI
@@ -22,7 +23,7 @@ struct SettingsView: View {
           }
           .pickerStyle(.segmented)
           .labelsHidden()
-          .listRowBackground(Brand.Colors.mantle)
+          .listRowBackground(Brand.Colors.bgSurface)
         } header: {
           Text(verbatim: Copy.settings.appearance.title.text)
         } footer: {
@@ -31,7 +32,7 @@ struct SettingsView: View {
 
         Section {
           SyncStatusRow(status: sync.status)
-            .listRowBackground(Brand.Colors.mantle)
+            .listRowBackground(Brand.Colors.bgSurface)
         } header: {
           Text(verbatim: Copy.settings.iCloud.title.text)
         }
@@ -43,7 +44,7 @@ struct SettingsView: View {
       .brandSectionSpacing()
       .scrollContentBackground(.hidden)
       .readingColumn(maxWidth: ReadingColumn.form)
-      .background(Brand.Colors.base)
+      .background(Brand.Colors.bg)
       .brandWindowToolbar()
       .navigationTitle(Copy.settings.title.text)
     }
@@ -57,10 +58,11 @@ struct SyncStatusRow: View {
   var body: some View {
     Label {
       Text(verbatim: status.message.text)
-        .brandText(.body)
+        .bedrockType(.body)
     } icon: {
       Image(systemName: status.systemImage)
-        .foregroundStyle(status.needsAttention ? Brand.Colors.heat : Brand.Colors.magic)
+        .foregroundStyle(
+          status.needsAttention ? Brand.Colors.warningText : Brand.Colors.successText)
     }
     .accessibilityElement(children: .combine)
   }

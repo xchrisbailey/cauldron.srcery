@@ -35,7 +35,7 @@ struct AppShell: View {
         }
       }
     }
-    .background(Brand.Colors.base.ignoresSafeArea())
+    .background(Brand.Colors.bg.ignoresSafeArea())
     #if os(iOS)
       .environment(brew)
       .fullScreenCover(item: $brew.session) { session in
@@ -101,7 +101,7 @@ struct AppShell: View {
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
-        .background(Brand.Colors.mantle)
+        .background(Brand.Colors.bgSurface)
         .navigationTitle(Copy.ui.appName.text)
       } detail: {
         AppDestinationView(destination: destination)
@@ -131,7 +131,7 @@ struct AppDestinationView: View {
   let destination: AppDestination
 
   var body: some View {
-    root.foregroundStyle(Brand.Colors.ink)
+    root.foregroundStyle(Brand.Colors.text)
   }
 
   @ViewBuilder

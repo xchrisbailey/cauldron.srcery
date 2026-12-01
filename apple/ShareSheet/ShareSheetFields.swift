@@ -59,20 +59,20 @@ struct ShareSheetFields: View {
     return VStack(alignment: .leading, spacing: 4) {
       Text(verbatim: label.text)
         .font(ShareFonts.font(size: bodySize - 2, weight: 500))
-        .foregroundStyle(Brand.Colors.subtext)
+        .foregroundStyle(Brand.Colors.textMuted)
       entry(field, keyPath)
         .textFieldStyle(.plain)
         .font(
           field == .title
             ? ShareFonts.font(size: bodySize + 3, weight: 600) : ShareFonts.mono(size: bodySize)
         )
-        .foregroundStyle(Brand.Colors.ink)
+        .foregroundStyle(Brand.Colors.text)
         .padding(10)
         .frame(minHeight: 44)
-        .background(Brand.Colors.mantle, in: .rect(cornerRadius: 8))
+        .background(Brand.Colors.bgSurface, in: .rect(cornerRadius: 8))
         .overlay {
           RoundedRectangle(cornerRadius: 8)
-            .stroke(error == nil ? Brand.Colors.surface0 : Brand.Colors.heat, lineWidth: 1)
+            .stroke(error == nil ? Brand.Colors.borderStrong : Brand.Colors.danger, lineWidth: 1)
         }
         .focused(focus, equals: field)
         .accessibilityFocused(accessibilityFocus, equals: field)
@@ -86,7 +86,7 @@ struct ShareSheetFields: View {
       if let error {
         Text(verbatim: error.text)
           .font(ShareFonts.font(size: bodySize - 2, weight: 400))
-          .foregroundStyle(Brand.Colors.heat)
+          .foregroundStyle(Brand.Colors.dangerText)
           .fixedSize(horizontal: false, vertical: true)
       }
     }

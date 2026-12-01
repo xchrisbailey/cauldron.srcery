@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronKit
 import SwiftUI
 
@@ -19,17 +20,17 @@ struct NoMatchesView: View {
     VStack(spacing: 16) {
       Image(systemName: "magnifyingglass")
         .font(.system(size: 40, weight: .light))
-        .foregroundStyle(Brand.Colors.magic)
+        .foregroundStyle(Brand.Colors.primary)
         .accessibilityHidden(true)
       Text(verbatim: Copy.library.noMatches.text)
-        .brandText(.body)
-        .foregroundStyle(Brand.Colors.subtext)
+        .bedrockType(.body)
+        .foregroundStyle(Brand.Colors.textMuted)
         .multilineTextAlignment(.center)
         .frame(maxWidth: 360)
       if let notice = readingNotice {
         Text(verbatim: notice.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.subtext)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.textMuted)
           .multilineTextAlignment(.center)
           .frame(maxWidth: 360)
       }
@@ -40,7 +41,7 @@ struct NoMatchesView: View {
     }
     .padding(24)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Brand.Colors.base)
+    .background(Brand.Colors.bg)
   }
 }
 
@@ -49,8 +50,8 @@ struct NoMatchesView: View {
 struct CloseMatchesHeader: View {
   var body: some View {
     Text(verbatim: Copy.libraryNative.closeMatches.text)
-      .brandText(.control)
-      .foregroundStyle(Brand.Colors.subtext)
+      .bedrockType(.callout)
+      .foregroundStyle(Brand.Colors.textMuted)
       .textCase(nil)
       .accessibilityAddTraits(.isHeader)
   }
@@ -100,8 +101,8 @@ struct MatchReasonLine: View {
 
   var body: some View {
     Text(verbatim: text)
-      .brandText(.control)
-      .foregroundStyle(Brand.Colors.subtext)
+      .bedrockType(.callout)
+      .foregroundStyle(Brand.Colors.textMuted)
       .lineLimit(lines)
       .multilineTextAlignment(.leading)
   }
@@ -113,8 +114,8 @@ struct SearchReadingFooter: View {
 
   var body: some View {
     Text(verbatim: Copy.libraryNative.stillReading(count).text)
-      .brandText(.control)
-      .foregroundStyle(Brand.Colors.subtext)
+      .bedrockType(.callout)
+      .foregroundStyle(Brand.Colors.textMuted)
       .multilineTextAlignment(.leading)
       .frame(maxWidth: .infinity, alignment: .leading)
   }
@@ -134,15 +135,15 @@ struct TagRenameSheet: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text(verbatim: Copy.libraryNative.renameTagTitle(name).text)
-        .brandText(.section)
+        .bedrockType(.title2)
       TextField(Copy.libraryNative.renameTagField.text, text: $text)
-        .brandText(.body)
+        .bedrockType(.body)
         .textFieldStyle(.plain)
         .padding(12)
-        .background(Brand.Colors.mantle, in: RoundedRectangle(cornerRadius: 10))
+        .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: 10))
         .overlay(
           RoundedRectangle(cornerRadius: 10)
-            .stroke(failure == nil ? Brand.Colors.surface0 : Brand.Colors.heat, lineWidth: 1)
+            .stroke(failure == nil ? Brand.Colors.borderStrong : Brand.Colors.danger, lineWidth: 1)
         )
         .focused($focused)
         .autocorrectionDisabled()
@@ -150,8 +151,8 @@ struct TagRenameSheet: View {
         .onChange(of: text) { failure = nil }
       if let failure {
         Text(verbatim: failure.message.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.heat)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.dangerText)
       }
       HStack {
         Spacer()
@@ -169,7 +170,7 @@ struct TagRenameSheet: View {
       }
     }
     .padding(20)
-    .background(Brand.Colors.base)
+    .background(Brand.Colors.bg)
     #if os(macOS)
       .frame(minWidth: 380)
     #else

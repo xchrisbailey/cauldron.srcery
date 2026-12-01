@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronKit
 import SwiftUI
 
@@ -8,7 +9,6 @@ struct RecipeCardView: View {
   var selected = false
   /// Why a close match was found ("Matched chicken"); nil for an exact match.
   var reason: String?
-  @ScaledMetric(relativeTo: .body) private var titleSize: CGFloat = 16
 
   var body: some View {
     let card = RecipeCardInfo(recipe)
@@ -21,7 +21,7 @@ struct RecipeCardView: View {
       }
       VStack(alignment: .leading, spacing: 6) {
         Text(verbatim: card.title)
-          .font(.brand(.section, size: titleSize))
+          .bedrockType(.title3)
           .lineLimit(2)
         if let reason {
           MatchReasonLine(text: reason)
@@ -29,8 +29,8 @@ struct RecipeCardView: View {
         FlowLayout(spacing: 6) {
           if let time = card.time {
             Text(verbatim: time)
-              .brandText(.quantity)
-              .foregroundStyle(Brand.Colors.subtext)
+              .bedrockType(.code)
+              .foregroundStyle(Brand.Colors.textMuted)
           }
           ForEach(card.tags, id: \.self) { TagChipView(tag: $0) }
         }
@@ -39,34 +39,42 @@ struct RecipeCardView: View {
     }
     .padding(10)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Brand.Colors.mantle, in: RoundedRectangle(cornerRadius: 14))
+    .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: 14))
     .overlay(
       RoundedRectangle(cornerRadius: 14).stroke(
-        selected ? Brand.Colors.magic : Brand.Colors.surface0, lineWidth: selected ? 2 : 1)
+        selected ? Brand.Colors.primary : Brand.Colors.border, lineWidth: selected ? 2 : 1)
     )
     .contentShape(RoundedRectangle(cornerRadius: 14))
   }
 }
 
-/// A tag pill. Meal tags take a wash of `tips` and diet tags one of `fresh`, behind ink text
-/// so they keep their contrast in Latte.
+/// A tag pill, in Bedrock's tag ramps: clay for meals, teal for diets, plain for the rest.
 struct TagChipView: View {
   let tag: TagChip
 
   var body: some View {
     Text(verbatim: tag.name)
-      .brandText(.control)
+      .bedrockType(.caption)
       .lineLimit(1)
-      .padding(.horizontal, 8)
+      .foregroundStyle(ink)
+      .padding(.horizontal, Space.s2)
       .padding(.vertical, 2)
       .background(wash, in: Capsule())
   }
 
   private var wash: Color {
     switch tag.kind {
-    case .meal: Brand.Colors.tips.opacity(0.24)
-    case .diet: Brand.Colors.fresh.opacity(0.24)
-    default: Brand.Colors.surface0
+    case .meal: Brand.Tags.mealFill
+    case .diet: Brand.Tags.dietFill
+    default: Brand.Colors.bgSubtle
+    }
+  }
+
+  private var ink: Color {
+    switch tag.kind {
+    case .meal: Brand.Tags.mealText
+    case .diet: Brand.Tags.dietText
+    default: Brand.Colors.textMuted
     }
   }
 }

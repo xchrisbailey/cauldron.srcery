@@ -22,7 +22,7 @@ struct ShareSheetView: View {
       case .ready(let review):
         VStack(spacing: 0) {
           if let failure = model.retainedFailure {
-            Text(verbatim: failure.message.text).foregroundStyle(Brand.Colors.heat).padding()
+            Text(verbatim: failure.message.text).foregroundStyle(Brand.Colors.dangerText).padding()
           }
           ReadySummary(review: review, model: model, unfolded: unfolded)
         }
@@ -50,8 +50,8 @@ struct ShareSheetView: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Brand.Colors.base.ignoresSafeArea())
-    .tint(Brand.Colors.magic)
+    .background(Brand.Colors.bg.ignoresSafeArea())
+    .tint(Brand.Colors.primary)
     .task { model.start() }
   }
 
@@ -73,10 +73,10 @@ struct ShareSheetView: View {
 
   private var reading: some View {
     VStack(spacing: 16) {
-      ProgressView().tint(Brand.Colors.magic)
+      ProgressView().tint(Brand.Colors.primary)
       Text(verbatim: Copy.importNative.readingRecipe.text)
         .font(ShareFonts.font(size: bodySize, weight: 400))
-        .foregroundStyle(Brand.Colors.subtext)
+        .foregroundStyle(Brand.Colors.textMuted)
       Button(Copy.recipeView.cancel.text) { model.cancel() }
         .buttonStyle(ShareButtonStyle(kind: .plain))
     }
@@ -88,11 +88,11 @@ struct ShareSheetView: View {
     VStack(spacing: 16) {
       Image(systemName: notice.kind == .noKey ? "key" : "exclamationmark.circle")
         .font(.system(size: 40, weight: .light))
-        .foregroundStyle(notice.kind == .noKey ? Brand.Colors.tips : Brand.Colors.heat)
+        .foregroundStyle(notice.kind == .noKey ? Brand.Colors.warning : Brand.Colors.danger)
         .accessibilityHidden(true)
       Text(verbatim: notice.message.text)
         .font(ShareFonts.font(size: bodySize, weight: 400))
-        .foregroundStyle(Brand.Colors.ink)
+        .foregroundStyle(Brand.Colors.text)
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
       VStack(spacing: 8) {
@@ -101,7 +101,7 @@ struct ShareSheetView: View {
             .buttonStyle(ShareButtonStyle(kind: .prominent))
           Text(verbatim: continuationGuidance.text)
             .font(ShareFonts.font(size: bodySize - 2, weight: 400))
-            .foregroundStyle(Brand.Colors.subtext)
+            .foregroundStyle(Brand.Colors.textMuted)
             .multilineTextAlignment(.center)
         }
         Button(Copy.recipeView.cancel.text) { model.cancel() }
@@ -155,7 +155,7 @@ private struct ReadySummary: View {
             }
             Text(verbatim: Copy.shareSheetFields.readOnlyLists.text)
               .font(ShareFonts.font(size: bodySize - 2, weight: 400))
-              .foregroundStyle(Brand.Colors.subtext)
+              .foregroundStyle(Brand.Colors.textMuted)
             DisclosureGroup(isExpanded: $ingredientsOpen) {
               IngredientList(draft: review.draft).padding(.top, 8)
             } label: {
@@ -207,7 +207,7 @@ private struct ReadySummary: View {
         if let source = review.source {
           Text(verbatim: source)
             .font(ShareFonts.font(size: bodySize - 2, weight: 400))
-            .foregroundStyle(Brand.Colors.subtext)
+            .foregroundStyle(Brand.Colors.textMuted)
         }
       }
       Spacer(minLength: 0)
@@ -236,10 +236,10 @@ private struct ReadySummary: View {
         Image(systemName: "square.on.square")
       }
       .font(ShareFonts.font(size: bodySize - 1, weight: 500))
-      .foregroundStyle(Brand.Colors.tips)
+      .foregroundStyle(Brand.Colors.warningText)
       .padding(10)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(Brand.Colors.surface0, in: .rect(cornerRadius: 10))
+      .background(Brand.Colors.bgSubtle, in: .rect(cornerRadius: 10))
     }
   }
 
@@ -250,13 +250,13 @@ private struct ReadySummary: View {
       Image(systemName: symbol)
     }
     .font(ShareFonts.font(size: bodySize - 1, weight: 500))
-    .foregroundStyle(Brand.Colors.tips)
+    .foregroundStyle(Brand.Colors.warningText)
   }
 
   private func sectionTitle(_ text: String) -> some View {
     Text(verbatim: text)
       .font(ShareFonts.font(size: bodySize + 1, weight: 600))
-      .foregroundStyle(Brand.Colors.ink)
+      .foregroundStyle(Brand.Colors.text)
   }
 
   private var saveLabel: CopyString {
@@ -268,7 +268,7 @@ private struct ReadySummary: View {
       if model.saveAttempted && model.hasReadOnlyErrors {
         Text(verbatim: Copy.shareSheetFields.readOnlyProblems.text)
           .font(ShareFonts.font(size: bodySize - 2, weight: 400))
-          .foregroundStyle(Brand.Colors.heat)
+          .foregroundStyle(Brand.Colors.dangerText)
           .fixedSize(horizontal: false, vertical: true)
       }
       Button(saveLabel.text) {
@@ -303,7 +303,7 @@ private struct ReadySummary: View {
     .padding(.horizontal, 16)
     .padding(.vertical, 8)
     .frame(maxWidth: .infinity)
-    .background(Brand.Colors.mantle)
+    .background(Brand.Colors.bgSurface)
   }
 }
 
@@ -330,19 +330,19 @@ private struct StatsStrip: View {
         Copy.importNative.servesLabel.text)
     }
     .padding(.vertical, 10)
-    .background(Brand.Colors.mantle, in: .rect(cornerRadius: 12))
+    .background(Brand.Colors.bgSurface, in: .rect(cornerRadius: 12))
   }
 
   private func stat(_ value: String, _ label: String) -> some View {
     VStack(spacing: 2) {
       Text(verbatim: value)
         .font(ShareFonts.mono(size: valueSize, weight: 500))
-        .foregroundStyle(Brand.Colors.ink)
+        .foregroundStyle(Brand.Colors.text)
         .lineLimit(1)
         .minimumScaleFactor(0.7)
       Text(verbatim: label)
         .font(ShareFonts.font(size: labelSize, weight: 400))
-        .foregroundStyle(Brand.Colors.subtext)
+        .foregroundStyle(Brand.Colors.textMuted)
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -362,7 +362,7 @@ private struct IngredientList: View {
         if row.isHeading {
           Text(verbatim: row.text)
             .font(ShareFonts.font(size: size, weight: 600))
-            .foregroundStyle(Brand.Colors.subtext)
+            .foregroundStyle(Brand.Colors.textMuted)
             .padding(.top, 4)
         } else {
           line(row)
@@ -373,7 +373,7 @@ private struct IngredientList: View {
   }
 
   private func line(_ row: IngredientRowDraft) -> some View {
-    let colour = row.flagged ? Brand.Colors.tips : Brand.Colors.ink
+    let colour = row.flagged ? Brand.Colors.warningText : Brand.Colors.text
     return HStack(alignment: .firstTextBaseline, spacing: 8) {
       if let parsed = row.parsed {
         if let quantity = parsed.quantity {
@@ -384,7 +384,7 @@ private struct IngredientList: View {
           if let unit = measure.unit {
             Text(verbatim: unit)
               .font(ShareFonts.mono(size: size - 2))
-              .foregroundStyle(Brand.Colors.overlay1)
+              .foregroundStyle(Brand.Colors.textMuted)
           }
         }
         Text(verbatim: Copy.display.commaSeparated(parsed.item, parsed.note).text)
@@ -399,7 +399,7 @@ private struct IngredientList: View {
         // Not by colour alone.
         Image(systemName: "exclamationmark.circle")
           .font(.system(size: size - 2))
-          .foregroundStyle(Brand.Colors.tips)
+          .foregroundStyle(Brand.Colors.warningText)
           .accessibilityHidden(true)
       }
     }
@@ -418,11 +418,11 @@ private struct StepList: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
           Text(verbatim: Copy.display.number(index + 1).text)
             .font(ShareFonts.mono(size: size - 1, weight: 500))
-            .foregroundStyle(Brand.Colors.magic)
+            .foregroundStyle(Brand.Colors.primary)
             .frame(minWidth: 18, alignment: .trailing)
           Text(verbatim: step.text)
             .font(ShareFonts.font(size: size, weight: 400))
-            .foregroundStyle(step.flagged ? Brand.Colors.tips : Brand.Colors.ink)
+            .foregroundStyle(step.flagged ? Brand.Colors.warningText : Brand.Colors.text)
             .fixedSize(horizontal: false, vertical: true)
         }
       }
@@ -445,8 +445,8 @@ private struct ShareButtonStyle: ButtonStyle {
       .multilineTextAlignment(.center)
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, minHeight: 44)
-      .foregroundStyle(kind == .prominent ? Brand.Colors.base : Brand.Colors.magic)
-      .background(kind == .prominent ? Brand.Colors.magic : .clear, in: Capsule())
+      .foregroundStyle(kind == .prominent ? Brand.Colors.bg : Brand.Colors.primary)
+      .background(kind == .prominent ? Brand.Colors.primary : .clear, in: Capsule())
       .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
       .contentShape(Capsule())
   }
