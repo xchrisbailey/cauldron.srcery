@@ -20,7 +20,7 @@ struct NoMatchesView: View {
     VStack(spacing: Space.s4) {
       Image(systemName: "magnifyingglass")
         .font(.largeTitle.weight(.light)).imageScale(.large)
-        .foregroundStyle(Brand.Colors.primary)
+        .foregroundStyle(Brand.Colors.accent)
         .accessibilityHidden(true)
       Text(verbatim: Copy.library.noMatches.text)
         .bedrockType(.body)
@@ -170,7 +170,7 @@ struct TagRenameSheet: View {
       }
     }
     .padding(Space.s5)
-    .background(Brand.Colors.bg)
+    .sheetCanvas()
     #if os(macOS)
       .frame(minWidth: 380)
     #else
@@ -226,10 +226,19 @@ struct TagFilterBar: View {
         .foregroundStyle(chosen ? Brand.Colors.primaryText : Brand.Colors.text)
         .background(chosen ? Brand.Colors.primarySubtle : Color.clear, in: Capsule())
         .overlay(Capsule().stroke(chosen ? Color.clear : Brand.Colors.borderStrong))
-        .contentShape(Capsule())
+        // The pill is 32pt; the tap target is the full 44.
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .accessibilityAddTraits(chosen ? .isSelected : [])
+    .accessibilityActions {
+      if chosen, key != nil {
+        Button(action: onRename) {
+          Text(verbatim: Copy.libraryNative.renameTag.text)
+        }
+      }
+    }
     .contextMenu {
       if chosen, key != nil {
         Button(action: onRename) {

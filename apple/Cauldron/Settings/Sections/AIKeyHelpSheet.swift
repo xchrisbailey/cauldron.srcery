@@ -16,7 +16,7 @@ struct AIKeyHelpSheet: View {
             HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
               Text(index + 1, format: .number)
                 .bedrockType(.code)
-                .foregroundStyle(Brand.Colors.primary)
+                .foregroundStyle(Brand.Colors.primaryText)
               Text(verbatim: step.text)
                 .bedrockType(.body)
                 .foregroundStyle(Brand.Colors.text)

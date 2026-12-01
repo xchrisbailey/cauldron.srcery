@@ -88,7 +88,7 @@ struct RecipeWindow: View {
     VStack(spacing: Space.s3) {
       Image(systemName: AppDestination.recipes.systemImage)
         .font(.largeTitle.weight(.light)).imageScale(.large)
-        .foregroundStyle(Brand.Colors.primary)
+        .foregroundStyle(Brand.Colors.accent)
         .accessibilityHidden(true)
       Text(verbatim: message)
         .bedrockType(.body)

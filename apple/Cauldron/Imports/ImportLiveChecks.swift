@@ -1,4 +1,5 @@
 #if DEBUG
+  import Bedrock
   import CauldronImports
   import CauldronKit
   import SwiftUI
@@ -75,5 +76,3 @@
     }
   }
 #endif
-
-import Bedrock

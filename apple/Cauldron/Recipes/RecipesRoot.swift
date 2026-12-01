@@ -257,33 +257,60 @@ struct RecipesRoot: View {
     }
     if !searchTab {
       ToolbarSpacer(.fixed)
-      ToolbarItem {
-        Button {
-          choosingNew = true
-        } label: {
-          Label {
-            Text(verbatim: Copy.recipes.conjure.text(wording))
-          } icon: {
-            Image(systemName: "plus")
-          }
-        }
-        .brandProminentGlass()
-        .accessibilityIdentifier("newRecipe")
-        // Anchored to the button, so it opens as a popover from it where there's room.
-        .confirmationDialog(
-          Text(verbatim: Copy.recipes.conjure.text(wording)), isPresented: $choosingNew,
-          titleVisibility: .hidden
-        ) {
-          Button {
-            conjuring = true
-          } label: {
-            Text(verbatim: Copy.recipes.conjure.text(wording))
-          }
-          Button(action: startDistilling) {
-            Text(verbatim: Copy.recipes.distillFromLink.text(wording))
-          }
-        }
+      ToolbarItem(placement: .primaryAction) {
+        newRecipeButton
       }
+      .visibilityPriority(.high)
+    }
+  }
+
+  /// + in tinted glass. On iPhone it asks, in a popover from the button, for a new recipe or an
+  /// import; the Mac's toolbar offers the two as a menu, as File does.
+  @ViewBuilder
+  private var newRecipeButton: some View {
+    #if os(macOS)
+      Menu {
+        newRecipeChoices
+      } label: {
+        newRecipeLabel
+      } primaryAction: {
+        conjuring = true
+      }
+      .accessibilityIdentifier("newRecipe")
+    #else
+      Button {
+        choosingNew = true
+      } label: {
+        newRecipeLabel
+      }
+      .brandProminentGlass()
+      .accessibilityIdentifier("newRecipe")
+      .confirmationDialog(
+        Text(verbatim: Copy.recipes.conjure.text(wording)), isPresented: $choosingNew,
+        titleVisibility: .hidden
+      ) {
+        newRecipeChoices
+      }
+    #endif
+  }
+
+  private var newRecipeLabel: some View {
+    Label {
+      Text(verbatim: Copy.recipes.conjure.text(wording))
+    } icon: {
+      Image(systemName: "plus")
+    }
+  }
+
+  @ViewBuilder
+  private var newRecipeChoices: some View {
+    Button {
+      conjuring = true
+    } label: {
+      Text(verbatim: Copy.recipes.conjure.text(wording))
+    }
+    Button(action: startDistilling) {
+      Text(verbatim: Copy.recipes.distillFromLink.text(wording))
     }
   }
 
@@ -464,7 +491,7 @@ extension RecipesRoot {
     } else {
       Image(systemName: AppDestination.recipes.systemImage)
         .font(.largeTitle.weight(.light)).imageScale(.large)
-        .foregroundStyle(Brand.Colors.primary)
+        .foregroundStyle(Brand.Colors.accent)
         .accessibilityHidden(true)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Brand.Colors.bg)

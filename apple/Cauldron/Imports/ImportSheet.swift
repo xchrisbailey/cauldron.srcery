@@ -39,7 +39,7 @@ struct ImportSheet: View {
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if waiting > 0 {
-        if case .ready = model.phase {} else { SharedWaitingBadge(count: waiting) }
+        if case .ready = model.phase {} else { SharedWaitingBadge(count: waiting, inSheet: true) }
       }
     }
     .presentationDetents(isReady ? [.large] : [Self.partial, .large], selection: $detent)
@@ -54,6 +54,8 @@ struct ImportSheet: View {
 /// "2 more shared": the items from the share sheet that open when this one is done.
 struct SharedWaitingBadge: View {
   let count: Int
+  /// Inside a sheet, which is glass already, the badge is a plain `bgSubtle` pill.
+  var inSheet = false
 
   var body: some View {
     Text(verbatim: Copy.importNative.moreShared(count).text)
@@ -61,10 +63,26 @@ struct SharedWaitingBadge: View {
       .foregroundStyle(Brand.Colors.textMuted)
       .padding(.horizontal, Space.s3)
       .padding(.vertical, Space.s2)
-      .brandFloatingGlass(in: Capsule())
+      .background {
+        if inSheet { Capsule().fill(Brand.Colors.bgSubtle) }
+      }
+      .modifier(FloatingGlassUnlessInSheet(inSheet: inSheet))
       .padding(.vertical, Space.s2)
       .frame(maxWidth: .infinity)
       .accessibilityElement(children: .combine)
+  }
+}
+
+/// Glass for the badge over the page; none inside a sheet, which is glass already.
+private struct FloatingGlassUnlessInSheet: ViewModifier {
+  let inSheet: Bool
+
+  func body(content: Content) -> some View {
+    if inSheet {
+      content
+    } else {
+      content.brandFloatingGlass(in: Capsule())
+    }
   }
 }
 
@@ -415,17 +433,5 @@ struct ImportStartSheet: View {
     .padding(Space.s6)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .sheetCanvas()
-  }
-}
-
-extension View {
-  /// The page under a sheet's content. On iPhone the sheet's own Liquid Glass shows through at a
-  /// partial height, so nothing is drawn; the Mac's sheet is a window, which sits on `bg`.
-  fileprivate func sheetCanvas() -> some View {
-    #if os(iOS)
-      self
-    #else
-      background(Brand.Colors.bg)
-    #endif
   }
 }

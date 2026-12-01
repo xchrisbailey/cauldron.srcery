@@ -17,7 +17,7 @@ struct RecipeNoticeBanner: View {
         Button(action: onUndo) {
           Text(verbatim: undo)
             .bedrockType(.callout)
-            .foregroundStyle(Brand.Colors.primary)
+            .foregroundStyle(Brand.Colors.primaryText)
             .frame(minHeight: 44)
         }
         .buttonStyle(.plain)

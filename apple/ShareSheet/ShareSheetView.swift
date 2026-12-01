@@ -439,7 +439,7 @@ private struct ShareButtonStyle: ButtonStyle {
       .multilineTextAlignment(.center)
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, minHeight: 44)
-      .foregroundStyle(kind == .prominent ? Brand.Colors.bg : Brand.Colors.primary)
+      .foregroundStyle(kind == .prominent ? Brand.Colors.onPrimary : Brand.Colors.primaryText)
       .background(kind == .prominent ? Brand.Colors.primary : .clear, in: Capsule())
       .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
       .contentShape(Capsule())

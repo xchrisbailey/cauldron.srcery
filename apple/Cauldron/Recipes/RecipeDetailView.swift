@@ -240,7 +240,7 @@ struct RecipeDetailView: View {
               Text(verbatim: Copy.recipeView.from(RecipeSource.host(source)).text)
                 .underline()
             }
-            .tint(Brand.Colors.primary)
+            .tint(Brand.Colors.primaryText)
           } else {
             Text(verbatim: source)
           }
@@ -319,10 +319,11 @@ struct RecipeDetailView: View {
       }
     }
     #if os(macOS)
-      ToolbarItem {
+      ToolbarItem(placement: .primaryAction) {
         RecipeBrewAction(recipe: recipe, scale: scale)
           .brandProminentGlass()
       }
+      .visibilityPriority(.high)
     #endif
   }
 
@@ -541,7 +542,7 @@ struct IngredientLineView: View {
     result += AttributedString(line.text)
     if line.optional {
       var optional = AttributedString(" (\(Copy.recipeView.optional.text))")
-      optional.foregroundColor = done ? Brand.Colors.textMuted : Brand.Colors.textMuted
+      optional.foregroundColor = Brand.Colors.textMuted
       result += optional
     }
     return result
@@ -564,7 +565,7 @@ struct StepView: View {
     HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
       Text(verbatim: Copy.display.number(number).text)
         .bedrockType(.code)
-        .foregroundStyle(Brand.Colors.bg)
+        .foregroundStyle(Brand.Colors.onPrimary)
         .frame(width: 24, height: 24)
         .background(Brand.Colors.primary, in: Circle())
         .accessibilityHidden(true)

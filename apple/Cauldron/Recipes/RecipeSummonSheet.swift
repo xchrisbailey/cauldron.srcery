@@ -76,7 +76,7 @@ struct RecipeSummonSheet: View {
       #endif
     }
     .padding(Space.s4)
-    .background(Brand.Colors.bg)
+    .sheetCanvas()
     #if os(macOS)
       .frame(minWidth: 460, minHeight: 360)
     #else
@@ -120,7 +120,7 @@ struct RecipeSummonSheet: View {
       .padding(.vertical, Space.s2)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(
-        lit ? Brand.Colors.primary.opacity(0.18) : Color.clear,
+        lit ? Brand.Colors.primarySubtle : Color.clear,
         in: RoundedRectangle(cornerRadius: Radius.sm)
       )
       .contentShape(RoundedRectangle(cornerRadius: Radius.sm))
