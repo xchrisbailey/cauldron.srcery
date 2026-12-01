@@ -132,6 +132,15 @@
 			path = CauldronTests;
 			sourceTree = "<group>";
 		};
+		3DABC10515F3549713FFCAF0 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		42B06C750BCE9B7F3059D1D9 /* CauldronShare */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			explicitFileTypes = {
@@ -202,15 +211,6 @@
 			explicitFolders = (
 			);
 			path = Cauldron;
-			sourceTree = "<group>";
-		};
-		"TEMP_4021BA0D-DA95-4242-B92A-B96CBECFA330" /* Shared */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
-			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -311,6 +311,7 @@
 				B955E7B52B381F82754A1563 /* CauldronWidgets */,
 				772BB1DCA60483B50D6459FF /* Shared */,
 				667BABEF98556BB64AE8CA91 /* Shared */,
+				3DABC10515F3549713FFCAF0 /* Shared */,
 				CECD1D2A1D6F0C2A397593F7 /* ShareSheet */,
 				57DBE4B24C1F91D533590753 /* ShareSheet */,
 				D94BA9855C4BC9ABBEBE8DE9 /* Fonts */,
@@ -342,8 +343,8 @@
 			);
 			fileSystemSynchronizedGroups = (
 				FD0D1AFAAA0B04AEEBBA2A21 /* Cauldron */,
-				57DBE4B24C1F91D533590753 /* ShareSheet */,
-				667BABEF98556BB64AE8CA91 /* Shared */,
+				CECD1D2A1D6F0C2A397593F7 /* ShareSheet */,
+				3DABC10515F3549713FFCAF0 /* Shared */,
 			);
 			name = Cauldron;
 			packageProductDependencies = (
@@ -392,8 +393,8 @@
 			);
 			fileSystemSynchronizedGroups = (
 				42B06C750BCE9B7F3059D1D9 /* CauldronShare */,
-				CECD1D2A1D6F0C2A397593F7 /* ShareSheet */,
-				772BB1DCA60483B50D6459FF /* Shared */,
+				57DBE4B24C1F91D533590753 /* ShareSheet */,
+				667BABEF98556BB64AE8CA91 /* Shared */,
 			);
 			name = CauldronShare;
 			packageProductDependencies = (
@@ -417,7 +418,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				B955E7B52B381F82754A1563 /* CauldronWidgets */,
-				"TEMP_4021BA0D-DA95-4242-B92A-B96CBECFA330" /* Shared */,
+				772BB1DCA60483B50D6459FF /* Shared */,
 			);
 			name = CauldronWidgets;
 			packageProductDependencies = (
