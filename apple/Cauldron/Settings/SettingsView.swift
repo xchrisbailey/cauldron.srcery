@@ -7,7 +7,7 @@ import SwiftUI
 /// (export, AI). Those are views of their own in
 /// `Sections/`, so replacing one doesn't touch this file.
 struct SettingsView: View {
-  @AppStorage(AppearanceChoice.storageKey) private var appearance = AppearanceChoice.system
+  @AppStorage(AppearanceChoice.storageKey) private var appearance = AppearanceChoice.standard
   @Environment(SyncStatusModel.self) private var sync
 
   var body: some View {

@@ -2,39 +2,52 @@ import Bedrock
 import CauldronKit
 import SwiftUI
 
-/// Which palette the app wears. Latte is the light appearance and Mocha the dark one; System
-/// follows the device. It is a per-device setting kept in `UserDefaults`, not in
-/// `PreferencesRecord`, because a phone and a Mac shouldn't have to agree.
+/// Which appearance the app wears: Light (the default on a fresh install), Dark, or Follow
+/// system. It is a per-device setting kept in `UserDefaults`, not in `PreferencesRecord`,
+/// because a phone and a Mac shouldn't have to agree.
 enum AppearanceChoice: String, CaseIterable, Identifiable, Sendable {
+  case light
+  case dark
   case system
-  case latte
-  case mocha
 
   /// The `UserDefaults` key `@AppStorage` reads.
   static let storageKey = "appearance"
+
+  /// What a fresh install wears.
+  static let standard = AppearanceChoice.light
 
   var id: Self { self }
 
   /// What to force on the window, or nil to follow the device.
   var colorScheme: ColorScheme? {
     switch self {
+    case .light: .light
+    case .dark: .dark
     case .system: nil
-    case .latte: .light
-    case .mocha: .dark
     }
   }
 
   var label: CopyString {
     switch self {
+    case .light: Copy.settings.appearance.light
+    case .dark: Copy.settings.appearance.dark
     case .system: Copy.settings.appearance.system
-    case .latte: Copy.settings.appearance.latte
-    case .mocha: Copy.settings.appearance.mocha
     }
+  }
+
+  /// Rewrites a choice saved under the Catppuccin names: Latte was the light theme and Mocha the
+  /// dark one. "system" keeps its value. Safe to run at every launch.
+  static func migrateStoredValue(in defaults: UserDefaults = .standard) {
+    let renamed = ["latte": AppearanceChoice.light, "mocha": .dark]
+    guard let stored = defaults.string(forKey: storageKey), let choice = renamed[stored] else {
+      return
+    }
+    defaults.set(choice.rawValue, forKey: storageKey)
   }
 }
 
 private struct AppearanceModifier: ViewModifier {
-  @AppStorage(AppearanceChoice.storageKey) private var choice = AppearanceChoice.system
+  @AppStorage(AppearanceChoice.storageKey) private var choice = AppearanceChoice.standard
 
   func body(content: Content) -> some View {
     content

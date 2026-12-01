@@ -41,6 +41,7 @@ struct CauldronApp: App {
       }
     #endif
     Brand.Fonts.register()
+    AppearanceChoice.migrateStoredValue()
     do {
       container = try CauldronStore.container(CauldronStore.launchMode)
     } catch {

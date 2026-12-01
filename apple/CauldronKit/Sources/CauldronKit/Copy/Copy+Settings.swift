@@ -144,7 +144,7 @@ extension Copy {
       public let light = plain("Light")
       public let dark = plain("Dark")
       public let system = plain("Follow system")
-      public let hint = plain("Applies to this device only.")
+      public let hint = plain("Light unless you change it. Applies to this device only.")
 
       public init() {}
     }
