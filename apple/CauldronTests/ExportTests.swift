@@ -58,8 +58,7 @@
 
     private let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 7, 8, 9])
 
-    /// A seeded store with a photo, a duplicate pair of weigh-ins and of tags, and a
-    /// banished recipe.
+    /// A seeded store with a photo, a duplicate pair of tags, and a banished recipe.
     private struct Fixture {
       var container: ModelContainer
       var context: ModelContext
@@ -90,14 +89,6 @@
       banished.deletedAt = now
       context.insert(banished)
 
-      // Two devices each weighed in on the same day; the later change wins.
-      let older = WeighInRecord(day: today, weightKg: 80)
-      older.updatedAt = now.addingTimeInterval(-100)
-      let newer = WeighInRecord(day: today, weightKg: 79.5)
-      newer.updatedAt = now
-      context.insert(older)
-      context.insert(newer)
-
       // Two devices each made the tag "Dinner".
       let dinner = TagRecord(name: "Dinner", kind: .meal)
       dinner.updatedAt = now.addingTimeInterval(-100)
@@ -122,73 +113,20 @@
       let result = try export(fixture.container, into: folder)
       let document = try read(result)
 
-      // The debug seed's own numbers: five recipes, a planned week, 28 days of tracking.
+      // The debug seed's own numbers: five recipes, and the banished one added here.
       #expect(document.recipes.count == 6)
       #expect(result.recipeCount == 5)
-      #expect(document.planEntries.count == 5)
-      #expect(document.diary.count == 98)
-      #expect(document.weighIns.count == 23 + 1)
-      #expect(document.bodyProfile != nil)
-      #expect(document.targets != nil)
       #expect(document.photos.count == 1)
       #expect(result.photoCount == 1)
       #expect(result.skipped == 0)
-      #expect(document.formatVersion == 1)
+      #expect(document.formatVersion == 2)
       #expect(document.app == ExportedApp(name: "Cauldron", version: "1.2.3"))
       #expect(document.exportedAt == now)
 
       // The store itself agrees on the rows that have no duplicates.
       let store = fixture.context
-      #expect(
-        try store.fetchCount(FetchDescriptor<PlanEntryRecord>()) == document.planEntries.count)
-      #expect(try store.fetchCount(FetchDescriptor<DiaryEntryRecord>()) == document.diary.count)
-    }
-
-    @Test func exportKeepsUnassignedBatchYieldAndEntryLink() throws {
-      let fixture = try fixture()
-      let recipe = fixture.cooked
-      let batch = try WeekPlan.createBatch(
-        recipe: recipe, weekStart: today, totalServings: 4, ingredientYield: 6,
-        in: fixture.context)
-      let unassigned = try WeekPlan.createBatch(
-        recipe: recipe, weekStart: today, totalServings: 3, ingredientYield: 4,
-        in: fixture.context)
-      let entry = try WeekPlan.stir(
-        recipe, at: MealTarget(day: today, slot: .dinner), servings: 2, into: fixture.context)
-      entry.batch = batch
-      try fixture.context.save()
-      let folder = folder()
-      defer { try? FileManager.default.removeItem(at: folder) }
-
-      let document = try read(try export(fixture.container, into: folder))
-      let exportedBatch = try #require(document.plannedBatches?.first { $0.id == batch.id })
-      #expect(exportedBatch.totalServings == 4)
-      #expect(exportedBatch.ingredientYield == 6)
-      #expect(exportedBatch.recipeId == recipe.id)
-      #expect(document.plannedBatches?.contains { $0.id == unassigned.id } == true)
-      #expect(try #require(document.planEntries.first { $0.id == entry.id }).batchId == batch.id)
-      #expect(try CauldronExport.decode(document.encoded()) == document)
-    }
-
-    @Test func anUnwritableBatchDateIsCountedAndItsEntryKeepsTheStoredReference() throws {
-      let fixture = try fixture()
-      let batch = try WeekPlan.createBatch(
-        recipe: fixture.cooked, weekStart: today, totalServings: 4, ingredientYield: 6,
-        in: fixture.context)
-      batch.weekStartKey = "not-a-day"
-      let entry = try WeekPlan.stir(
-        fixture.cooked, at: MealTarget(day: today, slot: .dinner), servings: 2,
-        into: fixture.context)
-      entry.batch = batch
-      try fixture.context.save()
-      let folder = folder()
-      defer { try? FileManager.default.removeItem(at: folder) }
-
-      let result = try export(fixture.container, into: folder)
-      let document = try read(result)
-      #expect(result.skipped == 1)
-      #expect(!(document.plannedBatches ?? []).contains { $0.id == batch.id })
-      #expect(try #require(document.planEntries.first { $0.id == entry.id }).batchId == batch.id)
+      #expect(try store.fetchCount(FetchDescriptor<RecipeRecord>()) == document.recipes.count)
+      #expect(try store.fetchCount(FetchDescriptor<PhotoRecord>()) == document.photos.count)
     }
 
     @Test func recipesKeepEveryStructuredField() throws {
@@ -283,19 +221,14 @@
       #expect(document.recipes.filter { $0.deletedAt != nil }.count == 1)
     }
 
-    @Test func tagsCooksPantryFavouritesAndPreferencesAreIn() throws {
+    @Test func tagsCooksAndPreferencesAreIn() throws {
       let fixture = try fixture()
       let context = fixture.context
       let cooked = fixture.cooked
       let cook = CookRecord(cookedOn: today)
       context.insert(cook)
       cook.recipe = cooked
-      context.insert(PantryItemRecord(itemKey: "olive oil"))
-      let favourite = FavouriteRecord(key: "apple", name: "Apple", source: .manual)
-      favourite.calories = 95
-      context.insert(favourite)
       let preferences = PreferencesRecord()
-      preferences.weekStartsOn = .sunday
       preferences.unitSystem = .metric
       context.insert(preferences)
       try context.save()
@@ -305,82 +238,32 @@
       let document = try read(try export(fixture.container, into: folder))
       #expect(document.cooks.map(\.recipeId) == [cooked.id])
       #expect(document.cooks.map(\.cookedOn) == [today])
-      #expect(document.pantry.map(\.itemKey) == ["olive oil"])
-      #expect(document.favourites.map(\.key) == ["apple"])
-      #expect(document.favourites.first?.macros.calories == 95)
-      #expect(document.preferences?.weekStartsOn == 0)
       #expect(document.preferences?.unitSystem == "metric")
       #expect(document.tags.isEmpty == false)
     }
 
-    @Test func everyWeekStartDayIsExportedAsItsWeekdayNumber() throws {
-      for day in WeekStartDay.allCases {
-        let fixture = try fixture()
-        let preferences = PreferencesRecord()
-        preferences.weekStartsOn = day
-        fixture.context.insert(preferences)
-        try fixture.context.save()
-        let folder = folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-
-        let document = try read(try export(fixture.container, into: folder))
-        #expect(document.preferences?.weekStartsOn == day.weekday.rawValue)
-      }
-    }
-
-    @Test func gatherItemsKeepTheirSources() throws {
+    /// The retired planner and tracker models are still in the store, and never in the file.
+    @Test func retiredRowsAreLeftOut() throws {
       let fixture = try fixture()
-      let context = fixture.context
-      let monday = today.startOfWeek(startingOn: .monday)
-      let item = GatherItemRecord(weekStart: monday, item: "tomatoes", itemKey: "tomato")
-      item.quantity = Quantity(min: 2, max: 3)
-      item.unit = .can
-      item.aisle = .pantry
-      item.checked = true
-      context.insert(item)
-      let source = GatherSourceRecord(quantity: Quantity(min: 2, max: 3), unit: .can)
-      context.insert(source)
-      source.item = item
-      source.recipe = fixture.cooked
-      try context.save()
-      let folder = folder()
-      defer { try? FileManager.default.removeItem(at: folder) }
-
-      let document = try read(try export(fixture.container, into: folder))
-      let exported = try #require(document.gatherItems.first)
-      #expect(exported.weekStart == monday)
-      #expect(exported.quantity == ExportedQuantity(min: 2, max: 3))
-      #expect(exported.unit == "can")
-      #expect(exported.aisle == "pantry")
-      #expect(exported.checked)
-      #expect(exported.sources.map(\.recipeId) == [fixture.cooked.id])
-      #expect(exported.sources.first?.quantity == ExportedQuantity(min: 2, max: 3))
-    }
-
-    @Test func aiJobsAreLeftOut() throws {
-      let fixture = try fixture()
-      fixture.context.insert(AIJobRecord(kind: .mealEstimate, input: "two eggs"))
+      let entry = PlanEntryRecord()
+      entry.title = "Ghost soup"
+      fixture.context.insert(entry)
+      let job = AIJobRecord()
+      job.input = "two eggs"
+      fixture.context.insert(job)
       try fixture.context.save()
       let folder = folder()
       defer { try? FileManager.default.removeItem(at: folder) }
 
       let result = try export(fixture.container, into: folder)
       let json = try String(contentsOf: result.jsonURL, encoding: .utf8)
+      #expect(!json.contains("Ghost soup"))
       #expect(!json.contains("two eggs"))
       #expect(!json.lowercased().contains("aijob"))
+      #expect(result.skipped == 0)
     }
 
     // MARK: Duplicates
-
-    @Test func aDuplicateWeighInExportsOnlyTheWinner() throws {
-      let fixture = try fixture()
-      let folder = folder()
-      defer { try? FileManager.default.removeItem(at: folder) }
-
-      let document = try read(try export(fixture.container, into: folder))
-      let todays = document.weighIns.filter { $0.day == today }
-      #expect(todays.map(\.weightKg) == [79.5])
-    }
 
     @Test func aDuplicateTagIsMergedOntoTheWinnerAndItsRecipesFollow() throws {
       let fixture = try fixture()
@@ -397,18 +280,23 @@
       #expect(document.recipes.allSatisfy { Set($0.tagIds).isSubset(of: known) })
     }
 
-    @Test func aDuplicateTargetsRowExportsOnlyTheWinner() throws {
+    @Test func aDuplicatePreferencesRowExportsOnlyTheWinner() throws {
       let fixture = try fixture()
-      let stale = TargetsRecord(calories: 1, protein: 1, carbs: 1, fat: 1)
+      let stale = PreferencesRecord()
+      stale.unitSystem = .metric
       stale.updatedAt = Date(timeIntervalSince1970: 0)
+      let current = PreferencesRecord()
+      current.unitSystem = .us
+      current.updatedAt = now
       fixture.context.insert(stale)
+      fixture.context.insert(current)
       try fixture.context.save()
       let folder = folder()
       defer { try? FileManager.default.removeItem(at: folder) }
 
       let document = try read(try export(fixture.container, into: folder))
-      #expect(document.targets?.id != stale.id)
-      #expect(document.targets?.calories != 1)
+      #expect(document.preferences?.id == current.id)
+      #expect(document.preferences?.unitSystem == "us")
     }
 
     // MARK: Edges
@@ -422,10 +310,9 @@
       let document = try read(result)
       #expect(document.recipes.isEmpty)
       #expect(document.photos.isEmpty)
-      #expect(document.planEntries.isEmpty)
-      #expect(document.diary.isEmpty)
-      #expect(document.bodyProfile == nil)
-      #expect(document.targets == nil)
+      #expect(document.tags.isEmpty)
+      #expect(document.cooks.isEmpty)
+      #expect(document.preferences == nil)
       #expect(result.photosURL == nil)
       #expect(result.recipeCount == 0)
       #expect(result.photoCount == 0)
@@ -471,20 +358,25 @@
       #expect(line.original == "2 bushels barley")
     }
 
-    @Test func aRowWithoutAReadableDayIsCountedNotHidden() throws {
+    @Test func aCookWithoutAReadableDayIsCountedNotHidden() throws {
       let container = try CauldronStore.container(.inMemory)
       let context = ModelContext(container)
-      let entry = PlanEntryRecord(day: today, slot: .dinner, title: "Ghost")
-      entry.dayKey = "not a day"
-      context.insert(entry)
-      context.insert(PlanEntryRecord(day: today, slot: .lunch, title: "Soup"))
+      let recipe = RecipeRecord(title: "Soup")
+      context.insert(recipe)
+      let ghost = CookRecord(cookedOn: today)
+      ghost.cookedOnKey = "not a day"
+      context.insert(ghost)
+      ghost.recipe = recipe
+      let fine = CookRecord(cookedOn: today)
+      context.insert(fine)
+      fine.recipe = recipe
       try context.save()
       let folder = folder()
       defer { try? FileManager.default.removeItem(at: folder) }
 
       let result = try export(container, into: folder)
       #expect(result.skipped == 1)
-      #expect(try read(result).planEntries.map(\.title) == ["Soup"])
+      #expect(try read(result).cooks.map(\.id) == [fine.id])
     }
 
     @Test func failsWhenTheFolderCantBeMade() throws {
@@ -536,69 +428,18 @@
       try ExportMapping.document(from: context, exportedAt: now, appVersion: nil)
     }
 
-    @Test func aNonFiniteWeighInIsLeftOutAndCounted() throws {
-      let context = ModelContext(try CauldronStore.container(.inMemory))
-      let broken = WeighInRecord(day: today.adding(days: -1), weightKg: .nan)
-      let fine = WeighInRecord(day: today, weightKg: 74)
-      context.insert(broken)
-      context.insert(fine)
-
-      let result = try mapped(context)
-      #expect(result.skipped == 1)
-      #expect(result.document.weighIns.map(\.id) == [fine.id])
-      // And the file still encodes.
-      _ = try result.document.encoded()
-    }
-
     @Test func nonFiniteOptionalNumbersBecomeUnknownAndAreCounted() throws {
       let context = ModelContext(try CauldronStore.container(.inMemory))
       let recipe = RecipeRecord(title: "Odd")
       recipe.calories = .nan
       recipe.protein = 12
       context.insert(recipe)
-      let item = GatherItemRecord(weekStart: today, item: "rice", itemKey: "rice")
-      item.quantityMin = 1
-      item.quantityMax = .infinity
-      context.insert(item)
-      let profile = BodyProfileRecord()
-      profile.heightCm = .infinity
-      context.insert(profile)
 
       let result = try mapped(context)
-      #expect(result.skipped == 3)
+      #expect(result.skipped == 1)
       let exported = try #require(result.document.recipes.first)
       #expect(exported.macros == ExportedMacros(calories: nil, protein: 12, carbs: nil, fat: nil))
-      #expect(
-        result.document.gatherItems.first?.quantity == ExportedQuantity(min: 1, max: nil))
-      #expect(result.document.bodyProfile != nil)
-      #expect(result.document.bodyProfile?.heightCm == nil)
       _ = try result.document.encoded()
-    }
-
-    @Test func aMealWithNoUsableServingsIsLeftOutAndCounted() throws {
-      let context = ModelContext(try CauldronStore.container(.inMemory))
-      context.insert(
-        DiaryEntryRecord(day: today, slot: .lunch, name: "Soup", servings: .nan, source: .manual))
-      context.insert(DiaryEntryRecord(day: today, slot: .lunch, name: "Bread", source: .manual))
-      context.insert(
-        FavouriteRecord(key: "soup", name: "Soup", servings: .infinity, source: .manual))
-
-      let result = try mapped(context)
-      #expect(result.skipped == 2)
-      #expect(result.document.diary.map(\.name) == ["Bread"])
-      #expect(result.document.favourites.isEmpty)
-      _ = try result.document.encoded()
-    }
-
-    @Test func aProfileWithNonFiniteRatesIsLeftOutWhole() throws {
-      let context = ModelContext(try CauldronStore.container(.inMemory))
-      let profile = BodyProfileRecord()
-      profile.fatShare = .nan
-      context.insert(profile)
-
-      let result = try mapped(context)
-      #expect(result.document.bodyProfile == nil)
-      #expect(result.skipped == 1)
     }
 
     @Test func anUnreadableIngredientOrStepListIsCountedNotHidden() throws {

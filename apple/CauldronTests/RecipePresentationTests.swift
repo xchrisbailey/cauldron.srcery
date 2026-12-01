@@ -67,11 +67,10 @@ struct RecipePresentationTests {
 
   // MARK: Card and facts
 
-  @Test func aCardShowsTimeTagsAndTheMacroLine() throws {
+  @Test func aCardShowsTimeAndTags() throws {
     let recipe = try record()
     recipe.prepMinutes = 10
     recipe.cookMinutes = 25
-    recipe.macros = Macros(calories: 310, protein: 17, carbs: 18, fat: 19)
     let context = try #require(recipe.modelContext)
     for name in ["Vegetarian", "Breakfast", "Quick"] {
       let tag = TagRecord(name: name, kind: name == "Breakfast" ? .meal : .other)
@@ -83,15 +82,12 @@ struct RecipePresentationTests {
     #expect(card.time == "35 min")
     #expect(card.tags.map(\.kind) == [.meal, .other])
     #expect(card.tags.map(\.name) == ["Breakfast", "Quick"])
-    #expect(card.macros?.text == "310 kcal · 17P · 19F · 18C")
-    #expect(card.macros?.label == "Per serving: 310 kcal, 17 g protein, 19 g fat, 18 g carbs")
   }
 
   @Test func aCardWithNothingKnownShowsOnlyItsTitle() throws {
     let card = RecipeCardInfo(try record())
     #expect(card.time == nil)
     #expect(card.tags.isEmpty)
-    #expect(card.macros == nil)
   }
 
   @Test func totalMinutesBeatPrepPlusCook() throws {

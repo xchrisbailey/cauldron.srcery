@@ -91,14 +91,6 @@ private struct DeviceStub: RecipeAI {
   func extract(_ input: ExtractInput) async throws(RecipeAIError) -> Extraction {
     Extraction(outcome: .found, recipe: ExtractedRecipe(title: "From the device"), usage: nil)
   }
-
-  func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros {
-    throw .unreachable
-  }
-
-  func estimateMeal(_ text: String) async throws(RecipeAIError) -> [DescribedItem] {
-    throw .unreachable
-  }
 }
 
 @MainActor
@@ -212,7 +204,7 @@ struct AIProviderChoiceTests {
     }
     let keyed = RecipeAIService.offline(key: "abc")
     #expect(keyed.hasKey)
-    await #expect(throws: RecipeAIError.unreachable) { try await keyed.estimator.estimateMeal("x") }
+    await #expect(throws: RecipeAIError.unreachable) { try await keyed.extract(input) }
     keyed.select(.openai)
     #expect(!keyed.hasKey)
   }
@@ -220,49 +212,12 @@ struct AIProviderChoiceTests {
   @Test func aCallThatStartedOnAnotherProviderDoesntMoveTheStatus() async throws {
     let rig = try Rig(
       keys: [.gemini: "g", .openai: "o"], replies: [.gemini: [.status(403, "{}")]])
-    let old = rig.ai.estimator
+    let old = rig.ai.extractor
     rig.ai.select(.openai)
-    await #expect(throws: RecipeAIError.invalidKey) {
-      try await old.estimateMacros(
-        MacroEstimateInput(title: nil, servings: nil, ingredients: ["x"]))
-    }
+    await #expect(throws: RecipeAIError.invalidKey) { try await old.extract(input) }
     #expect(rig.ai.status == .ready)
     rig.ai.select(.gemini)
     #expect(rig.ai.status == .ready)
-  }
-
-  @Test func switchingProviderRunsTheQueue() async throws {
-    let container = try CauldronStore.container(.inMemory)
-    let context = container.mainContext
-    let recipe = RecipeRecord(title: "Shakshuka")
-    recipe.servings = 4
-    recipe.ingredients = [
-      Ingredient(
-        section: nil, quantity: nil, unit: nil, item: "eggs", note: nil, optional: false,
-        alt: nil, original: "6 large eggs", itemKey: "egg")
-    ]
-    context.insert(recipe)
-    AIJobQueue.enqueueMacros(for: recipe, in: context)
-
-    // Gemini has no key, so the estimate waits; OpenAI has one and can answer.
-    let rig = try Rig(
-      keys: [.openai: "o"],
-      replies: [
-        .openai: [
-          reply(.openai, #"{"servings":4,"calories":310,"protein":17,"carbs":18,"fat":19}"#)
-        ]
-      ])
-    #expect(await AIJobQueue.drain(in: context, using: rig.ai.estimator) == 0)
-    #expect(recipe.macrosPending)
-
-    let drained = AIQueueRunner.switchProvider(to: .openai, in: context, ai: rig.ai)
-    // The switch itself is immediate.
-    #expect(rig.ai.provider == .openai)
-    #expect(await drained.value == 1)
-    #expect(!recipe.macrosPending)
-    #expect(recipe.macros == Macros(calories: 310, protein: 17, carbs: 18, fat: 19))
-    #expect(rig.transports[.openai]?.requests.count == 1)
-    #expect(rig.transports[.gemini]?.requests.isEmpty == true)
   }
 
   private func message(_ status: RecipeAIStatus, _ provider: AIProvider) -> String {
@@ -391,23 +346,6 @@ struct CloudClientTests {
       try await rig.ai.extract(input)
     }
     #expect(rig.ai.status == .ready)
-  }
-
-  @Test(arguments: AIProvider.allCases)
-  func macrosAndMealsAreReadThroughTheSameClient(provider: AIProvider) async throws {
-    let macros = #"{"servings":4,"calories":310,"protein":17,"carbs":18,"fat":19}"#
-    let meal =
-      #"{"items":[{"name":"Eggs","amount":"2 large","food":true,"calories":143,"protein":12.5,"carbs":1,"fat":9.5}]}"#
-    let rig = try Rig(
-      keys: [provider: "k"],
-      replies: [provider: [reply(provider, macros), reply(provider, meal)]])
-    rig.ai.select(provider)
-    let estimator = rig.ai.estimator
-    #expect(
-      try await estimator.estimateMacros(
-        MacroEstimateInput(title: nil, servings: 4, ingredients: ["x"]))
-        == Macros(calories: 310, protein: 17, carbs: 18, fat: 19))
-    #expect(try await estimator.estimateMeal("eggs").map(\.name) == ["Eggs"])
   }
 
   @Test(arguments: AIProvider.allCases)

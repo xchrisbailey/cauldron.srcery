@@ -98,7 +98,6 @@ import Testing
         plan: plan, timers: timers, screen: RecordingScreen(), now: clock.now)
       model.go(to: 1)
       #expect(model.isLast)
-      #expect(Copy.tracker.logRecipe.title.text == "Log it")
       #expect(renders(BrewScreen(model: model, recipe: recipe, onClose: {}), container: container))
     }
   }

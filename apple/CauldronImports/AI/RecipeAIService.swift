@@ -156,8 +156,7 @@ public final class RecipeAIService {
   // MARK: The provider
 
   /// Switches to `provider`: reads its key and clears whatever the last provider left in the
-  /// status, as saving a key does. The caller runs the queue, since waiting estimates may be
-  /// able to run now.
+  /// status, as saving a key does.
   public func select(_ provider: AIProvider) {
     guard provider != self.provider else { return }
     self.provider = provider

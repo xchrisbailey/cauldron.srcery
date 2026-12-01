@@ -135,18 +135,18 @@ struct SearchKeywordBackfillTests {
     let recipe = try legacy("Stubborn")
     writer.outcome = .failed
     await runner.drain(in: context)
-    #expect(writer.inputs.count == AIJobRules.maxAttempts)
+    #expect(writer.inputs.count == SearchKeywordRunner.maxAttempts)
     // Current with no words: out of the count, and not asked again.
     #expect(recipe.searchKeywords == nil)
     #expect(recipe.searchKeywordsFingerprint == recipe.searchKeywordInputs?.fingerprint)
     #expect(SearchKeywordRunner.pendingCount(in: context) == 0)
     await runner.drain(in: context)
-    #expect(writer.inputs.count == AIJobRules.maxAttempts)
+    #expect(writer.inputs.count == SearchKeywordRunner.maxAttempts)
     // An edit makes it stale, and it gets a fresh set of attempts.
     recipe.title = "Less stubborn"
     writer.outcome = .written("rice")
     await runner.drain(in: context)
-    #expect(writer.inputs.count == AIJobRules.maxAttempts + 1)
+    #expect(writer.inputs.count == SearchKeywordRunner.maxAttempts + 1)
     #expect(recipe.searchKeywords == "rice")
   }
 
@@ -155,7 +155,7 @@ struct SearchKeywordBackfillTests {
     try legacy("Two")
     writer.outcome = .failed
     await runner.drain(in: context)
-    #expect(writer.inputs.count == 2 * AIJobRules.maxAttempts)
+    #expect(writer.inputs.count == 2 * SearchKeywordRunner.maxAttempts)
     #expect(runner.pending == 0)
   }
 
@@ -327,7 +327,7 @@ struct SearchKeywordBackfillTests {
     // A job that gives up leaves the count, too.
     writer.outcome = .failed
     let stubborn = try legacy("Stubborn")
-    for _ in 0..<AIJobRules.maxAttempts { _ = await runner.process(stubborn.id, in: context) }
+    for _ in 0..<SearchKeywordRunner.maxAttempts { _ = await runner.process(stubborn.id, in: context) }
     #expect(runner.pending == 0)
     #expect(runner.scans == 1)
   }
@@ -338,7 +338,7 @@ struct SearchKeywordBackfillTests {
     let recipe = try legacy("Rice")
     writer.outcome = .failed
     writer.onWrite = { [recipe] call in
-      guard call == AIJobRules.maxAttempts else { return }
+      guard call == SearchKeywordRunner.maxAttempts else { return }
       // The other device's keywords arrive while the third attempt is running.
       recipe.searchKeywords = "good"
       recipe.searchKeywordsFingerprint = recipe.searchKeywordInputs?.fingerprint
@@ -366,9 +366,9 @@ struct SearchKeywordBackfillTests {
     let recipe = try legacy("Rice")
     writer.outcome = .failed
     writer.onWrite = { [recipe] call in
-      if call == AIJobRules.maxAttempts { recipe.title = "Edited meanwhile" }
+      if call == SearchKeywordRunner.maxAttempts { recipe.title = "Edited meanwhile" }
     }
-    for _ in 0..<AIJobRules.maxAttempts {
+    for _ in 0..<SearchKeywordRunner.maxAttempts {
       #expect(await runner.process(recipe.id, in: context) == .failed)
     }
     // The failures were for other words, so the edited recipe is still waiting.
@@ -383,17 +383,17 @@ struct SearchKeywordBackfillTests {
     writer.outcome = .failed
     await failing.drain(in: context)
     // Three attempts, then it is let go: the model is not called for ever.
-    #expect(writer.inputs.count == AIJobRules.maxAttempts)
+    #expect(writer.inputs.count == SearchKeywordRunner.maxAttempts)
     #expect(failing.pending == 0)
     await failing.drain(in: context)
-    #expect(writer.inputs.count == AIJobRules.maxAttempts)
+    #expect(writer.inputs.count == SearchKeywordRunner.maxAttempts)
     #expect(failing.stillReading == nil)
     // Nothing reached the store, so after a relaunch it would be tried afresh.
     #expect(recipe.searchKeywordsFingerprint == nil)
     // Edited, it is a different recipe to the runner and gets its attempts again.
     recipe.title = "Less stubborn"
     await failing.drain(in: context)
-    #expect(writer.inputs.count == 2 * AIJobRules.maxAttempts)
+    #expect(writer.inputs.count == 2 * SearchKeywordRunner.maxAttempts)
   }
 
   // MARK: A stalled model
@@ -425,7 +425,7 @@ struct SearchKeywordBackfillTests {
     writer.stall = nil
     writer.outcome = .failed
     await slow.drain(in: context)
-    #expect(writer.inputs.count == 5 + AIJobRules.maxAttempts)
+    #expect(writer.inputs.count == 5 + SearchKeywordRunner.maxAttempts)
     #expect(recipe.searchKeywordsFingerprint == recipe.searchKeywordInputs?.fingerprint)
   }
 

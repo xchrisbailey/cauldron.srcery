@@ -93,25 +93,19 @@ struct DataModelTests {
     #expect(recipe.macros == .none)
   }
 
-  @Test func deletingARecipeKeepsTheDiaryAndThePlan() throws {
+  @Test func deletingARecipeTakesItsPhotoAndCooksButKeepsItsTags() throws {
     let context = try context()
     let day = try #require(LocalDate("2026-10-11"))
     let recipe = RecipeRecord(title: "Overnight oats")
     let photo = PhotoRecord(imageData: Data([1, 2, 3]), width: 4, height: 3)
     let cook = CookRecord(cookedOn: day)
-    let plan = PlanEntryRecord(day: day, slot: .breakfast, title: "Overnight oats", servings: 2)
-    let entry = DiaryEntryRecord(
-      day: day, slot: .breakfast, name: "Overnight oats", source: .recipe)
-    entry.macros = Macros(calories: 380, protein: 14, carbs: 58, fat: 10)
     let tag = TagRecord(name: "Breakfast", kind: .meal)
-    for model in [recipe, photo, cook, plan, entry, tag] as [any PersistentModel] {
+    for model in [recipe, photo, cook, tag] as [any PersistentModel] {
       context.insert(model)
     }
     recipe.photo = photo
     recipe.cooks = [cook]
     recipe.tags = [tag]
-    plan.recipe = recipe
-    entry.recipe = recipe
     try context.save()
 
     context.delete(recipe)
@@ -120,55 +114,30 @@ struct DataModelTests {
     #expect(try context.fetchCount(FetchDescriptor<PhotoRecord>()) == 0)
     #expect(try context.fetchCount(FetchDescriptor<CookRecord>()) == 0)
     #expect(try context.fetchCount(FetchDescriptor<TagRecord>()) == 1)
-    let keptPlan = try #require(try context.fetch(FetchDescriptor<PlanEntryRecord>()).first)
-    #expect(keptPlan.recipe == nil)
-    #expect(keptPlan.title == "Overnight oats")
-    let keptEntry = try #require(try context.fetch(FetchDescriptor<DiaryEntryRecord>()).first)
-    #expect(keptEntry.recipe == nil)
-    #expect(keptEntry.macros == Macros(calories: 380, protein: 14, carbs: 58, fat: 10))
   }
 
-  @Test func aGatherItemRemembersWhatEachRecipeAskedFor() throws {
+  /// The retired models stay in the schema so the store keeps opening and syncing as before,
+  /// and nothing builds one any more but the store itself.
+  @Test func theRetiredModelsStayRegisteredAndCanBeBuilt() throws {
     let context = try context()
-    let week = try #require(LocalDate("2026-10-05"))
+    let names = Set(CauldronStore.schema.entities.map(\.name))
+    for name in [
+      "PlanEntryRecord", "PlannedBatchRecord", "GatherItemRecord", "GatherSourceRecord",
+      "PantryItemRecord", "DiaryEntryRecord", "FavouriteRecord", "WeighInRecord",
+      "HealthDismissalRecord", "BodyProfileRecord", "TargetsRecord", "AIJobRecord",
+    ] {
+      #expect(names.contains(name), "\(name) must stay in the schema")
+    }
     let recipe = RecipeRecord(title: "Soup")
-    let item = GatherItemRecord(weekStart: week, item: "onions", itemKey: "onion")
-    item.quantity = Quantity(min: 2, max: 3)
-    item.aisle = .produce
-    let source = GatherSourceRecord(quantity: Quantity(min: 2, max: 3), unit: nil)
+    let entry = PlanEntryRecord()
     context.insert(recipe)
-    context.insert(item)
-    context.insert(source)
-    source.item = item
-    source.recipe = recipe
-    try context.save()
-
-    #expect(item.sources?.count == 1)
-    #expect(item.quantity == Quantity(min: 2, max: 3))
-    #expect(item.weekStart == week)
-    context.delete(item)
-    try context.save()
-    #expect(try context.fetchCount(FetchDescriptor<GatherSourceRecord>()) == 0)
-    #expect(try context.fetchCount(FetchDescriptor<RecipeRecord>()) == 1)
-  }
-
-  @Test func aQueuedEstimateGoesWithItsDiaryEntry() throws {
-    let context = try context()
-    let day = try #require(LocalDate("2026-10-11"))
-    let entry = DiaryEntryRecord(
-      day: day, slot: .lunch, name: "Two eggs and toast", source: .described)
-    entry.macrosPending = true
-    let job = AIJobRecord(kind: .mealEstimate, input: "Two eggs and toast with butter")
     context.insert(entry)
-    context.insert(job)
-    job.diaryEntry = entry
+    entry.recipe = recipe
     try context.save()
-
-    #expect(job.status == .waiting)
-    #expect(entry.aiJobs?.count == 1)
-    context.delete(entry)
+    #expect(recipe.planEntries?.count == 1)
+    context.delete(recipe)
     try context.save()
-    #expect(try context.fetchCount(FetchDescriptor<AIJobRecord>()) == 0)
+    #expect(entry.recipe == nil)
   }
 
   @Test func theStoreHasItsOwnFolderAndNeverTheSharedDefault() throws {
@@ -242,25 +211,29 @@ struct DataModelTests {
 
   // MARK: Duplicates from two devices
 
-  @Test func theMostRecentTargetsWin() throws {
+  @Test func theMostRecentPreferencesWin() throws {
     let context = try context()
-    let older = TargetsRecord(calories: 1800, protein: 120, carbs: 180, fat: 60)
+    let older = PreferencesRecord()
+    older.unitSystem = .metric
     older.updatedAt = Date(timeIntervalSince1970: 100)
-    let newer = TargetsRecord(calories: 1450, protein: 134, carbs: 129, fat: 45)
+    let newer = PreferencesRecord()
+    newer.unitSystem = .us
     newer.updatedAt = Date(timeIntervalSince1970: 200)
     context.insert(older)
     context.insert(newer)
 
-    #expect(try context.current(TargetsRecord.self)?.calories == 1450)
-    #expect(try Deduplication.tidy(context) == 1)
+    #expect(try context.current(PreferencesRecord.self)?.unitSystem == .us)
+    let later = Date.now.addingTimeInterval(Deduplication.grace + 60)
+    #expect(try Deduplication.tidy(context, now: later) == 1)
     try context.save()
-    #expect(try context.fetch(FetchDescriptor<TargetsRecord>()).map(\.calories) == [1450])
+    let left = try context.fetch(FetchDescriptor<PreferencesRecord>())
+    #expect(left.map(\.unitSystem) == [.us])
   }
 
   @Test func aTieIsBrokenTheSameWayEverywhere() throws {
     let context = try context()
     let stamp = Date(timeIntervalSince1970: 100)
-    let rows = (0..<4).map { _ in BodyProfileRecord() }
+    let rows = (0..<4).map { _ in PreferencesRecord() }
     for row in rows {
       row.updatedAt = stamp
       context.insert(row)
@@ -268,25 +241,6 @@ struct DataModelTests {
     let expected = rows.map(\.id.uuidString).min()
     #expect(Deduplication.keeper(of: rows)?.id.uuidString == expected)
     #expect(Deduplication.keeper(of: rows.reversed())?.id.uuidString == expected)
-  }
-
-  @Test func oneWeighInPerDaySurvives() throws {
-    let context = try context()
-    let day = try #require(LocalDate("2026-10-10"))
-    let next = try #require(LocalDate("2026-10-11"))
-    let phone = WeighInRecord(day: day, weightKg: 74.2)
-    phone.updatedAt = Date(timeIntervalSince1970: 100)
-    let mac = WeighInRecord(day: day, weightKg: 73.9)
-    mac.updatedAt = Date(timeIntervalSince1970: 200)
-    let other = WeighInRecord(day: next, weightKg: 73.8)
-    for row in [phone, mac, other] { context.insert(row) }
-    try context.save()
-
-    #expect(try context.weighIn(on: day)?.weightKg == 73.9)
-    #expect(try Deduplication.tidy(context) == 1)
-    try context.save()
-    let left = try context.fetch(FetchDescriptor<WeighInRecord>(sortBy: [SortDescriptor(\.dayKey)]))
-    #expect(left.map(\.weightKg) == [73.9, 73.8])
   }
 
   @Test func duplicateTagsMergeTheirRecipes() throws {
@@ -309,7 +263,7 @@ struct DataModelTests {
     #expect(Set((tags.first?.recipes ?? []).map(\.title)) == ["Soup", "Oats"])
   }
 
-  @Test func favouritesPantryAndCooksAreDeduplicatedByKey() throws {
+  @Test func cooksAreDeduplicatedByRecipeAndDay() throws {
     let context = try context()
     let day = try #require(LocalDate("2026-10-11"))
     let recipe = RecipeRecord(title: "Soup")
@@ -317,8 +271,6 @@ struct DataModelTests {
     context.insert(recipe)
     context.insert(other)
     for _ in 0..<2 {
-      context.insert(FavouriteRecord(key: "food:toast|", name: "Toast", source: .manual))
-      context.insert(PantryItemRecord(itemKey: "salt"))
       let cook = CookRecord(cookedOn: day)
       context.insert(cook)
       cook.recipe = recipe
@@ -326,16 +278,13 @@ struct DataModelTests {
     let otherCook = CookRecord(cookedOn: day)
     context.insert(otherCook)
     otherCook.recipe = other
-    context.insert(FavouriteRecord(key: "food:eggs|2", name: "Eggs", source: .manual))
     try context.save()
 
     // Made a moment ago, so they are left for now.
     #expect(try Deduplication.tidy(context) == 0)
     let later = Date.now.addingTimeInterval(Deduplication.grace + 60)
-    #expect(try Deduplication.tidy(context, now: later) == 3)
+    #expect(try Deduplication.tidy(context, now: later) == 1)
     try context.save()
-    #expect(try context.fetchCount(FetchDescriptor<FavouriteRecord>()) == 2)
-    #expect(try context.fetchCount(FetchDescriptor<PantryItemRecord>()) == 1)
     #expect(try context.fetchCount(FetchDescriptor<CookRecord>()) == 2)
     #expect(try Deduplication.tidy(context, now: later) == 0)
   }
@@ -344,28 +293,30 @@ struct DataModelTests {
   /// may still be editing is not deleted. Reads ignore it in the meantime.
   @Test func aRecentDuplicateIsLeftInPlace() throws {
     let context = try context()
-    let day = try #require(LocalDate("2026-10-11"))
     let now = Date(timeIntervalSince1970: 1_000_000)
-    let phone = WeighInRecord(day: day, weightKg: 74.2)
+    let phone = PreferencesRecord()
+    phone.unitSystem = .metric
     phone.updatedAt = now.addingTimeInterval(-200)
-    let mac = WeighInRecord(day: day, weightKg: 73.9)
+    let mac = PreferencesRecord()
+    mac.unitSystem = .us
     mac.updatedAt = now.addingTimeInterval(-100)
     context.insert(phone)
     context.insert(mac)
     try context.save()
 
     #expect(try Deduplication.tidy(context, now: now) == 0)
-    #expect(try context.weighIn(on: day)?.weightKg == 73.9)
+    #expect(try context.current(PreferencesRecord.self)?.unitSystem == .us)
 
     // The phone's cook corrects their own row before the Mac's arrives: it now wins.
-    phone.weightKg = 74.5
+    phone.unitSystem = .asWritten
     phone.updatedAt = now
-    #expect(try context.weighIn(on: day)?.weightKg == 74.5)
+    #expect(try context.current(PreferencesRecord.self)?.unitSystem == .asWritten)
 
     let later = now.addingTimeInterval(Deduplication.grace + 1)
     #expect(try Deduplication.tidy(context, now: later) == 1)
     try context.save()
-    #expect(try context.fetch(FetchDescriptor<WeighInRecord>()).map(\.weightKg) == [74.5])
+    let left = try context.fetch(FetchDescriptor<PreferencesRecord>())
+    #expect(left.map(\.unitSystem) == [.asWritten])
   }
 
   // MARK: Change stamps
@@ -374,22 +325,22 @@ struct DataModelTests {
     let context = try context()
     let stamp = Date(timeIntervalSince1970: 5_000)
     let stamps = ChangeStamps(on: context) { stamp }
-    let targets = TargetsRecord(calories: 1800, protein: 120, carbs: 180, fat: 60)
-    targets.updatedAt = Date(timeIntervalSince1970: 100)
+    let preferences = PreferencesRecord()
+    preferences.updatedAt = Date(timeIntervalSince1970: 100)
     let untouched = RecipeRecord(title: "Soup")
     untouched.updatedAt = Date(timeIntervalSince1970: 100)
-    context.insert(targets)
+    context.insert(preferences)
     context.insert(untouched)
     try context.save()
-    #expect(targets.updatedAt == Date(timeIntervalSince1970: 100))
+    #expect(preferences.updatedAt == Date(timeIntervalSince1970: 100))
 
-    targets.calories = 1450
+    preferences.unitSystem = .metric
     try context.save()
-    #expect(targets.updatedAt == stamp)
+    #expect(preferences.updatedAt == stamp)
     #expect(untouched.updatedAt == Date(timeIntervalSince1970: 100))
 
     let fresh = ModelContext(context.container)
-    #expect(try fresh.current(TargetsRecord.self)?.updatedAt == stamp)
+    #expect(try fresh.current(PreferencesRecord.self)?.updatedAt == stamp)
     withExtendedLifetime(stamps) {}
   }
 

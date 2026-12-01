@@ -16,7 +16,7 @@ struct RecipeMenuCommandTests {
     banished: Bool = false, calls: Calls = Calls(), withDuplicate: Bool = true
   ) -> RecipeCommands {
     RecipeCommands(
-      isBanished: banished, edit: calls.tick, brew: calls.tick, stir: calls.tick,
+      isBanished: banished, edit: calls.tick, brew: calls.tick,
       openInWindow: calls.tick, duplicate: withDuplicate ? calls.tick : nil,
       printRecipe: calls.tick)
   }

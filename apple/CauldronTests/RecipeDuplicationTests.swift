@@ -88,19 +88,6 @@ struct RecipeDuplicationTests {
     #expect((recipe.cooks ?? []).count == 1)
   }
 
-  @Test func theCopyIsNotOnTheWeekOrWaitingOnAnEstimate() throws {
-    let recipe = try original()
-    recipe.macrosPending = true
-    let entry = PlanEntryRecord(
-      day: try #require(LocalDate("2026-10-12")), slot: .dinner, title: "Fork me")
-    context.insert(entry)
-    entry.recipe = recipe
-    let copy = try RecipeDuplication.duplicate(recipe, context: context)
-    #expect((copy.planEntries ?? []).isEmpty)
-    #expect(!copy.macrosPending)
-    #expect((recipe.planEntries ?? []).count == 1)
-  }
-
   @Test func aDuplicateKeepsThePhotoAsItsOwn() throws {
     let recipe = try original()
     let photo = PhotoRecord(imageData: Data([1, 2, 3]), width: 4, height: 3)

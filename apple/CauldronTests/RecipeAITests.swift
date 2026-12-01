@@ -34,33 +34,6 @@ final class ScriptedTransport: AITransport {
   }
 }
 
-/// Holds every request until `release()`, so two callers can be caught mid-flight.
-private final class HeldTransport: AITransport {
-  private let body: String
-  private let count = Mutex(0)
-  private let waiters = Mutex<[CheckedContinuation<Void, Never>]>([])
-
-  init(answering body: String) {
-    self.body = body
-  }
-
-  var requestCount: Int { count.withLock { $0 } }
-
-  func release() {
-    let held = waiters.withLock { held in
-      defer { held = [] }
-      return held
-    }
-    for waiter in held { waiter.resume() }
-  }
-
-  func send(_ request: URLRequest) async throws -> (status: Int, body: Data) {
-    count.withLock { $0 += 1 }
-    await withCheckedContinuation { waiter in waiters.withLock { $0.append(waiter) } }
-    return (200, Data(body.utf8))
-  }
-}
-
 /// A Gemini response whose answer is `json`.
 func answer(_ json: String) -> String {
   let body: [String: Any] = [
@@ -70,7 +43,6 @@ func answer(_ json: String) -> String {
   return String(decoding: try! JSONSerialization.data(withJSONObject: body), as: UTF8.self)
 }
 
-let macrosJSON = #"{"servings":4,"calories":310,"protein":17,"carbs":18,"fat":19}"#
 private let recipeJSON =
   #"{"recipe":"found","title":"Fried eggs","description":null,"servings":1,"prepMinutes":null,"cookMinutes":3,"totalMinutes":null,"ingredients":[{"line":"2 eggs","section":null,"unsure":false}],"steps":[{"text":"Fry them.","section":null,"unsure":false}],"tags":[],"notes":null,"unsure":[]}"#
 
@@ -78,14 +50,6 @@ private let recipeJSON =
 private struct StubOnDevice: RecipeAI {
   func extract(_ input: ExtractInput) async throws(RecipeAIError) -> Extraction {
     Extraction(outcome: .found, recipe: ExtractedRecipe(title: "From the device"), usage: nil)
-  }
-
-  func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros {
-    throw .unreachable
-  }
-
-  func estimateMeal(_ text: String) async throws(RecipeAIError) -> [DescribedItem] {
-    throw .unreachable
   }
 }
 
@@ -236,241 +200,6 @@ struct RecipeAIServiceTests {
 }
 
 @MainActor
-@Suite("AI job queue")
-struct AIJobQueueTests {
-  private let container: ModelContainer
-  private var context: ModelContext { container.mainContext }
-
-  init() throws {
-    container = try CauldronStore.container(.inMemory)
-  }
-
-  private func recipe(_ title: String = "Shakshuka") -> RecipeRecord {
-    let recipe = RecipeRecord(title: title)
-    recipe.servings = 4
-    recipe.ingredients = [
-      Ingredient(
-        section: nil, quantity: nil, unit: nil, item: "eggs", note: nil, optional: false,
-        alt: nil, original: "6 large eggs", itemKey: "egg")
-    ]
-    context.insert(recipe)
-    return recipe
-  }
-
-  private func jobs() throws -> [AIJobRecord] {
-    try context.fetch(FetchDescriptor<AIJobRecord>())
-  }
-
-  @Test func aQueuedEstimateFinishesWhenGeminiCanBeReachedAgain() async throws {
-    let recipe = recipe()
-    AIJobQueue.enqueueMacros(for: recipe, in: context)
-    #expect(recipe.macrosPending)
-    #expect(AIJobQueue.waitingCount(in: context) == 1)
-
-    // Offline: the job waits, untouched, and the recipe's macros are not guessed.
-    let (ai, transport, _) = service([.offline, .status(200, answer(macrosJSON))])
-    #expect(await AIJobQueue.drain(in: context, using: ai.estimator) == 0)
-    let waiting = try #require(try jobs().first)
-    #expect(waiting.status == .waiting && waiting.attempts == 0)
-    #expect(recipe.macrosPending && recipe.macros == .none)
-
-    // Back online.
-    #expect(await AIJobQueue.drain(in: context, using: ai.estimator) == 1)
-    #expect(try jobs().isEmpty)
-    #expect(!recipe.macrosPending)
-    #expect(recipe.macros == Macros(calories: 310, protein: 17, carbs: 18, fat: 19))
-    #expect(recipe.macrosSource == .estimated)
-
-    let body = String(decoding: try #require(transport.requests.last?.httpBody), as: UTF8.self)
-    #expect(body.contains("Recipe: Shakshuka\\nServings: 4\\nIngredients:\\n- 6 large eggs"))
-  }
-
-  @Test(arguments: [nil, "bad-key"] as [String?])
-  func aJobWaitsWithoutAKeyOrWithARefusedOne(key: String?) async throws {
-    let recipe = recipe()
-    AIJobQueue.enqueueMacros(for: recipe, in: context)
-    let (ai, _, _) = service(key: key, [.status(403, "{}")])
-    for _ in 0..<5 { await AIJobQueue.drain(in: context, using: ai.estimator) }
-    let job = try #require(try jobs().first)
-    #expect(job.status == .waiting && job.attempts == 0)
-    #expect(recipe.macrosPending)
-  }
-
-  @Test func aSpentQuotaStopsTheDrainSoLaterJobsArentTried() async throws {
-    AIJobQueue.enqueueMacros(for: recipe("One"), in: context)
-    AIJobQueue.enqueueMacros(for: recipe("Two"), in: context)
-    let (ai, transport, _) = service([.status(429, "{}"), .status(200, answer(macrosJSON))])
-    #expect(await AIJobQueue.drain(in: context, using: ai.estimator) == 0)
-    #expect(transport.requests.count == 1)
-    #expect(try jobs().count == 2)
-    #expect(ai.status == .rateLimited)
-  }
-
-  @Test func badAnswersUseUpAttemptsAndTheThirdGivesUp() async throws {
-    let recipe = recipe()
-    AIJobQueue.enqueueMacros(for: recipe, in: context)
-    let bad = ScriptedTransport.Reply.status(200, answer(#"{"nope":1}"#))
-    let (ai, _, _) = service([bad, bad, bad])
-    await AIJobQueue.drain(in: context, using: ai.estimator)
-    #expect(try jobs().first?.attempts == 1)
-    #expect(try jobs().first?.status == .waiting)
-    await AIJobQueue.drain(in: context, using: ai.estimator)
-    await AIJobQueue.drain(in: context, using: ai.estimator)
-    let job = try #require(try jobs().first)
-    #expect(job.status == .failed && job.attempts == 3)
-    #expect(!recipe.macrosPending)
-    #expect(recipe.macros == .none)
-    #expect(AIJobQueue.waitingCount(in: context) == 0)
-  }
-
-  @Test func oneRecipeIsOnlyQueuedOnce() throws {
-    let recipe = recipe()
-    AIJobQueue.enqueueMacros(for: recipe, in: context)
-    AIJobQueue.enqueueMacros(for: recipe, in: context)
-    #expect(try jobs().count == 1)
-  }
-
-  @Test func macrosTypedInWhileWaitingAreKept() async throws {
-    let recipe = recipe()
-    AIJobQueue.enqueueMacros(for: recipe, in: context)
-    recipe.macros = Macros(calories: 500, protein: 1, carbs: 2, fat: 3)
-    recipe.macrosSource = .manual
-    let (ai, _, _) = service([.status(200, answer(macrosJSON))])
-    await AIJobQueue.drain(in: context, using: ai.estimator)
-    #expect(recipe.macros.calories == 500)
-    #expect(recipe.macrosSource == .manual)
-    #expect(!recipe.macrosPending)
-    #expect(try jobs().isEmpty)
-  }
-
-  @Test func aJobForABanishedOrEmptyRecipeIsDroppedWithoutAsking() async throws {
-    let gone = recipe("Gone")
-    AIJobQueue.enqueueMacros(for: gone, in: context)
-    gone.deletedAt = .now
-    let empty = RecipeRecord(title: "Empty")
-    context.insert(empty)
-    AIJobQueue.enqueueMacros(for: empty, in: context)
-    let (ai, transport, _) = service([])
-    await AIJobQueue.drain(in: context, using: ai.estimator)
-    #expect(transport.requests.isEmpty)
-    #expect(try jobs().isEmpty)
-    #expect(!gone.macrosPending && !empty.macrosPending)
-  }
-
-  private let mealJSON =
-    #"{"items":[{"name":"Eggs","amount":"2 large","food":true,"calories":143,"protein":12.5,"carbs":1,"fat":9.5},{"name":"Toast","amount":"1 slice","food":true,"calories":100,"protein":4,"carbs":19,"fat":null},{"name":"A walk","amount":null,"food":false,"calories":null,"protein":null,"carbs":null,"fat":null}]}"#
-
-  private func describedEntry(_ text: String = "eggs on toast") throws -> DiaryEntryRecord {
-    let day = try #require(LocalDate("2026-10-12"))
-    let entry = DiaryEntryRecord(day: day, slot: .breakfast, name: text, source: .described)
-    context.insert(entry)
-    AIJobQueue.enqueueMeal(text, for: entry, in: context)
-    return entry
-  }
-
-  @Test func aDescribedMealGetsItsFoodsAddedUpAndKeepsTheCooksWords() async throws {
-    let entry = try describedEntry()
-    #expect(entry.macrosPending)
-    let (ai, _, _) = service([.status(200, answer(mealJSON))])
-    #expect(await AIJobQueue.drain(in: context, using: ai.estimator) == 1)
-
-    // One entry, however many foods: a job never adds rows, so running it twice (here or on
-    // another device) can't duplicate anything.
-    let entries = try context.fetch(FetchDescriptor<DiaryEntryRecord>())
-    #expect(entries.count == 1)
-    #expect(entry.name == "eggs on toast")
-    #expect(!entry.macrosPending)
-    #expect(entry.macros == Macros(calories: 243, protein: 16.5, carbs: 20, fat: 9.5))
-    #expect(try jobs().isEmpty)
-  }
-
-  @Test func aMealThatIsntFoodLeavesTheEntryAsWrittenAndStopsWaiting() async throws {
-    let entry = try describedEntry("a long walk")
-    let (ai, _, _) = service([.status(200, answer(#"{"items":[]}"#))])
-    await AIJobQueue.drain(in: context, using: ai.estimator)
-    #expect(entry.name == "a long walk")
-    #expect(!entry.macrosPending && entry.macros == .none)
-  }
-
-  @Test func twoDrainsAtOnceAskOnceAndWriteOnce() async throws {
-    let entry = try describedEntry()
-    let keys = MemoryKeyStore("test-key")
-    let transport = HeldTransport(answering: answer(mealJSON))
-    let ai = CloudRecipeAI(provider: .gemini, keys: keys, transport: transport) { "gemini-test" }
-    let context = context
-
-    let first = Task { @MainActor in await AIJobQueue.drain(in: context, using: ai) }
-    // Let the first drain reach the network, then start a second while it waits there.
-    while transport.requestCount == 0 { await Task.yield() }
-    let second = await AIJobQueue.drain(in: context, using: ai)
-    #expect(second == 0)
-    transport.release()
-    // The second call asked for another pass, which finds nothing left to do.
-    #expect(await first.value == 1)
-
-    #expect(transport.requestCount == 1)
-    #expect(try context.fetch(FetchDescriptor<DiaryEntryRecord>()).count == 1)
-    #expect(entry.macros.calories == 243)
-  }
-
-  @Test func aRemovedEntryThatIsPutBackIsQueuedAgain() async throws {
-    let entry = try describedEntry()
-    // Removing the entry takes its job with it; putting it back restores only the entry.
-    for job in try jobs() { context.delete(job) }
-    try context.save()
-    #expect(entry.macrosPending)
-    #expect(try jobs().isEmpty)
-
-    let (ai, transport, _) = service([.status(200, answer(mealJSON))])
-    #expect(await AIJobQueue.drain(in: context, using: ai.estimator) == 1)
-    #expect(!entry.macrosPending)
-    #expect(entry.macros.calories == 243)
-    let body = String(decoding: try #require(transport.requests.first?.httpBody), as: UTF8.self)
-    #expect(body.contains("eggs on toast"))
-  }
-
-  @Test func aRecipeMarkedWaitingWithNoJobIsQueuedAgain() async throws {
-    let recipe = recipe()
-    recipe.macrosPending = true
-    let (ai, _, _) = service([.status(200, answer(macrosJSON))])
-    #expect(await AIJobQueue.drain(in: context, using: ai.estimator) == 1)
-    #expect(!recipe.macrosPending)
-    #expect(recipe.macros.calories == 310)
-  }
-
-  @Test func aJobWhoseRecipeHasntArrivedWaitsAWeekBeforeItIsDropped() async throws {
-    // Over sync a job can arrive before the recipe it is for.
-    let job = AIJobRecord(kind: .recipeMacros)
-    context.insert(job)
-    let (ai, transport, _) = service([])
-    #expect(await AIJobQueue.drain(in: context, using: ai.estimator) == 0)
-    #expect(try jobs().count == 1)
-    #expect(try jobs().first?.status == .waiting)
-    #expect(transport.requests.isEmpty)
-
-    let later = job.createdAt.addingTimeInterval(AIJobQueue.orphanGrace + 60)
-    await AIJobQueue.drain(in: context, using: ai.estimator, now: later)
-    #expect(try jobs().isEmpty)
-  }
-
-  @Test func anUnknownModelMakesEverythingWaitAndSaysSo() async throws {
-    let one = recipe("One")
-    AIJobQueue.enqueueMacros(for: one, in: context)
-    AIJobQueue.enqueueMacros(for: recipe("Two"), in: context)
-    let notFound = ScriptedTransport.Reply.status(
-      404, #"{"error":{"code":404,"status":"NOT_FOUND"}}"#)
-    let (ai, transport, _) = service([notFound, notFound, notFound])
-    for _ in 0..<3 { await AIJobQueue.drain(in: context, using: ai.estimator) }
-    // A mistyped model name costs no attempts and fails nothing.
-    #expect(try jobs().count == 2)
-    #expect(try jobs().allSatisfy { $0.status == .waiting && $0.attempts == 0 })
-    #expect(one.macrosPending)
-    #expect(transport.requests.count == 3)
-    #expect(ai.status == .invalidModel)
-  }
-}
-
-@MainActor
 @Suite("AI settings")
 struct AISettingsTests {
   @Test func everyStatusHasItsOwnLine() {
@@ -483,8 +212,6 @@ struct AISettingsTests {
       statuses.filter(\.needsAttention) == [
         .missingKey, .invalidKey, .rateLimited, .noCredit, .invalidModel,
       ])
-    #expect(Copy.settings.ai.waiting(1).text == "1 estimate is waiting.")
-    #expect(Copy.settings.ai.waiting(3).text == "3 estimates are waiting.")
   }
 
   @Test func theSectionRendersWithAndWithoutAKeyInBothAppearances() throws {

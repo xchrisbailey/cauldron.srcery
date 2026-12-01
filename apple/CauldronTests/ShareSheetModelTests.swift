@@ -16,27 +16,11 @@ private final class DeviceReader: RecipeAI {
     return Extraction(
       outcome: .found, recipe: readRecipe(title: "From the device"), usage: nil)
   }
-
-  func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros {
-    throw .unreachable
-  }
-
-  func estimateMeal(_ text: String) async throws(RecipeAIError) -> [DescribedItem] {
-    throw .unreachable
-  }
 }
 
 /// A cloud provider that has a key and can't be reached.
 private struct Unreachable: RecipeAI {
   func extract(_ input: ExtractInput) async throws(RecipeAIError) -> Extraction {
-    throw .unreachable
-  }
-
-  func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros {
-    throw .unreachable
-  }
-
-  func estimateMeal(_ text: String) async throws(RecipeAIError) -> [DescribedItem] {
     throw .unreachable
   }
 }

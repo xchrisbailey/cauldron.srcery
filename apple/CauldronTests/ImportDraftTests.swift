@@ -185,39 +185,9 @@ struct ImportDraftTests {
     #expect(recipe.photo?.imageData == Data([1, 2, 3]))
   }
 
-  @Test func aRecipeWithNoNutritionQueuesAnEstimateAfterItIsSaved() async throws {
-    var recipe = full()
-    recipe.macros = nil
-    let draft = RecipeDraft(
-      importing: try await distilled(recipe), photo: nil, link: nil, fetchedAt: nil)
-    let stored = try saved(draft)
-    #expect(stored.macrosSource == nil)
-    #expect(RecipeMacroEstimates.queueAfterSave(of: draft, saved: stored, in: context))
-    #expect(stored.macrosPending)
-    #expect((stored.aiJobs ?? []).filter { $0.kind == .recipeMacros }.count == 1)
-  }
-
-  @Test func aRecipeWhosePageGaveNutritionQueuesNothing() async throws {
-    let draft = RecipeDraft(
-      importing: try await distilled(full()), photo: nil, link: nil, fetchedAt: nil)
-    let stored = try saved(draft)
-    #expect(!RecipeMacroEstimates.queueAfterSave(of: draft, saved: stored, in: context))
-    #expect(!stored.macrosPending)
-    #expect((stored.aiJobs ?? []).isEmpty)
-  }
-
-  @Test func aTypedRecipeNotFromAnImportStillQueuesNothingUnlessAsked() throws {
-    var draft = RecipeDraft()
-    draft.title = "Toast"
-    draft.setIngredientText(draft.ingredients[0].id, "1 slice bread")
-    let stored = try saved(draft)
-    #expect(!RecipeMacroEstimates.queueAfterSave(of: draft, saved: stored, in: context))
-  }
-
   @Test func aDraftThatIsNeverSavedLeavesNothingBehind() async throws {
     _ = RecipeDraft(importing: try await distilled(full()), photo: nil, link: nil, fetchedAt: nil)
     #expect(try context.fetchCount(FetchDescriptor<RecipeRecord>()) == 0)
-    #expect(try context.fetchCount(FetchDescriptor<AIJobRecord>()) == 0)
     #expect(try context.fetchCount(FetchDescriptor<PhotoRecord>()) == 0)
   }
 
