@@ -2,26 +2,29 @@ extension Copy {
   /// The brand voice: magic verbs with plain nouns. Recipes, ingredients, meals and days
   /// keep their real names.
   public struct Recipes: Sendable {
-    public let conjure = voice("Conjure a recipe")
-    public let distillFromLink = voice("Distill from a link")
-    public let distill = voice("Distill")
-    public let summon = voice("Summon a recipe")
-    public let startBrewing = voice("Start brewing")
-    public let brewed = voice("Brewed")
-    public let saving = voice("Simmering…")
-    public let saved = voice("Set")
-    public let empty = voice("No recipes yet. Conjure one, or distill it from a link.")
+    public let conjure = voice("New recipe", magic: "Conjure a recipe")
+    public let distillFromLink = voice("Import from a link", magic: "Distill from a link")
+    public let distill = voice("Import", magic: "Distill")
+    public let summon = voice("Find a recipe", magic: "Summon a recipe")
+    public let startBrewing = voice("Start cooking", magic: "Start brewing")
+    public let brewed = voice("Done cooking", magic: "Brewed")
+    public let saving = voice("Saving…", magic: "Simmering…")
+    public let saved = voice("Saved", magic: "Set")
+    public let empty = voice(
+      "No recipes yet. Add one, or import it from a link.",
+      magic: "No recipes yet. Conjure one, or distill it from a link.")
     public let tagNameTaken = plain("You already have a tag with that name.")
     /// Under the search field.
     public let summonHint = plain("Search by recipe name, ingredient or tag.")
 
     public init() {}
 
-    /// "Banish" is the voice; the rest is the literal, plain confirmation.
+    /// "Delete" ("Banish" with Magic words) is the voice; the rest is the literal, plain
+    /// confirmation.
     public func banishConfirm(_ title: String) -> BanishConfirmation {
       BanishConfirmation(
-        verb: voice("Banish"),
-        confirm: plain("Banish \(title)? You can undo it straight after."))
+        verb: voice("Delete", magic: "Banish"),
+        confirm: plain("Delete \(title)? You can undo it straight after."))
     }
 
     /// Title of a duplicated recipe.
@@ -55,10 +58,10 @@ extension Copy {
     }
   }
 
-  /// The recipe editor. Field labels and errors are plain; the save states ("Simmering…",
-  /// "Set") live in `Recipes`.
+  /// The recipe editor. Field labels and errors are plain; the save states ("Saving…",
+  /// "Saved") live in `Recipes`.
   public struct Editor: Sendable {
-    public let newTitle = voice("Conjure a recipe")
+    public let newTitle = voice("New recipe", magic: "Conjure a recipe")
     public let editTitle = plain("Edit recipe")
     public let save = plain("Save recipe")
     public let done = plain("Done")
@@ -143,13 +146,14 @@ extension Copy {
     public let duplicate = plain("Duplicate")
     public let duplicated = plain("Copy made. You're editing it now.")
     public let print = plain("Print")
-    public let markBrewed = voice("Brewed it today")
-    public let brewedToday = voice("Brewed. Marked as cooked today.")
+    public let markBrewed = voice("Cooked it today", magic: "Brewed it today")
+    public let brewedToday = voice(
+      "Marked as cooked today.", magic: "Brewed. Marked as cooked today.")
     public let optional = plain("optional")
     public let undo = plain("Undo")
     public let restored = plain("Restored.")
     public let cancel = plain("Cancel")
-    public let notFound = plain("We couldn't find that recipe. It may have been banished.")
+    public let notFound = plain("We couldn't find that recipe. It may have been deleted.")
     public let backToRecipes = plain("Back to recipes")
 
     public init() {}
@@ -160,7 +164,9 @@ extension Copy {
     public func from(_ source: String) -> CopyString { plain("From \(source)") }
     public func by(_ author: String) -> CopyString { plain("by \(author)") }
     public func lastCooked(_ date: String) -> CopyString { plain("Last cooked \(date)") }
-    public func banished(_ title: String) -> CopyString { plain("Banished \(title).") }
+    public func banished(_ title: String) -> CopyString {
+      voice("Deleted \(title).", magic: "Banished \(title).")
+    }
   }
 
   /// The recipe library. Controls and counts are plain.

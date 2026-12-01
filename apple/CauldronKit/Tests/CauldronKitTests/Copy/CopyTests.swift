@@ -62,12 +62,14 @@ struct CopyTests {
       return
     }
     #expect(string.text == reference.text, "\(reference.path)")
+    #expect(string.magic == reference.magic, "\(reference.path)")
     #expect(string.tone == reference.tone, "\(reference.path)")
   }
 
   @Test("builds each string that takes arguments", arguments: CopyReference.calls)
   func matchesTheReferenceWithArguments(_ reference: CopyReferenceCall) {
     #expect(reference.actual.text == reference.text, "\(reference.call)")
+    #expect(reference.actual.magic == reference.magic, "\(reference.call)")
     #expect(reference.actual.tone == reference.tone, "\(reference.call)")
   }
 
@@ -159,8 +161,9 @@ struct CopyArgumentTests {
 
   @Test func deleteConfirmationsKeepTheVerbVoiceAndTheLiteralPlain() {
     let banish = Copy.recipes.banishConfirm("Dal")
-    #expect(banish.verb == CopyString.voice("Banish"))
-    #expect(banish.confirm == CopyString.plain("Banish Dal? You can undo it straight after."))
+    #expect(banish.verb == CopyString.voice("Delete", magic: "Banish"))
+    #expect(banish.confirm == CopyString.plain("Delete Dal? You can undo it straight after."))
+    #expect(banish.confirm.magic == nil)
   }
 }
 
@@ -219,11 +222,117 @@ struct CopyToneTests {
   }
 
   @Test func theVoiceStringsAreTheMagicVerbs() {
-    let voiced = catalogue.strings.filter { $0.value.tone == .voice }.values.map(\.text)
+    let voiced = catalogue.strings.filter { $0.value.tone == .voice }.values.compactMap(\.magic)
     #expect(voiced.contains("Conjure a recipe"))
     #expect(voiced.contains("Distill"))
     #expect(voiced.contains("Start brewing"))
     #expect(voiced.contains("Brewed"))
     #expect(voiced.count > 10)
+  }
+}
+
+/// The Magic words switch: every voice string has an everyday form, used by default, and a
+/// magic one. No everyday string says a magic word.
+@Suite("Copy wording")
+struct CopyWordingTests {
+  private static let magicWords = ["conjure", "distill", "summon", "brew", "banish", "simmer"]
+
+  /// The Magic words note names the spellbook words on purpose: it explains the switch, in
+  /// both wordings.
+  private static let namesTheMagicWords: Set<String> = ["settings.wording.magicWordsNote"]
+
+  /// Every string of the catalogue, plus the strings built by functions: the reference calls
+  /// and every provider's AI and key-help strings.
+  private static var everyString: [String: CopyString] {
+    var all = catalogue.strings
+    for call in CopyReference.calls { all[call.call] = call.actual }
+    let settings = Copy.settings.ai
+    for provider in AIProvider.allCases {
+      let name = provider.rawValue
+      all["ai.keyHelpTitle(\(name))"] = settings.keyHelpTitle(provider)
+      for (index, step) in settings.keySteps(provider).enumerated() {
+        all["ai.keySteps(\(name))[\(index)]"] = step
+      }
+      all["ai.openKeyPage(\(name))"] = settings.openKeyPage(provider)
+      all["ai.keyLabel(\(name))"] = settings.keyLabel(provider)
+      all["ai.hint(\(name))"] = settings.hint(provider)
+      all["ai.ready(\(name))"] = settings.ready(provider)
+      all["ai.missingKey(\(name))"] = settings.missingKey(provider)
+      all["ai.invalidKey(\(name))"] = settings.invalidKey(provider)
+      all["ai.noCredit(\(name))"] = settings.noCredit(provider)
+      all["ai.rateLimited(\(name))"] = settings.rateLimited(provider)
+      all["ai.invalidModel(\(name))"] = settings.invalidModel(provider)
+    }
+    for code in ImportFailureCode.allCases {
+      all["imports.failure(\(code))"] = Copy.imports.failure(code)
+    }
+    return all
+  }
+
+  private static func containsAMagicWord(_ text: String) -> Bool {
+    let lowered = text.lowercased()
+    return magicWords.contains { lowered.contains($0) }
+  }
+
+  @Test func everyVoiceStringHasADifferentMagicForm() {
+    var voiced = 0
+    for (path, string) in Self.everyString where string.magic != nil {
+      voiced += 1
+      #expect(string.tone == .voice, "\(path) has a magic form, so it is voice")
+      #expect(!string.text.isEmpty, "\(path) has no everyday form")
+      #expect(string.magic?.isEmpty == false, "\(path) has an empty magic form")
+      #expect(string.text != string.magic, "\(path) reads the same in both wordings")
+    }
+    #expect(voiced > 15)
+    for (path, string) in Self.everyString where string.tone == .voice {
+      #expect(string.magic != nil, "\(path) is voice but has no magic form")
+    }
+    for (path, string) in Self.everyString where string.tone == .plain {
+      #expect(string.magic == nil, "\(path) is plain but has a magic form")
+    }
+  }
+
+  @Test func noEverydayStringSaysAMagicWord() {
+    #expect(Self.everyString.count > 300)
+    for (path, string) in Self.everyString where !Self.namesTheMagicWords.contains(path) {
+      #expect(!Self.containsAMagicWord(string.text), "\(path): \(string.text)")
+    }
+  }
+
+  @Test func theMagicFormsAreTheOnesThatSayMagicWords() {
+    let magic = Self.everyString.values.compactMap(\.magic)
+    #expect(magic.contains { $0.contains("Conjure") })
+    #expect(magic.contains { $0.contains("Distill") })
+    #expect(magic.contains { $0.contains("Brew") })
+    #expect(magic.contains { $0.contains("Banish") })
+    #expect(magic.contains { $0.contains("Simmering") })
+  }
+
+  @Test func textReadsTheWordingTheCookChose() {
+    for (path, string) in Self.everyString {
+      #expect(string.text(.everyday) == string.text, "\(path)")
+      #expect(string.text(.magic) == (string.magic ?? string.text), "\(path)")
+    }
+    #expect(Copy.recipes.conjure.text(.everyday) == "New recipe")
+    #expect(Copy.recipes.conjure.text(.magic) == "Conjure a recipe")
+    #expect(Copy.recipes.saving.text(.magic) == "Simmering…")
+    #expect(Copy.recipeView.banished("Dal").text(.magic) == "Banished Dal.")
+    #expect(Copy.recipeView.banished("Dal").text(.everyday) == "Deleted Dal.")
+  }
+
+  @Test func aPlainStringReadsTheSameInBothWordings() {
+    let plainString = Copy.errors.notFound
+    #expect(plainString.text(.magic) == plainString.text(.everyday))
+  }
+
+  @Test func theSettingsSwitchAndAppearanceChoices() {
+    #expect(Wording.allCases == [.everyday, .magic])
+    #expect(Copy.settings.wording.magicWords == .plain("Magic words"))
+    #expect(
+      Copy.settings.wording.magicWordsNote
+        == .plain("Swap everyday words for spellbook ones: Conjure, Distill, Brew, Banish."))
+    #expect(Copy.settings.appearance.light.text == "Light")
+    #expect(Copy.settings.appearance.dark.text == "Dark")
+    #expect(Copy.settings.appearance.system.text == "Follow system")
   }
 }

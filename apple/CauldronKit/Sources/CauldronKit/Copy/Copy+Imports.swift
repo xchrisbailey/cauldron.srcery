@@ -1,10 +1,10 @@
 extension Copy {
-  /// Distill: importing a recipe from a link or pasted text. The action is voice; labels,
+  /// Import (Distill with Magic words): importing a recipe from a link or pasted text. The action is voice; labels,
   /// statuses and every failure are plain.
   public struct Imports: Sendable {
-    public let title = voice("Distill a recipe")
-    public let distill = voice("Distill")
-    public let distilling = voice("Distilling…")
+    public let title = voice("Import a recipe", magic: "Distill a recipe")
+    public let distill = voice("Import", magic: "Distill")
+    public let distilling = voice("Importing…", magic: "Distilling…")
     public let link = plain("Link")
     public let linkPlaceholder = plain("https://")
     public let linkHint = plain("A recipe page, or an Instagram or TikTok post.")
@@ -13,7 +13,7 @@ extension Copy {
     public let pastePlaceholder = plain("Title, ingredients and method")
     public let stop = plain("Stop")
     public let stopped = plain("Stopped.")
-    public let another = voice("Distill another")
+    public let another = voice("Import another", magic: "Distill another")
     public let review = plain("Check the highlighted fields, then save.")
     public let unsureLine = plain("we may have misread it")
     public let source = plain("Source")
@@ -23,7 +23,7 @@ extension Copy {
     public let pasteInstead = plain("Paste the text instead")
     public let tryAgain = plain("Try again")
     public let couldntStart = plain(
-      "Couldn't start distilling. Check your connection and try again.")
+      "Couldn't start importing. Check your connection and try again.")
     public let alreadySaved = plain("That draft is already saved.")
     public let notReady = plain("That draft isn't ready to save.")
     // Failures. Each one suggests what to do next.
@@ -38,10 +38,10 @@ extension Copy {
     public let blocked = plain("We can't open that link. Paste the recipe text instead.")
     public let timeout = plain("That took too long. Try again, or paste the recipe text instead.")
     public let unavailable = plain(
-      "Distilling isn't available right now. Try again in a moment, or conjure the recipe by hand."
+      "Importing isn't available right now. Try again in a moment, or add the recipe by hand."
     )
     public let dailyLimit = plain(
-      "That's a lot of distilling for one day. Try again tomorrow, or conjure the recipe by hand."
+      "That's a lot of importing for one day. Try again tomorrow, or add the recipe by hand."
     )
 
     public init() {}
@@ -64,7 +64,8 @@ extension Copy {
     }
   }
 
-  /// Start brewing. The controls stay plain because hands are busy. Brewed is voice.
+  /// Start cooking (Start brewing with Magic words). The controls stay plain because hands are
+  /// busy. Done cooking is voice.
   public struct Brewing: Sendable {
     public let nextStep = plain("Next step")
     public let previousStep = plain("Previous step")
@@ -76,14 +77,14 @@ extension Copy {
     public let reset = plain("Reset")
     public let timeUp = plain("Time's up")
     public let timers = plain("Timers")
-    public let wakeOn = plain("Screen stays on while you brew")
+    public let wakeOn = plain("Screen stays on while you cook")
     public let wakeOff = plain("This browser can't keep the screen on, so it may sleep.")
     public let wakeRefused = plain(
       "The browser wouldn't keep the screen on just now, so it may sleep.")
     public let keys = plain("Arrow keys move between steps. Space starts or pauses the timer.")
-    public let noSteps = plain("This recipe has no method steps yet. Add some, then start brewing.")
+    public let noSteps = plain("This recipe has no method steps yet. Add some, then start cooking.")
     public let editRecipe = plain("Edit recipe")
-    public let brewed = voice("Brewed")
+    public let brewed = voice("Done cooking", magic: "Brewed")
     public let couldntSave = plain("Couldn't mark it cooked. Check your connection and try again.")
 
     public init() {}

@@ -4,6 +4,7 @@ extension Copy {
   public struct Settings: Sendable {
     public let title = plain("Settings")
     public let appearance = Appearance()
+    public let wording = MagicWordsSetting()
     public let iCloud = ICloud()
     public let ai = AI()
 
@@ -140,12 +141,22 @@ extension Copy {
 
     public struct Appearance: Sendable {
       public let title = plain("Appearance")
-      public let system = plain("System")
-      /// The light theme, named for the palette.
-      public let latte = plain("Latte")
-      /// The dark theme, named for the palette.
-      public let mocha = plain("Mocha")
+      public let light = plain("Light")
+      public let dark = plain("Dark")
+      public let system = plain("Follow system")
       public let hint = plain("Applies to this device only.")
+
+      public init() {}
+    }
+
+    /// The Magic words switch: off by default, it swaps the everyday words for the spellbook
+    /// ones. The strings are plain: they are a control and what it does, and must read the same
+    /// in both wordings.
+    public struct MagicWordsSetting: Sendable {
+      public let title = plain("Wording")
+      public let magicWords = plain("Magic words")
+      public let magicWordsNote = plain(
+        "Swap everyday words for spellbook ones: Conjure, Distill, Brew, Banish.")
 
       public init() {}
     }
