@@ -7,11 +7,11 @@
 /// `String` inside a `CopyString`, so a String Catalog can take over the lookup later without
 /// touching the call sites.
 ///
-/// `settings`, `export`, `recipeEditor`, `brewMode`, `macMenu`, `describeNative`,
-/// `importNative` and `libraryNative` are the native-only sections (see `Copy+Settings.swift`,
-/// `Copy+Export.swift`, `Copy+RecipeEditor.swift`, `Copy+BrewMode.swift`,
-/// `Copy+MacMenu.swift`, `Copy+DescribeNative.swift` and `Copy+ImportNative.swift`); the rest
-/// is the web table.
+/// `settings`, `export`, `recipeEditor`, `brewMode`, `macMenu`, `importNative` and
+/// `libraryNative` are the native-only sections (see `Copy+Settings.swift`, `Copy+Export.swift`,
+/// `Copy+RecipeEditor.swift`, `Copy+BrewMode.swift`, `Copy+MacMenu.swift` and
+/// `Copy+ImportNative.swift`); the rest is the web table. The week, Gather and tracker sections
+/// left with those screens (#285).
 public enum Copy {
   /// The whole table as one value, so tests can walk it.
   public static let catalogue = Catalogue()
@@ -25,9 +25,6 @@ public enum Copy {
   public static let photos = catalogue.photos
   public static let imports = catalogue.imports
   public static let brewing = catalogue.brewing
-  public static let week = catalogue.week
-  public static let gather = catalogue.gather
-  public static let tracker = catalogue.tracker
   public static let nav = catalogue.nav
   public static let pageTitles = catalogue.pageTitles
   public static let ui = catalogue.ui
@@ -37,7 +34,6 @@ public enum Copy {
   public static let recipeEditor = catalogue.recipeEditor
   public static let brewMode = catalogue.brewMode
   public static let macMenu = catalogue.macMenu
-  public static let describeNative = catalogue.describeNative
   public static let importNative = catalogue.importNative
   public static let libraryNative = catalogue.libraryNative
   public static let display = Display()
@@ -61,10 +57,6 @@ public enum Copy {
       plain(
         "\(calories) \(caloriesUnit) · \(protein)\(grams) \(proteinUnit) · \(carbs)\(grams) \(carbsUnit) · \(fat)\(grams) \(fatUnit)"
       )
-    }
-    public func target(_ value: String) -> CopyString { plain("/ \(value)") }
-    public func proposedTarget(_ value: String, unit: String) -> CopyString {
-      plain("\(value) \(unit)")
     }
     public func parenthesized(_ value: String) -> CopyString { plain("(\(value))") }
     public func alternative(_ amount: String, unit: String) -> CopyString {
@@ -97,12 +89,6 @@ public enum Copy {
     public func joined(_ values: [String], separator: String) -> CopyString {
       plain(values.joined(separator: separator))
     }
-    public func weekCellCalories(_ value: String, show: Bool) -> CopyString {
-      plain(show ? value : " ")
-    }
-    public func calendarCalories(_ value: String, unit: String, show: Bool) -> CopyString {
-      plain(show ? "\(value) \(unit)" : " ")
-    }
   }
 
   public struct Catalogue: Sendable {
@@ -115,9 +101,6 @@ public enum Copy {
     public let photos = Photos()
     public let imports = Imports()
     public let brewing = Brewing()
-    public let week = Week()
-    public let gather = Gather()
-    public let tracker = Tracker()
     public let nav = Nav()
     public let pageTitles = PageTitles()
     public let ui = UI()
@@ -127,7 +110,6 @@ public enum Copy {
     public let recipeEditor = RecipeEditorNative()
     public let brewMode = BrewModeNative()
     public let macMenu = MacMenu()
-    public let describeNative = DescribeNative()
     public let importNative = ImportNative()
     public let libraryNative = LibraryNative()
 

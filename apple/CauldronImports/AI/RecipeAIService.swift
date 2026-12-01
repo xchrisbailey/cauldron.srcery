@@ -223,9 +223,6 @@ public final class RecipeAIService {
     FallbackExtractor(primary: watched, onDevice: onDevice)
   }
 
-  /// The chosen provider alone, for the queue. Macro estimates never fall back.
-  public var estimator: any RecipeAI { watched }
-
   private var watched: Watched {
     Watched(base: clients[provider] ?? NoRecipeAI(), provider: provider, service: self)
   }
@@ -268,27 +265,11 @@ private struct Watched: RecipeAI {
   public func extract(_ input: ExtractInput) async throws(RecipeAIError) -> Extraction {
     try await watch { () async throws(RecipeAIError) in try await base.extract(input) }
   }
-
-  public func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros {
-    try await watch { () async throws(RecipeAIError) in try await base.estimateMacros(input) }
-  }
-
-  public func estimateMeal(_ text: String) async throws(RecipeAIError) -> [DescribedItem] {
-    try await watch { () async throws(RecipeAIError) in try await base.estimateMeal(text) }
-  }
 }
 
 /// Stands in where a provider has no client, which can't happen: every provider gets one.
 private struct NoRecipeAI: RecipeAI {
   public func extract(_ input: ExtractInput) async throws(RecipeAIError) -> Extraction {
-    throw .unreachable
-  }
-
-  public func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros {
-    throw .unreachable
-  }
-
-  public func estimateMeal(_ text: String) async throws(RecipeAIError) -> [DescribedItem] {
     throw .unreachable
   }
 }

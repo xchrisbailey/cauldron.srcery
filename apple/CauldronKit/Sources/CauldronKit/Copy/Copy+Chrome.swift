@@ -18,9 +18,6 @@ extension Copy {
 
   public struct Nav: Sendable {
     public let recipes = plain("Recipes")
-    public let week = plain("The week")
-    public let gather = voice("Gather list")
-    public let tracker = plain("Tracker")
 
     public init() {}
   }
@@ -40,7 +37,7 @@ extension Copy {
     /// The lockup's wordmark, set in lowercase.
     public let wordmark = plain("cauldron")
     public let tagline = voice(
-      "A recipe box and weekly meal planner. Conjure recipes, distill them from a link, and stir them into the week."
+      "A recipe box. Conjure recipes, distill them from a link, and brew them step by step."
     )
     public let menu = plain("Menu")
     public let close = plain("Close")

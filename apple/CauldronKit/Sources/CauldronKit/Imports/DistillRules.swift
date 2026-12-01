@@ -305,16 +305,4 @@ public enum Distill {
         text: PageText.readable(document, max: modelInputMax), structured: structured,
         structuredExtractor: extractor, meta: meta, url: url))
   }
-
-  // MARK: Macros
-
-  /// What to estimate macros from, for a recipe whose source gave no nutrition: its ingredient
-  /// lines and yield. Nil when the source gave macros or there are no ingredient lines. The
-  /// app asks for it during the import, as the reference did (`withMacros`), and queues it for
-  /// after the recipe is saved when the model can't be reached in time.
-  public static func macroEstimateInput(for recipe: ExtractedRecipe) -> MacroEstimateInput? {
-    guard recipe.macros == nil else { return nil }
-    return MacroEstimateInput.limited(
-      title: recipe.title, servings: recipe.servings, lines: recipe.ingredients.map(\.line))
-  }
 }
