@@ -43,33 +43,25 @@ After success, open [CloudKit Console](https://icloud.developer.apple.com/), sel
 - **Deleted recipes are soft-deleted** with `deletedAt`.
 - **Search keywords sync with the recipe.** `RecipeRecord.searchKeywords` and `searchKeywordsFingerprint` are additive optional fields (#254). The fingerprint is a stable digest of the canonical inputs (title, ingredient items, sorted tag names, description), the same on every device and launch. A device skips a recipe whose stored fingerprint matches, so keywords one device wrote aren't written again on the other. Giving up on a recipe (three bad answers, counted in memory only) stores only the fingerprint and leaves any keywords it has, old or none, so it isn't retried until its inputs change and a give-up never erases good keywords.
 
-- **A removed Health weigh-in leaves a `HealthDismissalRecord`**, which syncs, so the iPhone that reads Health doesn't import the reading again. Duplicates of one are harmless and are not tidied.
+- **Retired models stay registered (decision 36).** The planner, Gather, pantry, tracker, Health and AI-job models left with the move to a recipe box (#285). Production CloudKit can't drop a record type or field, and dropping a model from `CauldronStore.models` would need a local migration, so their classes live on in `Data/Retired/RetiredModels.swift` with only their stored properties. Nothing reads or writes them, the export leaves them out, and they must not be changed. `PreferencesRecord.weekStartsOnRaw` and the recipe's macro fields stay for the same reason; the macro fields are still filled from a page that states them and still exported, but nothing shows them.
 
 ## Duplicates
 
 CloudKit can't enforce uniqueness, so two devices can each create a row that should exist once. The rule: **the most recently changed row wins, and the id breaks a tie.**
 
-Reads apply it. `ModelContext.current(_:)` and `weighIn(on:)` return the winner, so the app shows one answer however many rows there are. Screens edit the row those return.
+Reads apply it. `ModelContext.current(_:)` returns the winner, so the app shows one answer however many rows there are. Screens edit the row those return.
 
 `Deduplication.tidy(_:)` deletes the losers, but only once they have gone unchanged for a week (`Deduplication.grace`). A delete syncs and beats any later edit of the same row, and a tag's recipes can arrive after the tag, so a recent duplicate is left alone. It covers:
 
-- the single-row models (body profile, targets, preferences);
-- one weigh-in per day;
-- one favourite and one pantry item per key;
+- the single-row preferences;
 - one cook per recipe per day;
-- one gathered Gather line per week and merge key (lines added by hand are never merged). **A tick belongs to the line, not to one row of it:** the newest row is usually the one nobody touched (a second device builds its own set of rows before the first one's have synced), so the most-recently-changed rule would lose the tick. A line reads as ticked when any of its rows is; `setChecked` writes the value to every row of the line; a rebuild that unticks a line (the week now needs more) clears every row; and `tidy` carries a deleted row's tick onto the row it keeps. The winning row still decides which text and amount are shown;
 - tags by lower-cased name, merging their recipes onto the keeper.
-
-## Gather weeks
-
-- A Gather list belongs to a week start, as in the web app. The first day of the week can be any day (`PreferencesRecord.weekStartsOnRaw`, numbered as `Weekday`: 0 for Sunday to 6 for Saturday; an unknown value reads as Monday). Changing it, from Settings or the Week page, re-keys the list: the week's hand-added items and ticks stay stored under the old week start and are no longer shown.
-- **Known limit:** a device that rebuilds a week against a plan it has only half received (Gather rows before the plan entries, or the reverse) can delete lines or untick them, because the rebuild believes the week no longer needs them. This needs a design decision once sync is on (#162).
 
 ## Where the store lives
 
-- The store is opened at an explicit URL inside the App Group container, `<group container>/computer.srcery.cauldron/Cauldron.store`, so the widget and the share extension read the same data. A build without the App Group (no signing team) falls back to `Application Support/computer.srcery.cauldron/`. **Never open a `ModelContainer` at SwiftData's default location**: for an unsandboxed Mac app that is `~/Library/Application Support/default.store`, one file shared by every such app.
+- The store is opened at an explicit URL inside the App Group container, `<group container>/computer.srcery.cauldron/Cauldron.store`, so the share extension reads the same data. A build without the App Group (no signing team) falls back to `Application Support/computer.srcery.cauldron/`. **Never open a `ModelContainer` at SwiftData's default location**: for an unsandboxed Mac app that is `~/Library/Application Support/default.store`, one file shared by every such app.
 - The Mac app is sandboxed (`Cauldron-macOS.entitlements`), so any path it opens resolves inside its own container or the App Group's (`~/Library/Group Containers/group.computer.srcery.cauldron`). A test pins the file name.
-- The macros widget (#183) never opens the store, since that would run CloudKit mirroring inside an extension. The app writes today's totals, targets and a waiting-estimate flag as `TodayMacros.json` at the root of the App Group container (`TodayMacrosSnapshot`, `TodayMacrosFile`) and asks WidgetKit to reload; the widget only reads that file. The app writes it after every diary write (`DiaryEditor`), targets save and check-in, and queue drain, when it launches, comes forward or goes away, and at midnight. A change that arrives by sync is picked up the next time the app comes forward.
+- The Brew Live Activity widget never opens the store, since that would run CloudKit mirroring inside an extension; it only shows what the app hands it.
 - Only `CauldronStore` creates a `ModelContainer` or `ModelConfiguration`; `make lint` fails on one anywhere else.
 - When the app is hosting a test run it uses an in-memory store. Tests create their own with `CauldronStore.container(.inMemory)`.
 - The app opens the synced store (`.synced`), mirrored to the iCloud private database. In debug builds `-localStore` opens a separate on-device file, `Cauldron-local.store`, which is the only store `-seed` fills, so demo data never reaches iCloud.
@@ -77,4 +69,3 @@ Reads apply it. `ModelContext.current(_:)` and `weighIn(on:)` return the winner,
 ## Left for later tickets
 
 - **A store that won't open** stops the app at launch (`CauldronApp`), and an export can't run without an open store. It needs a recovery screen that can at least hand over the store files, before the first TestFlight build that changes the schema. It has no ticket yet.
-- **AI jobs have no owner**, so two devices could both run the same one. #170 decides how a device claims a job.

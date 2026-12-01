@@ -1,5 +1,7 @@
 # Cauldron native: plan
 
+> Historical. Phases 4 and 5 (Week, Gather, Tracker, HealthKit and the macros widget) and recipe macro estimates were built, then removed when Cauldron became a recipe box (decision 35, epic #285). They move to a separate future app, Macro Major.
+
 From the decisions in [decisions.md](decisions.md) (2026-10-09). This plan becomes a new epic that replaces #22, with tickets in the existing format ("Depends on", "Done when").
 
 **Shape:** an iOS 27 / macOS 27 multiplatform SwiftUI app. Data is in SwiftData synced through the iCloud private database. AI calls Gemini Flash directly from the device with Chris's own key from the Keychain (decision 27), falling back to the on-device Apple model for parsing, with no server. A pure Swift package `CauldronKit` holds the domain logic and is tested on Linux by cloud threads and locally by Chris. App builds run through Remote Control on Chris's Mac. Xcode Cloud ships TestFlight on `v*` tags. It has full parity with the web app, then the TypeScript is removed.

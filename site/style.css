@@ -206,7 +206,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stepper__value { min-width: 9ch; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .stub__total { font-variant-numeric: tabular-nums; }
 
-/* Story: the screen holds while the recipe's week passes. */
+/* Story: the screen holds while the recipe goes from link to stove. */
 .story { padding: var(--gap) var(--margin) 0; }
 .story__title { font-size: var(--s4); max-width: 16ch; }
 .story__grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--margin); margin-top: 64px; }

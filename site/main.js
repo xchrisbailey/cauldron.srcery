@@ -47,11 +47,9 @@ const format = (value) => {
   return `${whole || ''}${best[1]}` || '0';
 };
 const BASE = 4;
-const KCAL = 310;
 let servings = BASE;
 const lines = [...document.querySelectorAll('[data-ingredients] [data-q]')];
 const servingsOut = document.querySelector('[data-servings]');
-const kcalOut = document.querySelector('[data-kcal]');
 const fewer = document.querySelector('[data-step="-1"]');
 const render = () => {
   for (const line of lines) {
@@ -60,7 +58,6 @@ const render = () => {
     q.classList.toggle('changed', servings !== BASE);
   }
   servingsOut.textContent = servings;
-  kcalOut.textContent = (KCAL * servings).toLocaleString('en');
   fewer.disabled = servings === 1;
 };
 for (const button of document.querySelectorAll('[data-step]')) {

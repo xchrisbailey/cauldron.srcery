@@ -68,3 +68,9 @@ The #186 audit read the web app against the native one, area by area. Chris's ca
 ## Round 8: retire the web app (2026-10-16)
 
 34. **Parity is called.** After v0.3.0, Chris said the native app covers everything, so #186's week of native-only use is waived. The TypeScript web app and API are removed from the repo, and the last version is at the `web-final` tag on main. `brand/build.ts` stays, as a small Bun package of its own, because it draws the Apple app icons.
+
+## Round 9: just a recipe box (2026-12-01)
+
+35. **Cauldron is only a recipe box.** Chris moved meal planning (the Week, Gather and the pantry) and macro counting (the Tracker, HealthKit, the macros widget, and macros shown or estimated on recipes) out of Cauldron, to a separate app for later, Macro Major. Epic [#285](https://github.com/xchrisbailey/cauldron.srcery/issues/285). What stays: the library, the editor, imports and the share sheet, AI recipe reading with the on-device fallback, forgiving search, Brew with its timers and Live Activity, tags, cooks, photos, print and export.
+36. **Nothing in iCloud is deleted.** The production CloudKit schema can't drop a record type or a field, so every planner and tracker model stays registered in `CauldronStore.models`, field for field, in `Data/Retired/`, and nothing reads or writes it. The local store needs no migration and the schema doesn't change, so a release needs no CloudKit deploy. A recipe's stored macros stay and keep exporting, but nothing shows or estimates them. Before the first build without these screens, Chris kept a final export from 0.3.12 ([#275](https://github.com/xchrisbailey/cauldron.srcery/issues/275)).
+37. **The export format is version 2**: it drops the plan, Gather, pantry and tracker sections and `preferences.weekStartsOn`. A version 1 file still reads.

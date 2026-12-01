@@ -7,8 +7,8 @@ These commands use Python 3's standard library and the existing Swift/Xcode tool
 From the repo root:
 
 ```sh
-make -C apple test-focused PLATFORM=macos TEST=CauldronTests/WeekPlanTests
-make -C apple test-focused PLATFORM=ios 'TEST=CauldronTests/WeekViewsTests/theStirSheetsRenderInBothAppearances()'
+make -C apple test-focused PLATFORM=macos TEST=CauldronTests/ExportTests
+make -C apple test-focused PLATFORM=ios 'TEST=CauldronTests/ExportTests/aSeededStoreExportsEveryRecordAndPhoto()'
 python3 -B tools/checks.py package --filter CopyTests
 make -C apple tooling-test
 ```
