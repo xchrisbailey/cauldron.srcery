@@ -402,9 +402,6 @@ extension View {
       .swipeActions(edge: .trailing) { banish(recipe) }
       #if os(iOS)
         .contextMenu { banish(recipe) }
-      #else
-        // Drag it onto a day in the week, in another window.
-        .draggable(RecipeDrag(id: recipe.id))
       #endif
   }
 
@@ -514,7 +511,7 @@ extension RecipesRoot {
   private func makeImportModel() -> ImportModel {
     let context = context
     return ImportModel(
-      fetcher: fetcher, extractor: ai?.extractor, estimator: ai?.estimator, reader: reader,
+      fetcher: fetcher, extractor: ai?.extractor, reader: reader,
       findDuplicate: { links in
         let saved = (try? context.fetch(FetchDescriptor<RecipeRecord>())) ?? []
         return DuplicateLinks.find(in: saved, links: links).map {

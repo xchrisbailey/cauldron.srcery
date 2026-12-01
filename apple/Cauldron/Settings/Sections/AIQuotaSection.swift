@@ -1,6 +1,5 @@
 import CauldronImports
 import CauldronKit
-import SwiftData
 import SwiftUI
 
 /// Settings' section for the AI: which provider, its key and model, and a line that says how
@@ -8,19 +7,8 @@ import SwiftUI
 /// as an alert.
 struct AIQuotaSection: View {
   @Environment(RecipeAIService.self) private var ai
-  @Environment(\.modelContext) private var context
-  @Query private var jobs: [AIJobRecord]
-  @Query private var recipes: [RecipeRecord]
   @State private var draft = ""
   @State private var helping: AIProvider?
-
-  private var waiting: Int {
-    jobs.count { $0.status != .failed }
-  }
-
-  private var missing: Int {
-    recipes.count(where: RecipeMacroEstimates.isMissingMacros)
-  }
 
   var body: some View {
     Section {
@@ -30,7 +18,7 @@ struct AIQuotaSection: View {
           set: { provider in
             // The key being typed belongs to the provider it was typed for.
             draft = ""
-            AIQueueRunner.switchProvider(to: provider, in: context, ai: ai)
+            ai.select(provider)
           })
       ) {
         ForEach(AIProvider.allCases, id: \.self) { provider in
@@ -51,26 +39,6 @@ struct AIQuotaSection: View {
             .listRowBackground(Brand.Colors.mantle)
         }
       #endif
-      if waiting > 0 {
-        Text(verbatim: Copy.settings.ai.waiting(waiting).text)
-          .brandText(.quantity)
-          .foregroundStyle(Brand.Colors.subtext)
-          .listRowBackground(Brand.Colors.mantle)
-      }
-      if missing > 0 {
-        Button {
-          RecipeMacroEstimates.requestAllMissing(in: context)
-          Task { await AIQueueRunner.drain(in: context, using: ai.estimator) }
-        } label: {
-          Text(verbatim: Copy.settings.ai.estimateMissing(missing).text)
-        }
-        .listRowBackground(Brand.Colors.mantle)
-      } else if !recipes.isEmpty {
-        Text(verbatim: Copy.settings.ai.nothingMissing.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.subtext)
-          .listRowBackground(Brand.Colors.mantle)
-      }
       SecureField(
         text: $draft,
         prompt: Text(
@@ -101,8 +69,6 @@ struct AIQuotaSection: View {
       Button {
         guard ai.saveKey(draft) else { return }
         draft = ""
-        // Whatever was waiting for a key can run now.
-        Task { await AIQueueRunner.drain(in: context, using: ai.estimator) }
       } label: {
         Text(verbatim: Copy.settings.ai.saveKey.text)
       }

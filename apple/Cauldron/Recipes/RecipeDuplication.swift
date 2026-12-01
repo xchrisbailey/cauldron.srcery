@@ -5,7 +5,7 @@ import SwiftData
 /// Duplicating a recipe, as the web's `POST /recipes/:id/duplicate` does: the copy takes
 /// everything the cook wrote (title as "<title> (copy)", the summary, servings and times, the
 /// source, notes, photo, ingredients, steps, tags and macros) and none of its history: it was
-/// never cooked, and it is not on the week, Gather or the diary.
+/// never cooked.
 enum RecipeDuplication {
   /// Makes the copy and saves it. The original is not touched.
   @discardableResult
@@ -30,8 +30,6 @@ enum RecipeDuplication {
     copy.stepsData = recipe.stepsData
     copy.macros = recipe.macros
     copy.macrosSourceRaw = recipe.macrosSourceRaw
-    // A queued estimate belongs to the original's job, so the copy isn't left waiting on one.
-    copy.macrosPending = false
     if let photo = recipe.photo, let data = photo.imageData {
       let photoCopy = PhotoRecord(imageData: data, width: photo.width, height: photo.height)
       context.insert(photoCopy)

@@ -1,6 +1,5 @@
 import CauldronImports
 import CauldronKit
-import Network
 import SwiftData
 import SwiftUI
 #if DEBUG && os(macOS)
@@ -20,7 +19,6 @@ struct CauldronApp: App {
   @State private var keywords = SearchKeywordRunner(
     writer: CauldronStore.launchMode == .synced || CauldronStore.launchMode == .local
       ? OnDeviceSearchKeywordWriter() : NoSearchKeywordWriter())
-  @State private var health = HealthSync.forLaunch(mode: CauldronStore.launchMode)
   /// What the share extension left for the app; never picked up under test.
   @State private var sharedImports = SharedImportQueue(
     enabled: CauldronStore.launchMode == .synced || CauldronStore.launchMode == .local)
@@ -69,8 +67,6 @@ struct CauldronApp: App {
         try DebugSeed.populateIfRequested(
           arguments: CommandLine.arguments, mode: CauldronStore.launchMode,
           context: ModelContext(container), today: DebugSeed.today())
-        try WeekUITestFixture.populateIfRequested(
-          mode: CauldronStore.launchMode, context: container.mainContext)
       } catch {
         fatalError("Cauldron couldn't seed its data store: \(error)")
       }
@@ -87,9 +83,8 @@ struct CauldronApp: App {
         #endif
         .environment(sync)
         .environment(ai)
-        .environment(health)
         .environment(\.searchKeywords, keywords)
-        .sharedImports(sharedImports, ai: ai, keywords: keywords)
+        .sharedImports(sharedImports, keywords: keywords)
         .task {
           guard CauldronStore.launchMode == .synced || CauldronStore.launchMode == .local else {
             return
@@ -104,8 +99,7 @@ struct CauldronApp: App {
           }
           RecipeAIService.shareChoices(to: RecipeAIService.sharedDefaults)
         }
-        // Estimates that waited for the AI run when the app comes forward and whenever the
-        // network comes back.
+        // A key moved or changed elsewhere is picked up when the app comes forward.
         .task(id: scenePhase) {
           guard scenePhase == .active else { return }
           guard CauldronStore.launchMode == .synced || CauldronStore.launchMode == .local else {
@@ -113,7 +107,6 @@ struct CauldronApp: App {
           }
           RecipeAIService.moveKeys(mode: CauldronStore.launchMode)
           ai.refreshKey()
-          await AIQueueRunner.drain(in: container.mainContext, using: ai.estimator)
         }
         // Recipes that lack search keywords are read for them, one at a time and at low
         // priority, while the app is forward. The runner owns the work: going to the background
@@ -129,27 +122,6 @@ struct CauldronApp: App {
             keywords.stopDraining()
           }
         }
-        .task {
-          guard CauldronStore.launchMode == .synced || CauldronStore.launchMode == .local else {
-            return
-          }
-          for await path in NWPathMonitor() where path.status == .satisfied {
-            await AIQueueRunner.drain(in: container.mainContext, using: ai.estimator)
-          }
-        }
-        // Health follows the diary whichever section is open: weights come in and the
-        // diary's nutrition is put right each time the app comes forward. It does nothing
-        // until Health is connected.
-        .task(id: scenePhase) {
-          guard scenePhase == .active else { return }
-          guard CauldronStore.launchMode == .synced || CauldronStore.launchMode == .local else {
-            return
-          }
-          await health.appDidBecomeActive(in: container.mainContext)
-        }
-        // The macros widget follows the diary: its numbers are left for it when the app starts,
-        // comes forward or goes away, and when midnight passes.
-        .publishesTodayMacros(from: container.mainContext)
         .cauldronAppearance()
     }
     .modelContainer(container)
@@ -186,7 +158,6 @@ struct CauldronApp: App {
         SettingsView()
           .environment(sync)
           .environment(ai)
-          .environment(health)
           .frame(minWidth: 480, idealWidth: 540, minHeight: 420, idealHeight: 680)
           .cauldronAppearance()
       }
@@ -206,7 +177,7 @@ extension Scene {
     #endif
   }
 
-  /// A `cauldron://` link from the widget goes to the window that is open, not a new one.
+  /// A `cauldron://` link from the share sheet goes to the window that is open, not a new one.
   fileprivate func macReusesWindowForLinks() -> some Scene {
     #if os(macOS)
       handlesExternalEvents(matching: ["*"])

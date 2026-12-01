@@ -39,16 +39,10 @@ public struct RecipeDraft: Equatable {
   public var fat = "" {
     didSet { if fat != oldValue { review.remove(.macros) } }
   }
-  /// What the model estimated into the four fields above. Save keeps those numbers marked as
-  /// an estimate for as long as the fields still hold them; changing one makes it the cook's.
-  public var estimatedMacros: Macros?
-  /// What the imported page published, the same way: Save marks those numbers as the page's
-  /// for as long as the fields still hold them.
+  /// What the imported page published: Save marks those numbers as the page's for as long as
+  /// the fields still hold them. The macro fields aren't shown any more (#279); they carry a
+  /// recipe's stored numbers through an edit unchanged.
   public var pageMacros: Macros?
-  /// The AI couldn't be reached (or was too slow) when an estimate was wanted, whether the
-  /// cook asked or an import did, so Save queues one for the saved recipe (if there are no
-  /// numbers by then).
-  public var estimateOnSave = false
   public var sourceURL = "" {
     didSet { if sourceURL != oldValue { review.remove(.sourceUrl) } }
   }
@@ -82,19 +76,6 @@ public struct RecipeDraft: Equatable {
       fat: Self.grams(fat).number)
   }
 
-  /// Puts an estimate into the macro fields, to be checked before saving.
-  public mutating func fill(withEstimate macros: Macros) {
-    calories = Self.text(macros.calories)
-    protein = Self.text(macros.protein)
-    carbs = Self.text(macros.carbs)
-    fat = Self.text(macros.fat)
-    // Read back from the fields, so what Save compares is what the cook sees.
-    estimatedMacros = typedMacros
-    estimateOnSave = false
-    // An estimate is for the cook to check (`divine` in the web editor flags it the same way).
-    review.insert(.macros)
-  }
-
   /// Puts the numbers an imported page published into the macro fields.
   public mutating func fill(withPage macros: Macros) {
     calories = Self.text(macros.calories)
@@ -104,18 +85,9 @@ public struct RecipeDraft: Equatable {
     pageMacros = typedMacros
   }
 
-  /// What the model is asked to estimate from: the ingredient lines as currently typed, with
-  /// section headings and blank rows left out.
+  /// The ingredient lines as currently typed, with section headings and blank rows left out.
   public var ingredientLines: [String] {
     ingredients.filter { !$0.isHeading && !$0.isBlank }.map { trimmed($0.text) }
-  }
-
-  /// The ask for an estimate, or nil when there is no ingredient to estimate from. Held to the
-  /// limits the web editor holds it to (`MacroEstimateInput.limited`).
-  public var estimateInput: MacroEstimateInput? {
-    MacroEstimateInput.limited(
-      title: title, servings: Self.whole(servings, in: 1...RecipeLimits.servings).number,
-      lines: ingredientLines)
   }
 
   /// A number as a field shows it; blank for none.

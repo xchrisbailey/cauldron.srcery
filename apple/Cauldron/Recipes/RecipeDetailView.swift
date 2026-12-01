@@ -3,7 +3,7 @@ import SwiftData
 import SwiftUI
 
 /// One recipe: photo, facts, a servings stepper that scales the ingredients, the method, and
-/// the actions. Brew, Add to week and Edit are views of their own (`Recipe*Action`), so
+/// the actions. Brew, Mark brewed and Edit are views of their own (`Recipe*Action`), so
 /// filling one in doesn't touch this file.
 struct RecipeDetailView: View {
   let recipe: RecipeRecord
@@ -25,9 +25,8 @@ struct RecipeDetailView: View {
   /// The ingredients ticked off while cooking. Not kept: it starts empty each time the page
   /// opens, as on the web.
   @State private var checked: Set<Int> = []
-  /// The editor and the week's sheet, held here so the Recipe menu can open them.
+  /// The editor, held here so the Recipe menu can open it.
   @State private var editing = false
-  @State private var choosing = false
   /// The copy just made, whose editor is open.
   @State private var copy: RecipeRecord?
   @State private var couldntCopy = false
@@ -63,7 +62,6 @@ struct RecipeDetailView: View {
         meta
         actions
         columns
-        macros
         footer
       }
       .padding(20)
@@ -98,7 +96,6 @@ struct RecipeDetailView: View {
         isBanished: recipe.isBanished,
         edit: { editing = true },
         brew: { openWindow(value: BrewRequest(recipeID: recipeID, scale: scale)) },
-        stir: { choosing = true },
         openInWindow: openInWindow,
         duplicate: { makeCopy() },
         printRecipe: { RecipePrinting.print(printout) })
@@ -227,16 +224,12 @@ struct RecipeDetailView: View {
     }
   }
 
-  /// Start brewing is the one filled button and Stir into the week sits beside it on a plate.
-  /// The rest are bare text under them: no weight of their own, but each still a 44pt target.
+  /// Start brewing is the one filled button. The rest are bare text under it: no weight of
+  /// their own, but each still a 44pt target.
   private var actions: some View {
     VStack(alignment: .leading, spacing: 4) {
-      row {
-        RecipeBrewAction(recipe: recipe, scale: scale)
-        RecipeAddToWeekAction(recipe: recipe, scale: scale, isChoosing: $choosing)
-      }
+      RecipeBrewAction(recipe: recipe, scale: scale)
       FlowLayout(spacing: 0) {
-        RecipeLogAction(recipe: recipe)
         RecipeMarkBrewedAction(recipe: recipe)
         RecipeEditAction(recipe: recipe, isEditing: $editing)
       }
@@ -245,15 +238,6 @@ struct RecipeDetailView: View {
     }
     // Buttons that each fill their share would stretch across a wide window.
     .frame(maxWidth: 640, alignment: .leading)
-  }
-
-  /// Side by side where they fit, stacked where they don't.
-  private func row(@ViewBuilder _ buttons: () -> some View) -> some View {
-    let buttons = buttons()
-    return ViewThatFits(in: .horizontal) {
-      HStack(spacing: 8) { buttons }
-      VStack(spacing: 8) { buttons }
-    }
   }
 
   // MARK: Ingredients and method
@@ -364,10 +348,6 @@ struct RecipeDetailView: View {
   }
 
   // MARK: Bottom
-
-  private var macros: some View {
-    RecipeMacrosSection(recipe: recipe)
-  }
 
   private var footer: some View {
     VStack(alignment: .leading, spacing: 0) {

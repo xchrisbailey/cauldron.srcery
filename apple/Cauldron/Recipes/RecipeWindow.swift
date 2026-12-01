@@ -23,8 +23,8 @@ enum RecipeWindowState {
   }
 }
 
-/// One recipe in a window of its own, so it can sit beside the week or the diary while you
-/// cook or plan. It reads its recipe live, so a recipe banished or deleted while the window is
+/// One recipe in a window of its own, so it can sit beside another while you
+/// cook. It reads its recipe live, so a recipe banished or deleted while the window is
 /// open turns the window into a short message instead of leaving it showing what is gone.
 struct RecipeWindow: View {
   let request: RecipeWindowRequest

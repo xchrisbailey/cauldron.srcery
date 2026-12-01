@@ -2,8 +2,8 @@ import CauldronImports
 import CauldronKit
 import SwiftUI
 
-/// Settings: appearance, the first day of the week, the iCloud status, and one section for each
-/// feature that adds its own (export, HealthKit, AI quota). Those are views of their own in
+/// Settings: appearance, the iCloud status, and one section for each feature that adds its own
+/// (export, AI). Those are views of their own in
 /// `Sections/`, so replacing one doesn't touch this file.
 struct SettingsView: View {
   @AppStorage(AppearanceChoice.storageKey) private var appearance = AppearanceChoice.system
@@ -29,8 +29,6 @@ struct SettingsView: View {
           Text(verbatim: Copy.settings.appearance.hint.text)
         }
 
-        WeekStartSection()
-
         Section {
           SyncStatusRow(status: sync.status)
             .listRowBackground(Brand.Colors.mantle)
@@ -39,7 +37,6 @@ struct SettingsView: View {
         }
 
         ExportSection()
-        HealthKitSection()
         AIQuotaSection()
       }
       .formStyle(.grouped)
@@ -73,5 +70,4 @@ struct SyncStatusRow: View {
   SettingsView()
     .environment(SyncStatusModel(account: LiveICloudAccount(mode: .inMemory)))
     .environment(RecipeAIService.offline())
-    .environment(HealthSync.disabled())
 }

@@ -13,8 +13,7 @@ struct BrewScreen: View {
 
   @Environment(\.modelContext) private var context
   @State private var couldntSave = false
-  /// The log sheet, offered on the last step, and the editor, offered when there are no steps.
-  @State private var logging = false
+  /// The editor, offered when there are no steps.
   @State private var editing = false
   @ScaledMetric(relativeTo: .title) private var stepSize: CGFloat = 24
   /// Whether the screen is wide enough for the step and what it needs side by side.
@@ -78,9 +77,6 @@ struct BrewScreen: View {
       }
     }
     .onDisappear { model.end() }
-    .sheet(isPresented: $logging) {
-      RecipeLogSheet(recipe: recipe, onClose: { logging = false })
-    }
     // The steps this brew was planned from are the ones the recipe had when it began, so after
     // an edit the cook goes back to the recipe and starts again.
     .sheet(isPresented: $editing) {
@@ -281,16 +277,10 @@ struct BrewScreen: View {
     .keyboardShortcut(.leftArrow, modifiers: [])
   }
 
-  /// Next step; on the last step, Log it and Brewed.
+  /// Next step; on the last step, Brewed.
   @ViewBuilder
   private var forwardButtons: some View {
     if model.isLast {
-      Button {
-        logging = true
-      } label: {
-        Text(verbatim: Copy.tracker.logRecipe.title.text)
-      }
-      .buttonStyle(RecipeActionButtonStyle())
       Button {
         Task { await finish() }
       } label: {
