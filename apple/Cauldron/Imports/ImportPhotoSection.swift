@@ -30,7 +30,7 @@ struct ImportPhotoSection: View {
         }
         .tint(Brand.Colors.primary)
       }
-      HStack(spacing: 16) {
+      HStack(spacing: Space.s4) {
         #if os(iOS)
           Button {
             if let message = ScannerAvailability.current.message {
@@ -91,17 +91,17 @@ struct ImportPhotoSection: View {
   }
 
   private var pageStrip: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    VStack(alignment: .leading, spacing: Space.s2) {
       Text(verbatim: Copy.importNative.pageCount(model.pages.count).text)
         .bedrockType(.code)
         .foregroundStyle(Brand.Colors.textMuted)
       ScrollView(.horizontal) {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.s2) {
           ForEach(Array(model.pages.enumerated()), id: \.element.id) { index, page in
             PageThumbnail(page: page, number: index + 1) { model.removePage(page.id) }
           }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, Space.s1)
       }
       .scrollIndicators(.hidden)
     }
@@ -126,15 +126,15 @@ private struct PageThumbnail: View {
         }
       }
       .frame(width: 64, height: 84)
-      .clipShape(RoundedRectangle(cornerRadius: 6))
+      .clipShape(RoundedRectangle(cornerRadius: Radius.sm))
       .overlay(alignment: .bottomLeading) {
         Text(verbatim: Copy.display.number(number).text)
           .bedrockType(.code)
           .foregroundStyle(Brand.Colors.text)
-          .padding(.horizontal, 5)
-          .padding(.vertical, 1)
+          .padding(.horizontal, Space.s1)
+          .padding(.vertical, Space.s1)
           .background(Brand.Colors.bgSurface.opacity(0.85), in: Capsule())
-          .padding(3)
+          .padding(Space.s1)
           .accessibilityHidden(true)
       }
       .accessibilityElement()
@@ -144,13 +144,13 @@ private struct PageThumbnail: View {
         Image(systemName: "xmark.circle.fill")
           .symbolRenderingMode(.palette)
           .foregroundStyle(Brand.Colors.text, Brand.Colors.bgSurface)
-          .font(.system(size: 18))
+          .font(.title3)
       }
       .buttonStyle(.borderless)
       .offset(x: 6, y: -6)
       .accessibilityLabel(Text(verbatim: Copy.importNative.removePage(number).text))
     }
-    .padding(.top, 6)
-    .padding(.trailing, 6)
+    .padding(.top, Space.s2)
+    .padding(.trailing, Space.s2)
   }
 }

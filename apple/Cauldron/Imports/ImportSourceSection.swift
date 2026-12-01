@@ -34,7 +34,7 @@ struct ImportSourceSection: View {
           Image(systemName: "exclamationmark.triangle")
             .foregroundStyle(Brand.Colors.warningText)
         }
-        .padding(8)
+        .padding(Space.s2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Brand.Colors.warningSubtle, in: RoundedRectangle(cornerRadius: Radius.md))
         .overlay(RoundedRectangle(cornerRadius: Radius.md).stroke(Brand.Colors.warning))
@@ -44,7 +44,7 @@ struct ImportSourceSection: View {
           .bedrockType(.callout)
           .foregroundStyle(Brand.Colors.textMuted)
       }
-      VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: Space.s1) {
         Text(verbatim: Copy.imports.source.text)
           .bedrockType(.callout)
           .foregroundStyle(Brand.Colors.textMuted)
@@ -61,7 +61,7 @@ struct ImportSourceSection: View {
         }
       }
       if let duplicate {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.s2) {
           Text(
             verbatim:
               Copy.display.duplicateWarning(
@@ -78,7 +78,7 @@ struct ImportSourceSection: View {
           .bedrockType(.callout)
           .tint(Brand.Colors.primary)
         }
-        .padding(8)
+        .padding(Space.s2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Brand.Colors.warningSubtle, in: RoundedRectangle(cornerRadius: Radius.md))
         .overlay(RoundedRectangle(cornerRadius: Radius.md).stroke(Brand.Colors.warning))

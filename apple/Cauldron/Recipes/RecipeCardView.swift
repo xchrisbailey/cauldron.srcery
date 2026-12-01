@@ -12,21 +12,21 @@ struct RecipeCardView: View {
 
   var body: some View {
     let card = RecipeCardInfo(recipe)
-    HStack(spacing: 12) {
+    HStack(spacing: Space.s3) {
       // A recipe with no photo has no tile: its text takes the whole card.
       if card.hasPhoto {
         RecipePhotoView(photo: recipe.photo)
           .frame(width: 72, height: 72)
-          .clipShape(RoundedRectangle(cornerRadius: 10))
+          .clipShape(RoundedRectangle(cornerRadius: Radius.md))
       }
-      VStack(alignment: .leading, spacing: 6) {
+      VStack(alignment: .leading, spacing: Space.s2) {
         Text(verbatim: card.title)
           .bedrockType(.title3)
           .lineLimit(2)
         if let reason {
           MatchReasonLine(text: reason)
         }
-        FlowLayout(spacing: 6) {
+        FlowLayout(spacing: Space.s2) {
           if let time = card.time {
             Text(verbatim: time)
               .bedrockType(.code)
@@ -37,14 +37,14 @@ struct RecipeCardView: View {
       }
       Spacer(minLength: 0)
     }
-    .padding(10)
+    .padding(Space.s2)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: 14))
+    .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: Radius.lg))
     .overlay(
-      RoundedRectangle(cornerRadius: 14).stroke(
+      RoundedRectangle(cornerRadius: Radius.lg).stroke(
         selected ? Brand.Colors.primary : Brand.Colors.border, lineWidth: selected ? 2 : 1)
     )
-    .contentShape(RoundedRectangle(cornerRadius: 14))
+    .contentShape(RoundedRectangle(cornerRadius: Radius.lg))
   }
 }
 
@@ -58,7 +58,7 @@ struct TagChipView: View {
       .lineLimit(1)
       .foregroundStyle(ink)
       .padding(.horizontal, Space.s2)
-      .padding(.vertical, 2)
+      .padding(.vertical, Space.s1)
       .background(wash, in: Capsule())
   }
 

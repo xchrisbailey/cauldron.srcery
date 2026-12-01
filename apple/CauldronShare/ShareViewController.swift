@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronImports
 import CauldronKit
 import SwiftUI
@@ -60,7 +61,8 @@ final class ShareViewController: PlatformViewController {
   }
 
   private func show(_ content: some View) {
-    let host = PlatformHostingController(rootView: content)
+    let host = PlatformHostingController(
+      rootView: content.bedrockFontSet(ShareFonts.fontSet).tint(Colors.primary))
     addChild(host)
     host.view.frame = view.bounds
     #if os(iOS)

@@ -38,13 +38,15 @@ struct RecipeSummonSheet: View {
   var body: some View {
     let results = results
     let current = (results.first { $0.id == lit } ?? results.first)?.recipe
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: Space.s3) {
       TextField(Copy.recipes.summon.text(wording), text: $query)
         .bedrockType(.body)
         .textFieldStyle(.plain)
-        .padding(12)
-        .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Brand.Colors.border, lineWidth: 1))
+        .padding(Space.s3)
+        .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: Radius.md))
+        .overlay(
+          RoundedRectangle(cornerRadius: Radius.md).stroke(Brand.Colors.border, lineWidth: 1)
+        )
         .focused($focused)
         .autocorrectionDisabled()
         #if os(iOS)
@@ -58,7 +60,7 @@ struct RecipeSummonSheet: View {
         .bedrockType(.callout)
         .foregroundStyle(Brand.Colors.textMuted)
       ScrollView {
-        LazyVStack(spacing: 2) {
+        LazyVStack(spacing: Space.s1) {
           ForEach(results.exact) { match in
             row(match, lit: match.id == current?.id)
           }
@@ -73,7 +75,7 @@ struct RecipeSummonSheet: View {
           .foregroundStyle(Brand.Colors.textMuted)
       #endif
     }
-    .padding(16)
+    .padding(Space.s4)
     .background(Brand.Colors.bg)
     #if os(macOS)
       .frame(minWidth: 460, minHeight: 360)
@@ -98,8 +100,8 @@ struct RecipeSummonSheet: View {
     return Button {
       onOpen(recipe)
     } label: {
-      HStack(alignment: .firstTextBaseline, spacing: 12) {
-        VStack(alignment: .leading, spacing: 2) {
+      HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
+        VStack(alignment: .leading, spacing: Space.s1) {
           Text(verbatim: recipe.title)
             .bedrockType(.body)
             .lineLimit(1)
@@ -114,14 +116,14 @@ struct RecipeSummonSheet: View {
             .foregroundStyle(Brand.Colors.textMuted)
         }
       }
-      .padding(.horizontal, 10)
-      .padding(.vertical, 9)
+      .padding(.horizontal, Space.s2)
+      .padding(.vertical, Space.s2)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(
         lit ? Brand.Colors.primary.opacity(0.18) : Color.clear,
-        in: RoundedRectangle(cornerRadius: 8)
+        in: RoundedRectangle(cornerRadius: Radius.sm)
       )
-      .contentShape(RoundedRectangle(cornerRadius: 8))
+      .contentShape(RoundedRectangle(cornerRadius: Radius.sm))
     }
     .buttonStyle(.plain)
     .accessibilityAddTraits(lit ? .isSelected : [])

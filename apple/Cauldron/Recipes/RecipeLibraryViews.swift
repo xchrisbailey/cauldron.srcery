@@ -17,9 +17,9 @@ struct NoMatchesView: View {
   }
 
   var body: some View {
-    VStack(spacing: 16) {
+    VStack(spacing: Space.s4) {
       Image(systemName: "magnifyingglass")
-        .font(.system(size: 40, weight: .light))
+        .font(.largeTitle.weight(.light)).imageScale(.large)
         .foregroundStyle(Brand.Colors.primary)
         .accessibilityHidden(true)
       Text(verbatim: Copy.library.noMatches.text)
@@ -39,7 +39,7 @@ struct NoMatchesView: View {
       }
       .buttonStyle(.brandProminent)
     }
-    .padding(24)
+    .padding(Space.s6)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Brand.Colors.bg)
   }
@@ -86,8 +86,8 @@ struct CloseMatchesSection<Row: View>: View {
       case .stack:
         CloseMatchesHeader()
           .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal, 10)
-          .padding(.top, 8)
+          .padding(.horizontal, Space.s2)
+          .padding(.top, Space.s2)
         ForEach(close) { match in row(match) }
       }
     }
@@ -133,16 +133,16 @@ struct TagRenameSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
+    VStack(alignment: .leading, spacing: Space.s3) {
       Text(verbatim: Copy.libraryNative.renameTagTitle(name).text)
         .bedrockType(.title2)
       TextField(Copy.libraryNative.renameTagField.text, text: $text)
         .bedrockType(.body)
         .textFieldStyle(.plain)
-        .padding(12)
-        .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: 10))
+        .padding(Space.s3)
+        .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: Radius.md))
         .overlay(
-          RoundedRectangle(cornerRadius: 10)
+          RoundedRectangle(cornerRadius: Radius.md)
             .stroke(failure == nil ? Brand.Colors.borderStrong : Brand.Colors.danger, lineWidth: 1)
         )
         .focused($focused)
@@ -169,7 +169,7 @@ struct TagRenameSheet: View {
         .keyboardShortcut(.defaultAction)
       }
     }
-    .padding(20)
+    .padding(Space.s5)
     .background(Brand.Colors.bg)
     #if os(macOS)
       .frame(minWidth: 380)

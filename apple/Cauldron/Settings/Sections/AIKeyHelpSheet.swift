@@ -13,7 +13,7 @@ struct AIKeyHelpSheet: View {
         Section {
           ForEach(Array(Copy.settings.ai.keySteps(provider).enumerated()), id: \.offset) {
             index, step in
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
               Text(index + 1, format: .number)
                 .bedrockType(.code)
                 .foregroundStyle(Brand.Colors.primary)

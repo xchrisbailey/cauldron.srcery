@@ -10,10 +10,11 @@ struct EmptyState: View {
   @Environment(\.wording) private var wording
 
   var body: some View {
-    VStack(spacing: 12) {
+    VStack(spacing: Space.s3) {
       Image(systemName: systemImage)
-        .font(.system(size: 40, weight: .light))
-        .foregroundStyle(Brand.Colors.primary)
+        .font(.largeTitle.weight(.light)).imageScale(.large)
+        // Bedrock keeps coral `accent` for highlights and empty states.
+        .foregroundStyle(Brand.Colors.accent)
         .accessibilityHidden(true)
       Text(verbatim: message.text(wording))
         .bedrockType(.body)
@@ -21,7 +22,7 @@ struct EmptyState: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: 360)
     }
-    .padding(24)
+    .padding(Space.s6)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Brand.Colors.bg)
     .accessibilityElement(children: .combine)

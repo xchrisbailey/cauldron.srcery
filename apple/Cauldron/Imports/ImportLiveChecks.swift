@@ -58,7 +58,7 @@
             model.link = check.link
             model.start()
           } label: {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.s1) {
               Text(verbatim: check.name).bedrockType(.body)
               Text(verbatim: check.expect).bedrockType(.callout).foregroundStyle(
                 Brand.Colors.textMuted)

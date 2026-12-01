@@ -13,8 +13,8 @@ struct IngredientFixView: View {
 
   var body: some View {
     if let reading = row.reading {
-      VStack(alignment: .leading, spacing: 8) {
-        HStack(alignment: .top, spacing: 8) {
+      VStack(alignment: .leading, spacing: Space.s2) {
+        HStack(alignment: .top, spacing: Space.s2) {
           ReadingView(reading: reading, showsEmpty: true)
             .frame(maxWidth: .infinity, alignment: .leading)
           Button(action: toggle) {
@@ -53,8 +53,8 @@ private struct IngredientFixFields: View {
   private var parsed: ParsedIngredient? { row?.parsed }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      FlowLayout(spacing: 10) {
+    VStack(alignment: .leading, spacing: Space.s2) {
+      FlowLayout(spacing: Space.s2) {
         field(Copy.editor.quantity) {
           TextField("", text: quantityBinding)
             .bedrockType(.code)
@@ -116,23 +116,23 @@ private struct IngredientFixFields: View {
         }
       }
     }
-    .padding(10)
-    .background(Brand.Colors.bgMuted, in: RoundedRectangle(cornerRadius: 10))
+    .padding(Space.s2)
+    .background(Brand.Colors.bgMuted, in: RoundedRectangle(cornerRadius: Radius.md))
   }
 
   /// A labelled box for one field, drawn on `surface0`.
   private func field<Content: View>(_ label: CopyString, @ViewBuilder _ content: () -> Content)
     -> some View
   {
-    VStack(alignment: .leading, spacing: 4) {
+    VStack(alignment: .leading, spacing: Space.s1) {
       Text(verbatim: label.text)
         .bedrockType(.callout)
         .foregroundStyle(Brand.Colors.textMuted)
       content()
         .textFieldStyle(.plain)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(Brand.Colors.bgSubtle, in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, Space.s2)
+        .padding(.vertical, Space.s2)
+        .background(Brand.Colors.bgSubtle, in: RoundedRectangle(cornerRadius: Radius.sm))
         .accessibilityLabel(Text(verbatim: label.text))
     }
   }

@@ -158,7 +158,7 @@ struct RecipesRoot: View {
     .overlay(alignment: .bottom) {
       if let notice {
         RecipeNoticeBanner(notice: notice, onUndo: undo)
-          .padding(16)
+          .padding(Space.s4)
           .transition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
@@ -463,7 +463,7 @@ extension RecipesRoot {
         .id(recipe.id)
     } else {
       Image(systemName: AppDestination.recipes.systemImage)
-        .font(.system(size: 40, weight: .light))
+        .font(.largeTitle.weight(.light)).imageScale(.large)
         .foregroundStyle(Brand.Colors.primary)
         .accessibilityHidden(true)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

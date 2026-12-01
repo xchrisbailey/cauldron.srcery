@@ -20,17 +20,17 @@ struct RecipeTagsSection: View {
     Section {
       if flagged { FlagNote() }
       if !draft.tags.isEmpty {
-        FlowLayout(spacing: 6) {
+        FlowLayout(spacing: Space.s2) {
           ForEach(draft.tags, id: \.self) { name in
             Button {
               draft.removeTag(name)
             } label: {
-              HStack(spacing: 4) {
+              HStack(spacing: Space.s1) {
                 Text(verbatim: name).bedrockType(.callout)
-                Image(systemName: "xmark").font(.system(size: 10, weight: .semibold))
+                Image(systemName: "xmark").font(.caption2.weight(.semibold))
               }
-              .padding(.horizontal, 8)
-              .padding(.vertical, 4)
+              .padding(.horizontal, Space.s2)
+              .padding(.vertical, Space.s1)
               .background(Brand.Colors.bgSubtle, in: Capsule())
             }
             .buttonStyle(.plain)
@@ -54,7 +54,7 @@ struct RecipeTagsSection: View {
           if value.contains(",") { addTyped() }
         }
       if !suggestions.isEmpty {
-        FlowLayout(spacing: 6) {
+        FlowLayout(spacing: Space.s2) {
           ForEach(suggestions, id: \.self) { name in
             Button {
               draft.addTag(name)
@@ -62,8 +62,8 @@ struct RecipeTagsSection: View {
             } label: {
               Text(verbatim: name)
                 .bedrockType(.callout)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
+                .padding(.horizontal, Space.s2)
+                .padding(.vertical, Space.s1)
                 .overlay(Capsule().stroke(Brand.Colors.borderStrong, lineWidth: 1))
             }
             .buttonStyle(.plain)
@@ -130,7 +130,7 @@ struct RecipePhotoSection: View {
             Image(decorative: preview, scale: 1).resizable().scaledToFill()
           } else {
             Image(systemName: AppDestination.recipes.systemImage)
-              .font(.system(size: 28, weight: .light))
+              .font(.title.weight(.light))
               .foregroundStyle(Brand.Colors.primary)
               .accessibilityHidden(true)
           }
@@ -138,7 +138,7 @@ struct RecipePhotoSection: View {
         .overlay { if working { ProgressView() } }
         .frame(height: 180)
         .frame(maxWidth: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .clipShape(RoundedRectangle(cornerRadius: Radius.md))
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: photoAlt))
         .task(id: shownData?.count) {

@@ -13,8 +13,8 @@ struct StepTimerView: View {
   let toggle: () -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HStack(spacing: 10) {
+    VStack(alignment: .leading, spacing: Space.s2) {
+      HStack(spacing: Space.s2) {
         if let seconds = step.timerSeconds {
           Label {
             Text(verbatim: formatTimer(seconds)).bedrockType(.code)
@@ -55,7 +55,7 @@ private struct StepTimerFields: View {
   private var seconds: Int? { draft.steps.first { $0.id == stepID }?.timerSeconds }
 
   var body: some View {
-    HStack(spacing: 10) {
+    HStack(spacing: Space.s2) {
       Text(verbatim: Copy.editor.timerMinutes.text)
         .bedrockType(.callout)
         .foregroundStyle(Brand.Colors.textMuted)
@@ -67,9 +67,9 @@ private struct StepTimerFields: View {
         #endif
         .autocorrectionDisabled()
         .frame(width: 80)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(Brand.Colors.bgSubtle, in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, Space.s2)
+        .padding(.vertical, Space.s2)
+        .background(Brand.Colors.bgSubtle, in: RoundedRectangle(cornerRadius: Radius.sm))
         .accessibilityLabel(Text(verbatim: Copy.editor.timerMinutes.text))
       if seconds != nil {
         Button {
@@ -83,8 +83,8 @@ private struct StepTimerFields: View {
         .tint(Brand.Colors.primary)
       }
     }
-    .padding(10)
-    .background(Brand.Colors.bgMuted, in: RoundedRectangle(cornerRadius: 10))
+    .padding(Space.s2)
+    .background(Brand.Colors.bgMuted, in: RoundedRectangle(cornerRadius: Radius.md))
   }
 
   private var binding: Binding<String> {

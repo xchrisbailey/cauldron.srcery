@@ -21,7 +21,7 @@ struct RecipePhotoView: View {
             .scaledToFill()
         } else {
           Image(systemName: AppDestination.recipes.systemImage)
-            .font(.system(size: 28, weight: .light))
+            .font(.title.weight(.light))
             .foregroundStyle(Brand.Colors.primary)
             .accessibilityHidden(true)
         }

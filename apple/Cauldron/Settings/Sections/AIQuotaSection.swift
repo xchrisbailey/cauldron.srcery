@@ -89,7 +89,7 @@ struct AIQuotaSection: View {
     } header: {
       Text(verbatim: Copy.settings.ai.title.text)
     } footer: {
-      VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: Space.s1) {
         Text(verbatim: Copy.settings.ai.modelHint(ai.provider.defaultModel).text)
         Text(verbatim: Copy.settings.ai.hint(ai.provider).text)
       }

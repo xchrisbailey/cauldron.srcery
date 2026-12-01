@@ -8,7 +8,7 @@ struct SyncBanner: View {
 
   var body: some View {
     if status.needsAttention {
-      HStack(alignment: .firstTextBaseline, spacing: 10) {
+      HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
         Image(systemName: status.systemImage)
           .foregroundStyle(Brand.Colors.warning)
           .accessibilityHidden(true)
@@ -17,8 +17,8 @@ struct SyncBanner: View {
           .foregroundStyle(Brand.Colors.text)
           .frame(maxWidth: .infinity, alignment: .leading)
       }
-      .padding(.horizontal, 16)
-      .padding(.vertical, 10)
+      .padding(.horizontal, Space.s4)
+      .padding(.vertical, Space.s2)
       .background(Brand.Colors.bgSurface)
       .overlay(alignment: .bottom) { Brand.Colors.border.frame(height: 1) }
       .accessibilityElement(children: .combine)

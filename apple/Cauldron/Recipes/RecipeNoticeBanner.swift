@@ -9,7 +9,7 @@ struct RecipeNoticeBanner: View {
   let onUndo: () -> Void
 
   var body: some View {
-    HStack(spacing: 12) {
+    HStack(spacing: Space.s3) {
       Text(verbatim: notice.text(wording))
         .bedrockType(.body)
         .lineLimit(2)
@@ -23,8 +23,8 @@ struct RecipeNoticeBanner: View {
         .buttonStyle(.plain)
       }
     }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 4)
+    .padding(.horizontal, Space.s4)
+    .padding(.vertical, Space.s1)
     .brandFloatingGlass(in: BrandGlassShape.notice, interactive: true)
     .accessibilityElement(children: .contain)
   }

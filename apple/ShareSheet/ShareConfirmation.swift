@@ -1,11 +1,11 @@
+import Bedrock
 import CoreText
 import SwiftUI
 
-/// Geist for the share extension's confirmation.
+/// Geist for the share extension, through Bedrock's font set.
 ///
-/// The colours come from the brand catalogue, which the extension carries as a resource of its
-/// own (`Brand.Colors`). The fonts are too big to carry twice, so they are read from the app
-/// that contains the extension. Where that can't be done (the app bundle isn't found, or the
+/// The colours are Bedrock's (`Brand.Colors`). The fonts are too big to carry twice, so they are
+/// read from the app that contains the extension. Where that can't be done (the app bundle isn't found, or the
 /// font isn't in it) the system font stands in, so the confirmation is never blank. Run inside
 /// the app, as the tests do, the app is the bundle.
 enum ShareFonts {
@@ -14,6 +14,10 @@ enum ShareFonts {
 
   /// Whether Geist Mono could be, for quantities, times and counts.
   static let isMonoAvailable: Bool = register(file: "GeistMono-Variable", family: "Geist Mono")
+
+  /// The Bedrock font set the extension's views use: Geist when both families loaded, else the
+  /// system set, so the text is never blank.
+  static var fontSet: FontSet { isAvailable && isMonoAvailable ? .geist : .system }
 
   private static func register(file: String, family: String) -> Bool {
     guard let app = containingApp(of: Bundle.main.bundleURL).flatMap({ Bundle(url: $0) }),
@@ -82,33 +86,31 @@ struct ShareConfirmation: View {
   }
 
   let outcome: Outcome
-  @ScaledMetric private var titleSize = 22
-  @ScaledMetric private var bodySize = 15
 
   var body: some View {
-    VStack(spacing: 12) {
+    VStack(spacing: Space.s3) {
       Image(systemName: symbol)
-        .font(.system(size: 40, weight: .light))
+        .font(.largeTitle.weight(.light)).imageScale(.large)
         .foregroundStyle(accent)
         .accessibilityHidden(true)
       switch outcome {
       case .sent(let title, let detail):
         Text(verbatim: title)
-          .font(ShareFonts.font(size: titleSize, weight: 650))
+          .bedrockType(.title2)
           .foregroundStyle(Brand.Colors.text)
         Text(verbatim: detail)
-          .font(ShareFonts.font(size: bodySize, weight: 400))
+          .bedrockType(.body)
           .foregroundStyle(Brand.Colors.textMuted)
       case .failed(let message):
         Text(verbatim: message)
-          .font(ShareFonts.font(size: bodySize, weight: 400))
+          .bedrockType(.body)
           .foregroundStyle(Brand.Colors.dangerText)
       }
     }
     .multilineTextAlignment(.center)
     .fixedSize(horizontal: false, vertical: true)
     .frame(maxWidth: 360)
-    .padding(24)
+    .padding(Space.s6)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Brand.Colors.bg.ignoresSafeArea())
     .accessibilityElement(children: .combine)

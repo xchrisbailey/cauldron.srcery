@@ -61,14 +61,14 @@ struct RecipeDetailView: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 20) {
+      VStack(alignment: .leading, spacing: Space.s5) {
         if recipe.photo?.imageData != nil { hero }
         header
         facts
         meta
         columns
       }
-      .padding(20)
+      .padding(Space.s5)
       .coordinateSpace(.named(Self.contentSpace))
       .frame(maxWidth: 1040, alignment: .leading)
       .frame(maxWidth: .infinity)
@@ -130,14 +130,14 @@ struct RecipeDetailView: View {
     RecipePhotoView(photo: recipe.photo, maxPixel: 1600)
       .frame(maxWidth: .infinity)
       .frame(height: 260)
-      .clipShape(RoundedRectangle(cornerRadius: 14))
+      .clipShape(RoundedRectangle(cornerRadius: Radius.lg))
       .accessibilityElement()
       .accessibilityLabel(Text(verbatim: Copy.photos.alt(recipe.title).text))
       .accessibilityAddTraits(.isImage)
   }
 
   private var header: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    VStack(alignment: .leading, spacing: Space.s2) {
       Text(verbatim: recipe.title)
         .bedrockType(.title1)
         .accessibilityAddTraits(.isHeader)
@@ -161,7 +161,7 @@ struct RecipeDetailView: View {
   private var facts: some View {
     let times = RecipeTimes(recipe)
     let tags = TagChip.chips(recipe)
-    return VStack(alignment: .leading, spacing: 10) {
+    return VStack(alignment: .leading, spacing: Space.s2) {
       if times.total != nil || times.prep != nil || times.cook != nil {
         FlowLayout {
           if let total = times.total { chip(total) }
@@ -181,8 +181,8 @@ struct RecipeDetailView: View {
   private func chip(_ text: String) -> some View {
     Text(verbatim: text)
       .bedrockType(.code)
-      .padding(.horizontal, 10)
-      .padding(.vertical, 3)
+      .padding(.horizontal, Space.s2)
+      .padding(.vertical, Space.s1)
       .background(Brand.Colors.bgSubtle, in: Capsule())
   }
 
@@ -191,13 +191,15 @@ struct RecipeDetailView: View {
       stepButton(.down, symbol: "minus", label: Copy.recipeView.fewer)
       Text(verbatim: RecipeScale.label(scale))
         .bedrockType(.code)
-        .padding(.horizontal, 8)
+        .padding(.horizontal, Space.s2)
         .monospacedDigit()
         .accessibilityLabel(Text(verbatim: Copy.recipeView.servingsFor.text))
         .accessibilityValue(Text(verbatim: RecipeScale.label(scale)))
       stepButton(.up, symbol: "plus", label: Copy.recipeView.more)
     }
-    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Brand.Colors.borderStrong, lineWidth: 1))
+    .overlay(
+      RoundedRectangle(cornerRadius: Radius.sm).stroke(Brand.Colors.borderStrong, lineWidth: 1)
+    )
     .accessibilityElement(children: .contain)
   }
 
@@ -206,7 +208,7 @@ struct RecipeDetailView: View {
       scale = scale.stepped(step)
     } label: {
       Image(systemName: symbol)
-        .font(.system(size: 13, weight: .semibold))
+        .font(.footnote.weight(.semibold))
         .frame(width: 44, height: 36)
         .contentShape(Rectangle())
     }
@@ -368,11 +370,11 @@ struct RecipeDetailView: View {
 
   private var columns: some View {
     ViewThatFits(in: .horizontal) {
-      HStack(alignment: .top, spacing: 32) {
+      HStack(alignment: .top, spacing: Space.s8) {
         ingredients.frame(minWidth: 280, maxWidth: 400, alignment: .leading)
         method.frame(minWidth: 320, maxWidth: .infinity, alignment: .leading)
       }
-      VStack(alignment: .leading, spacing: 28) {
+      VStack(alignment: .leading, spacing: Space.s8) {
         ingredients
         method
       }
@@ -383,7 +385,7 @@ struct RecipeDetailView: View {
     let rows = IngredientRow.rows(
       recipe.ingredients, factor: scale.factor(recipeServings: recipe.servings), system: units)
     let lineCount = rows.filter { if case .line = $0 { true } else { false } }.count
-    return VStack(alignment: .leading, spacing: 10) {
+    return VStack(alignment: .leading, spacing: Space.s2) {
       HStack(alignment: .firstTextBaseline) {
         sectionTitle(Copy.recipeView.ingredients)
         Spacer(minLength: 8)
@@ -412,7 +414,7 @@ struct RecipeDetailView: View {
           Text(verbatim: name)
             .bedrockType(.callout)
             .foregroundStyle(Brand.Colors.textMuted)
-            .padding(.top, 6)
+            .padding(.top, Space.s2)
             .accessibilityAddTraits(.isHeader)
         case .line(let line):
           Toggle(isOn: tick(offset)) {
@@ -433,7 +435,7 @@ struct RecipeDetailView: View {
   }
 
   private var method: some View {
-    VStack(alignment: .leading, spacing: 14) {
+    VStack(alignment: .leading, spacing: Space.s3) {
       sectionTitle(Copy.recipeView.method)
       ForEach(Array(StepRow.rows(recipe.steps).enumerated()), id: \.offset) { _, row in
         switch row {
@@ -448,14 +450,14 @@ struct RecipeDetailView: View {
       }
       if let notes = recipe.notes, !notes.isEmpty {
         // The cook's tip: a card on `bgSurface` with a hairline, and the sparkle in `accent`.
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: Space.s3) {
           Image(systemName: "sparkle")
             .foregroundStyle(Brand.Colors.accent)
             .accessibilityHidden(true)
           Text(verbatim: notes).bedrockType(.body)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
+        .padding(.horizontal, Space.s3)
+        .padding(.vertical, Space.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: Radius.md))
         .overlay(
@@ -559,14 +561,14 @@ struct StepView: View {
   let timer: String?
 
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 12) {
+    HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
       Text(verbatim: Copy.display.number(number).text)
         .bedrockType(.code)
         .foregroundStyle(Brand.Colors.bg)
         .frame(width: 24, height: 24)
         .background(Brand.Colors.primary, in: Circle())
         .accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: Space.s1) {
         Text(verbatim: text).bedrockType(.body)
         if let timer {
           // The timer pill: `primaryText` on `primarySubtle`.
@@ -576,8 +578,8 @@ struct StepView: View {
             Image(systemName: "timer")
           }
           .foregroundStyle(Brand.Colors.primaryText)
-          .padding(.horizontal, 8)
-          .padding(.vertical, 2)
+          .padding(.horizontal, Space.s2)
+          .padding(.vertical, Space.s1)
           .background(Brand.Colors.primarySubtle, in: Capsule())
         }
       }
@@ -599,7 +601,7 @@ struct IngredientTickStyle: ToggleStyle {
     Button {
       configuration.isOn.toggle()
     } label: {
-      HStack(alignment: .firstTextBaseline, spacing: 10) {
+      HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
         Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle")
           .foregroundStyle(configuration.isOn ? Brand.Colors.primary : Brand.Colors.textMuted)
           .frame(width: 22)

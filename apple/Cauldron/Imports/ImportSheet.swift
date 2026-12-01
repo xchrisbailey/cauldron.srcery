@@ -59,10 +59,10 @@ struct SharedWaitingBadge: View {
     Text(verbatim: Copy.importNative.moreShared(count).text)
       .bedrockType(.callout)
       .foregroundStyle(Brand.Colors.textMuted)
-      .padding(.horizontal, 14)
-      .padding(.vertical, 6)
+      .padding(.horizontal, Space.s3)
+      .padding(.vertical, Space.s2)
       .brandFloatingGlass(in: Capsule())
-      .padding(.vertical, 8)
+      .padding(.vertical, Space.s2)
       .frame(maxWidth: .infinity)
       .accessibilityElement(children: .combine)
   }
@@ -240,7 +240,7 @@ struct ImportStartSheet: View {
             .foregroundStyle(Brand.Colors.textMuted)
             .fixedSize(horizontal: false, vertical: true)
         }
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Space.s1) {
           Text(verbatim: Copy.imports.link.text)
             .bedrockType(.callout)
             .foregroundStyle(Brand.Colors.textMuted)
@@ -281,8 +281,8 @@ struct ImportStartSheet: View {
             Text(verbatim: Copy.imports.pastePlaceholder.text)
               .bedrockType(.body)
               .foregroundStyle(Brand.Colors.textMuted)
-              .padding(.top, 8)
-              .padding(.leading, 5)
+              .padding(.top, Space.s2)
+              .padding(.leading, Space.s1)
               .allowsHitTesting(false)
               .accessibilityHidden(true)
           }
@@ -338,7 +338,7 @@ struct ImportStartSheet: View {
   // MARK: Working and failed
 
   private var working: some View {
-    VStack(spacing: 20) {
+    VStack(spacing: Space.s5) {
       ProgressView()
       if let reading = model.reading {
         Text(verbatim: Copy.importNative.readingPages.text)
@@ -367,7 +367,7 @@ struct ImportStartSheet: View {
   }
 
   private func failed(_ notice: ImportFailureNotice) -> some View {
-    VStack(alignment: .leading, spacing: 16) {
+    VStack(alignment: .leading, spacing: Space.s4) {
       if let ai, ai.status.needsAttention {
         AIStatusLine(status: ai.status)
           .bedrockType(.callout)
@@ -377,7 +377,7 @@ struct ImportStartSheet: View {
         .bedrockType(.body)
         .foregroundStyle(Brand.Colors.dangerText)
         .fixedSize(horizontal: false, vertical: true)
-      VStack(spacing: 10) {
+      VStack(spacing: Space.s2) {
         if notice.canRetry {
           Button {
             model.retry()

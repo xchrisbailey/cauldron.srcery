@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronKit
 import SwiftUI
 
@@ -14,7 +15,7 @@ struct RecipeCopySheet: View {
       .safeAreaInset(edge: .bottom) {
         if saying {
           RecipeNoticeBanner(notice: .duplicated, onUndo: {})
-            .padding(.bottom, 12)
+            .padding(.bottom, Space.s3)
             .transition(.opacity)
         }
       }

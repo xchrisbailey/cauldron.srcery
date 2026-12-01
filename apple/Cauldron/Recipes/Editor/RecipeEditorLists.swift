@@ -26,7 +26,7 @@ struct RecipeIngredientsSection: View {
         }
       } else {
         ForEach(draft.ingredients) { row in
-          VStack(alignment: .leading, spacing: 4) {
+          VStack(alignment: .leading, spacing: Space.s1) {
             TextField("", text: text(of: row.id), axis: .vertical)
               .lineLimit(1...4)
               .textFieldStyle(.plain)
@@ -139,7 +139,7 @@ struct ReadingView: View {
   var showsEmpty = false
 
   var body: some View {
-    FlowLayout(spacing: 8) {
+    FlowLayout(spacing: Space.s2) {
       if let amount = reading.amount {
         QuantityText(amount, unit: reading.unit)
       } else if showsEmpty {
@@ -187,7 +187,7 @@ struct RecipeStepsSection: View {
         }
       } else {
         ForEach(draft.steps) { step in
-          VStack(alignment: .leading, spacing: 4) {
+          VStack(alignment: .leading, spacing: Space.s1) {
             TextField("", text: text(of: step.id), axis: .vertical)
               .lineLimit(1...10)
               .textFieldStyle(.plain)

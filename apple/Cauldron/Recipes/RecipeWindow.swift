@@ -85,9 +85,9 @@ struct RecipeWindow: View {
   }
 
   private func gone(_ message: String, @ViewBuilder action: () -> some View) -> some View {
-    VStack(spacing: 12) {
+    VStack(spacing: Space.s3) {
       Image(systemName: AppDestination.recipes.systemImage)
-        .font(.system(size: 40, weight: .light))
+        .font(.largeTitle.weight(.light)).imageScale(.large)
         .foregroundStyle(Brand.Colors.primary)
         .accessibilityHidden(true)
       Text(verbatim: message)
@@ -98,7 +98,7 @@ struct RecipeWindow: View {
       action()
         .bedrockType(.callout)
     }
-    .padding(24)
+    .padding(Space.s6)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 }

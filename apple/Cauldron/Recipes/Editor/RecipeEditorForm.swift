@@ -160,8 +160,8 @@ struct EditorField: View {
   var flagged = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      HStack(spacing: 6) {
+    VStack(alignment: .leading, spacing: Space.s1) {
+      HStack(spacing: Space.s2) {
         Text(verbatim: label.text)
           .bedrockType(.callout)
           .foregroundStyle(Brand.Colors.textMuted)

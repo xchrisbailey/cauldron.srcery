@@ -28,7 +28,7 @@ struct BrewScreen: View {
   static let gutter: CGFloat = 48
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
+    VStack(alignment: .leading, spacing: Space.s4) {
       header
       progressBar
       if model.hasSteps {
@@ -143,7 +143,7 @@ struct BrewScreen: View {
   /// One scrolling column of the step.
   private func column(@ViewBuilder _ content: () -> some View) -> some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 24) {
+      VStack(alignment: .leading, spacing: Space.s6) {
         content()
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -201,13 +201,13 @@ struct BrewScreen: View {
     return Group {
       if !timers.isEmpty {
         ScrollView(.horizontal) {
-          HStack(spacing: 8) {
+          HStack(spacing: Space.s2) {
             ForEach(timers, id: \.step) { timer in
               Button {
                 model.go(to: timer.step)
               } label: {
                 TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-                  HStack(spacing: 6) {
+                  HStack(spacing: Space.s2) {
                     Text(verbatim: Copy.brewing.timerFor(timer.step + 1).text)
                     Text(
                       verbatim: timer.state == .done
@@ -217,7 +217,7 @@ struct BrewScreen: View {
                     .bedrockType(.code)
                   }
                   .bedrockType(.callout)
-                  .padding(.horizontal, 12)
+                  .padding(.horizontal, Space.s3)
                   .frame(minHeight: 44)
                   .background(
                     timer.state == .done ? Brand.Colors.dangerSubtle : Brand.Colors.bgSubtle,
@@ -345,7 +345,7 @@ struct BrewTimerRing: View {
   let seconds: Int
 
   var body: some View {
-    VStack(spacing: 14) {
+    VStack(spacing: Space.s3) {
       TimelineView(.periodic(from: .now, by: 0.25)) { _ in
         let timer = model.timers.timer(for: model.index)
         let left = timer == nil ? seconds : model.timers.remaining(of: model.index)
@@ -370,7 +370,7 @@ struct BrewTimerRing: View {
         .accessibilityValue(
           Text(verbatim: done ? Copy.brewing.timeUp.text : BrewClock.text(left)))
       }
-      HStack(spacing: 8) {
+      HStack(spacing: Space.s2) {
         if let action = model.timerAction {
           Button {
             Task { await model.toggleTimer() }
