@@ -10,7 +10,7 @@ From the decisions in [decisions.md](decisions.md) (2026-10-09). This plan becom
 - **Housekeeping:** close #17, #24, #21 and deploy PRs #153–#155 as not planned. Remove `.github/workflows`. File the native epic and its tickets.
 - **Project skeleton:** Xcode multiplatform app (`computer.srcery.cauldron`), the `CauldronKit` package, `swift-format` config, Swift 6 strict concurrency. Rewrite CLAUDE.md for the Swift stack.
 - **Data model:** SwiftData models for recipes (structured ingredients), photos, plan entries, gather items, diary entries, foods/favourites, weigh-ins and targets. Must be CloudKit-compatible (optional or defaulted properties, no unique constraints). Debug-only demo seed.
-- **Brand in Swift:** Catppuccin Mocha/Latte colour assets, bundled Geist and Geist Mono, type and quantity styles, app icon from `brand/`.
+- **Brand in Swift:** Catppuccin Mocha/Latte colour assets, bundled Geist and Geist Mono, type and quantity styles, app icon from `brand/`. (Since replaced by Bedrock tokens and the Simmer icon; see decision 38.)
 - **TestFlight:** Xcode Cloud workflow on `v*` tags, plus iCloud and HealthKit entitlements. The PCC entitlement is deferred (decision 27).
 
 ## Phase 1: CauldronKit ports (Linux-testable, can run in parallel)

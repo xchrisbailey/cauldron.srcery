@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronKit
 import SwiftUI
 
@@ -8,65 +9,72 @@ struct RecipeCardView: View {
   var selected = false
   /// Why a close match was found ("Matched chicken"); nil for an exact match.
   var reason: String?
-  @ScaledMetric(relativeTo: .body) private var titleSize: CGFloat = 16
 
   var body: some View {
     let card = RecipeCardInfo(recipe)
-    HStack(spacing: 12) {
+    HStack(spacing: Space.s3) {
       // A recipe with no photo has no tile: its text takes the whole card.
       if card.hasPhoto {
         RecipePhotoView(photo: recipe.photo)
           .frame(width: 72, height: 72)
-          .clipShape(RoundedRectangle(cornerRadius: 10))
+          .clipShape(RoundedRectangle(cornerRadius: Radius.md))
       }
-      VStack(alignment: .leading, spacing: 6) {
+      VStack(alignment: .leading, spacing: Space.s2) {
         Text(verbatim: card.title)
-          .font(.brand(.section, size: titleSize))
+          .bedrockType(.title3)
           .lineLimit(2)
         if let reason {
           MatchReasonLine(text: reason)
         }
-        FlowLayout(spacing: 6) {
+        FlowLayout(spacing: Space.s2) {
           if let time = card.time {
             Text(verbatim: time)
-              .brandText(.quantity)
-              .foregroundStyle(Brand.Colors.subtext)
+              .bedrockType(.code)
+              .foregroundStyle(Brand.Colors.textMuted)
           }
           ForEach(card.tags, id: \.self) { TagChipView(tag: $0) }
         }
       }
       Spacer(minLength: 0)
     }
-    .padding(10)
+    .padding(Space.s2)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Brand.Colors.mantle, in: RoundedRectangle(cornerRadius: 14))
+    .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: Radius.lg))
     .overlay(
-      RoundedRectangle(cornerRadius: 14).stroke(
-        selected ? Brand.Colors.magic : Brand.Colors.surface0, lineWidth: selected ? 2 : 1)
+      RoundedRectangle(cornerRadius: Radius.lg).stroke(
+        selected ? Brand.Colors.primary : Brand.Colors.border, lineWidth: selected ? 2 : 1)
     )
-    .contentShape(RoundedRectangle(cornerRadius: 14))
+    .contentShape(RoundedRectangle(cornerRadius: Radius.lg))
   }
 }
 
-/// A tag pill. Meal tags take a wash of `tips` and diet tags one of `fresh`, behind ink text
-/// so they keep their contrast in Latte.
+/// A tag pill, in Bedrock's tag ramps: clay for meals, teal for diets, plain for the rest.
 struct TagChipView: View {
   let tag: TagChip
 
   var body: some View {
     Text(verbatim: tag.name)
-      .brandText(.control)
+      .bedrockType(.caption)
       .lineLimit(1)
-      .padding(.horizontal, 8)
-      .padding(.vertical, 2)
+      .foregroundStyle(ink)
+      .padding(.horizontal, Space.s2)
+      .padding(.vertical, Space.s1)
       .background(wash, in: Capsule())
   }
 
   private var wash: Color {
     switch tag.kind {
-    case .meal: Brand.Colors.tips.opacity(0.24)
-    case .diet: Brand.Colors.fresh.opacity(0.24)
-    default: Brand.Colors.surface0
+    case .meal: Brand.Tags.mealFill
+    case .diet: Brand.Tags.dietFill
+    default: Brand.Colors.bgSubtle
+    }
+  }
+
+  private var ink: Color {
+    switch tag.kind {
+    case .meal: Brand.Tags.mealText
+    case .diet: Brand.Tags.dietText
+    default: Brand.Colors.textMuted
     }
   }
 }

@@ -1,10 +1,11 @@
+import Bedrock
 import CauldronImports
 import CauldronKit
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Distill: a link or pasted text in, and the draft opens in the editor to review. One sheet
+/// Import: a link or pasted text in, and the draft opens in the editor to review. One sheet
 /// holds all of it, so the editor replaces the form in the same sheet; Cancel in the editor
 /// closes the lot and nothing has been stored.
 struct ImportSheet: View {
@@ -16,6 +17,15 @@ struct ImportSheet: View {
   var onSaved: (RecipeRecord) -> Void = { _ in }
   /// Opens the recipe the draft duplicates; the sheet is closed by the caller.
   var onOpenDuplicate: (UUID) -> Void = { _ in }
+  /// The form opens at a partial height, in the system's Liquid Glass, so the recipe box shows
+  /// behind it. The draft's editor needs the room, so it takes the whole height.
+  @State private var detent = ImportSheet.partial
+
+  static let partial = PresentationDetent.fraction(0.85)
+
+  private var isReady: Bool {
+    if case .ready = model.phase { true } else { false }
+  }
 
   var body: some View {
     Group {
@@ -29,8 +39,12 @@ struct ImportSheet: View {
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if waiting > 0 {
-        if case .ready = model.phase {} else { SharedWaitingBadge(count: waiting) }
+        if case .ready = model.phase {} else { SharedWaitingBadge(count: waiting, inSheet: true) }
       }
+    }
+    .presentationDetents(isReady ? [.large] : [Self.partial, .large], selection: $detent)
+    .onChange(of: isReady) { _, ready in
+      if ready { detent = .large }
     }
     // Closed any way at all, such as by a swipe: stop what is running.
     .onDisappear { model.discard() }
@@ -40,22 +54,41 @@ struct ImportSheet: View {
 /// "2 more shared": the items from the share sheet that open when this one is done.
 struct SharedWaitingBadge: View {
   let count: Int
+  /// Inside a sheet, which is glass already, the badge is a plain `bgSubtle` pill.
+  var inSheet = false
 
   var body: some View {
     Text(verbatim: Copy.importNative.moreShared(count).text)
-      .brandText(.control)
-      .foregroundStyle(Brand.Colors.subtext)
-      .padding(.horizontal, 14)
-      .padding(.vertical, 6)
-      .brandFloatingGlass(in: Capsule())
-      .padding(.vertical, 8)
+      .bedrockType(.callout)
+      .foregroundStyle(Brand.Colors.textMuted)
+      .padding(.horizontal, Space.s3)
+      .padding(.vertical, Space.s2)
+      .background {
+        if inSheet { Capsule().fill(Brand.Colors.bgSubtle) }
+      }
+      .modifier(FloatingGlassUnlessInSheet(inSheet: inSheet))
+      .padding(.vertical, Space.s2)
       .frame(maxWidth: .infinity)
       .accessibilityElement(children: .combine)
   }
 }
 
+/// Glass for the badge over the page; none inside a sheet, which is glass already.
+private struct FloatingGlassUnlessInSheet: ViewModifier {
+  let inSheet: Bool
+
+  func body(content: Content) -> some View {
+    if inSheet {
+      content
+    } else {
+      content.brandFloatingGlass(in: Capsule())
+    }
+  }
+}
+
 /// The form, the wait and the failure: everything before there is a draft.
 struct ImportStartSheet: View {
+  @Environment(\.wording) private var wording
   @Bindable var model: ImportModel
   var shared: SharedDraftSession? = nil
   @State private var confirmingDiscard = false
@@ -76,7 +109,7 @@ struct ImportStartSheet: View {
     // `ImageRenderer` on iOS when the render is torn down, which is how the tests draw this.
     NavigationStack {
       content
-        .navigationTitle(Copy.imports.title.text)
+        .navigationTitle(Copy.imports.title.text(wording))
         #if os(iOS)
           .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -117,12 +150,12 @@ struct ImportStartSheet: View {
     .safeAreaInset(edge: .top) {
       if discardFailed {
         Text(verbatim: Copy.sharedRetry.couldntDiscard.text)
-          .brandText(.control).foregroundStyle(Brand.Colors.heat).padding()
+          .bedrockType(.callout).foregroundStyle(Brand.Colors.dangerText).padding()
       } else if let shared, shared.retained.recoveryEvidence != nil,
         SharedImportRoute(shared.retained.item) != nil
       {
         Text(verbatim: Copy.sharedRetry.recovered.text)
-          .brandText(.control).foregroundStyle(Brand.Colors.subtext).padding()
+          .bedrockType(.callout).foregroundStyle(Brand.Colors.textMuted).padding()
       }
     }
     .onChange(of: picked) { _, items in
@@ -212,28 +245,28 @@ struct ImportStartSheet: View {
       if let ai, ai.status.needsAttention {
         Section {
           AIStatusLine(status: ai.status)
-            .brandText(.control)
-            .foregroundStyle(Brand.Colors.subtext)
+            .bedrockType(.callout)
+            .foregroundStyle(Brand.Colors.textMuted)
         }
-        .listRowBackground(Brand.Colors.mantle)
+        .listRowBackground(Brand.Colors.bgSurface)
       }
 
       Section {
         if let kept = model.pastingFor {
           Text(verbatim: Copy.importNative.pastingFor(kept).text)
-            .brandText(.control)
-            .foregroundStyle(Brand.Colors.subtext)
+            .bedrockType(.callout)
+            .foregroundStyle(Brand.Colors.textMuted)
             .fixedSize(horizontal: false, vertical: true)
         }
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Space.s1) {
           Text(verbatim: Copy.imports.link.text)
-            .brandText(.control)
-            .foregroundStyle(Brand.Colors.subtext)
+            .bedrockType(.callout)
+            .foregroundStyle(Brand.Colors.textMuted)
           TextField(
             "", text: $model.link, prompt: Text(verbatim: Copy.imports.linkPlaceholder.text)
           )
           .textFieldStyle(.plain)
-          .brandText(.body)
+          .bedrockType(.body)
           .focused($focus, equals: .link)
           .autocorrectionDisabled()
           #if os(iOS)
@@ -244,29 +277,30 @@ struct ImportStartSheet: View {
           .disabled(model.pagesAreOn)
           .accessibilityLabel(Text(verbatim: Copy.imports.link.text))
           if let error = model.linkError {
-            Text(verbatim: error.text).brandText(.control).foregroundStyle(Brand.Colors.heat)
+            Text(verbatim: error.text).bedrockType(.callout).foregroundStyle(
+              Brand.Colors.dangerText)
           }
         }
       } footer: {
         Text(verbatim: Copy.imports.linkHint.text)
       }
-      .listRowBackground(Brand.Colors.mantle)
+      .listRowBackground(Brand.Colors.bgSurface)
 
       Section {
         ZStack(alignment: .topLeading) {
           TextEditor(text: $model.text)
             .scrollContentBackground(.hidden)
-            .brandText(.body)
+            .bedrockType(.body)
             .focused($focus, equals: .paste)
             .frame(minHeight: 180)
             .disabled(model.pasteIsOff || model.pagesAreOn)
             .accessibilityLabel(Text(verbatim: Copy.imports.orPaste.text))
           if model.text.isEmpty {
             Text(verbatim: Copy.imports.pastePlaceholder.text)
-              .brandText(.body)
-              .foregroundStyle(Brand.Colors.overlay1)
-              .padding(.top, 8)
-              .padding(.leading, 5)
+              .bedrockType(.body)
+              .foregroundStyle(Brand.Colors.textMuted)
+              .padding(.top, Space.s2)
+              .padding(.leading, Space.s1)
               .allowsHitTesting(false)
               .accessibilityHidden(true)
           }
@@ -277,7 +311,7 @@ struct ImportStartSheet: View {
       } footer: {
         Text(verbatim: Copy.imports.pasteHint.text)
       }
-      .listRowBackground(Brand.Colors.mantle)
+      .listRowBackground(Brand.Colors.bgSurface)
 
       ImportPhotoSection(
         model: model, picked: $picked, scanning: $scanning, choosingFiles: $choosingFiles)
@@ -285,20 +319,24 @@ struct ImportStartSheet: View {
       Section {
         if model.stopped {
           Text(verbatim: Copy.imports.stopped.text)
-            .brandText(.control)
-            .foregroundStyle(Brand.Colors.subtext)
+            .bedrockType(.callout)
+            .foregroundStyle(Brand.Colors.textMuted)
         }
         Button {
           model.start()
         } label: {
-          Text(verbatim: Copy.imports.distill.text)
+          Label {
+            Text(verbatim: Copy.imports.distill.text(wording))
+          } icon: {
+            Image(systemName: "sparkles")
+          }
         }
         .buttonStyle(RecipeActionButtonStyle(.primary))
         .disabled(!model.canStart)
         .listRowBackground(Color.clear)
         .listRowInsets(EdgeInsets())
       }
-      .listRowBackground(Brand.Colors.mantle)
+      .listRowBackground(Brand.Colors.bgSurface)
 
       #if DEBUG
         ImportLiveChecksSection(model: model)
@@ -310,27 +348,27 @@ struct ImportStartSheet: View {
       .listStyle(.inset)
     #endif
     .scrollContentBackground(.hidden)
-    .background(Brand.Colors.base)
-    .foregroundStyle(Brand.Colors.ink)
+    .sheetCanvas()
+    .foregroundStyle(Brand.Colors.text)
     .defaultFocus($focus, model.pastingFor == nil && !model.prefersPaste ? .link : .paste)
   }
 
   // MARK: Working and failed
 
   private var working: some View {
-    VStack(spacing: 20) {
+    VStack(spacing: Space.s5) {
       ProgressView()
       if let reading = model.reading {
         Text(verbatim: Copy.importNative.readingPages.text)
-          .brandText(.body)
-          .foregroundStyle(Brand.Colors.subtext)
+          .bedrockType(.body)
+          .foregroundStyle(Brand.Colors.textMuted)
         Text(verbatim: Copy.importNative.pageOf(reading.page, reading.of).text)
-          .brandText(.quantity)
-          .foregroundStyle(Brand.Colors.subtext)
+          .bedrockType(.code)
+          .foregroundStyle(Brand.Colors.textMuted)
       } else {
-        Text(verbatim: Copy.imports.distilling.text)
-          .brandText(.body)
-          .foregroundStyle(Brand.Colors.subtext)
+        Text(verbatim: Copy.imports.distilling.text(wording))
+          .bedrockType(.body)
+          .foregroundStyle(Brand.Colors.textMuted)
       }
       Button {
         model.stop()
@@ -340,24 +378,24 @@ struct ImportStartSheet: View {
       .buttonStyle(RecipeActionButtonStyle())
       .frame(maxWidth: 240)
     }
-    .padding(24)
+    .padding(Space.s6)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Brand.Colors.base)
+    .sheetCanvas()
     .accessibilityElement(children: .contain)
   }
 
   private func failed(_ notice: ImportFailureNotice) -> some View {
-    VStack(alignment: .leading, spacing: 16) {
+    VStack(alignment: .leading, spacing: Space.s4) {
       if let ai, ai.status.needsAttention {
         AIStatusLine(status: ai.status)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.subtext)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.textMuted)
       }
       Text(verbatim: notice.message.text)
-        .brandText(.body)
-        .foregroundStyle(Brand.Colors.heat)
+        .bedrockType(.body)
+        .foregroundStyle(Brand.Colors.dangerText)
         .fixedSize(horizontal: false, vertical: true)
-      VStack(spacing: 10) {
+      VStack(spacing: Space.s2) {
         if notice.canRetry {
           Button {
             model.retry()
@@ -385,15 +423,15 @@ struct ImportStartSheet: View {
         Button {
           model.another()
         } label: {
-          Text(verbatim: Copy.imports.another.text)
+          Text(verbatim: Copy.imports.another.text(wording))
         }
         .buttonStyle(RecipeActionButtonStyle())
       }
       .frame(maxWidth: 320)
       Spacer(minLength: 0)
     }
-    .padding(24)
+    .padding(Space.s6)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(Brand.Colors.base)
+    .sheetCanvas()
   }
 }

@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronImports
 import CauldronKit
 import PhotosUI
@@ -19,18 +20,18 @@ struct RecipeTagsSection: View {
     Section {
       if flagged { FlagNote() }
       if !draft.tags.isEmpty {
-        FlowLayout(spacing: 6) {
+        FlowLayout(spacing: Space.s2) {
           ForEach(draft.tags, id: \.self) { name in
             Button {
               draft.removeTag(name)
             } label: {
-              HStack(spacing: 4) {
-                Text(verbatim: name).brandText(.control)
-                Image(systemName: "xmark").font(.system(size: 10, weight: .semibold))
+              HStack(spacing: Space.s1) {
+                Text(verbatim: name).bedrockType(.callout)
+                Image(systemName: "xmark").font(.caption2.weight(.semibold))
               }
-              .padding(.horizontal, 8)
-              .padding(.vertical, 4)
-              .background(Brand.Colors.surface0, in: Capsule())
+              .padding(.horizontal, Space.s2)
+              .padding(.vertical, Space.s1)
+              .background(Brand.Colors.bgSubtle, in: Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: Copy.editor.removeTag(name).text))
@@ -41,7 +42,7 @@ struct RecipeTagsSection: View {
         .textFieldStyle(.plain)
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .brandText(.body)
+        .bedrockType(.body)
         #if os(iOS)
           .textInputAutocapitalization(.never)
         #endif
@@ -53,31 +54,31 @@ struct RecipeTagsSection: View {
           if value.contains(",") { addTyped() }
         }
       if !suggestions.isEmpty {
-        FlowLayout(spacing: 6) {
+        FlowLayout(spacing: Space.s2) {
           ForEach(suggestions, id: \.self) { name in
             Button {
               draft.addTag(name)
               typed = ""
             } label: {
               Text(verbatim: name)
-                .brandText(.control)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .overlay(Capsule().stroke(Brand.Colors.surface1, lineWidth: 1))
+                .bedrockType(.callout)
+                .padding(.horizontal, Space.s2)
+                .padding(.vertical, Space.s1)
+                .overlay(Capsule().stroke(Brand.Colors.borderStrong, lineWidth: 1))
             }
             .buttonStyle(.plain)
           }
         }
       }
       if let error {
-        Text(verbatim: error.text).brandText(.control).foregroundStyle(Brand.Colors.heat)
+        Text(verbatim: error.text).bedrockType(.callout).foregroundStyle(Brand.Colors.dangerText)
       }
     } header: {
       Text(verbatim: Copy.editor.tags.text)
     } footer: {
       Text(verbatim: Copy.editor.tagsHint.text).fixedSize(horizontal: false, vertical: true)
     }
-    .listRowBackground(Brand.Colors.mantle)
+    .listRowBackground(Brand.Colors.bgSurface)
   }
 
   private func addTyped() {
@@ -123,21 +124,21 @@ struct RecipePhotoSection: View {
       let photoAlt = Copy.photos.alt(draft.title.isEmpty ? Copy.editor.title.text : draft.title)
         .text
       // The rectangle sets the size, so a wide photo can't widen the form.
-      Rectangle().fill(Brand.Colors.crust)
+      Rectangle().fill(Brand.Colors.bgMuted)
         .overlay {
           if let preview {
             Image(decorative: preview, scale: 1).resizable().scaledToFill()
           } else {
             Image(systemName: AppDestination.recipes.systemImage)
-              .font(.system(size: 28, weight: .light))
-              .foregroundStyle(Brand.Colors.magic)
+              .font(.title.weight(.light))
+              .foregroundStyle(Brand.Colors.primary)
               .accessibilityHidden(true)
           }
         }
         .overlay { if working { ProgressView() } }
         .frame(height: 180)
         .frame(maxWidth: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .clipShape(RoundedRectangle(cornerRadius: Radius.md))
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: photoAlt))
         .task(id: shownData?.count) {
@@ -166,15 +167,15 @@ struct RecipePhotoSection: View {
         }
       }
       .buttonStyle(.borderless)
-      .brandText(.control)
-      .tint(Brand.Colors.magic)
+      .bedrockType(.callout)
+      .tint(Brand.Colors.primary)
       .disabled(working)
 
       if let message {
-        Text(verbatim: message.text).brandText(.control).foregroundStyle(Brand.Colors.heat)
+        Text(verbatim: message.text).bedrockType(.callout).foregroundStyle(Brand.Colors.dangerText)
       }
     }
-    .listRowBackground(Brand.Colors.mantle)
+    .listRowBackground(Brand.Colors.bgSurface)
     .onChange(of: picked) { _, item in
       guard let item else { return }
       Task {

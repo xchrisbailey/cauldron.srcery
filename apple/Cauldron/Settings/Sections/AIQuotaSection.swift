@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronImports
 import CauldronKit
 import SwiftUI
@@ -27,16 +28,16 @@ struct AIQuotaSection: View {
       } label: {
         Text(verbatim: Copy.settings.ai.providerLabel.text)
       }
-      .listRowBackground(Brand.Colors.mantle)
+      .listRowBackground(Brand.Colors.bgSurface)
       AIStatusLine(status: ai.status)
-        .listRowBackground(Brand.Colors.mantle)
+        .listRowBackground(Brand.Colors.bgSurface)
       #if DEBUG
         // Debug builds only: why the last answer couldn't be used, to tell a bug from a bad answer.
         if let failure = ai.lastFailure {
           Text(verbatim: failure)
-            .brandText(.quantity)
-            .foregroundStyle(Brand.Colors.heat)
-            .listRowBackground(Brand.Colors.mantle)
+            .bedrockType(.code)
+            .foregroundStyle(Brand.Colors.dangerText)
+            .listRowBackground(Brand.Colors.bgSurface)
         }
       #endif
       SecureField(
@@ -48,7 +49,7 @@ struct AIQuotaSection: View {
         Text(verbatim: Copy.settings.ai.keyLabel(ai.provider).text)
       }
       .autocorrectionDisabled()
-      .listRowBackground(Brand.Colors.mantle)
+      .listRowBackground(Brand.Colors.bgSurface)
       Button {
         helping = ai.provider
       } label: {
@@ -58,13 +59,13 @@ struct AIQuotaSection: View {
           Image(systemName: "questionmark.circle")
         }
       }
-      .brandText(.control)
-      .listRowBackground(Brand.Colors.mantle)
+      .bedrockType(.callout)
+      .listRowBackground(Brand.Colors.bgSurface)
       if ai.keyNotSaved {
         Text(verbatim: Copy.settings.ai.keyNotSaved.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.heat)
-          .listRowBackground(Brand.Colors.mantle)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.dangerText)
+          .listRowBackground(Brand.Colors.bgSurface)
       }
       Button {
         guard ai.saveKey(draft) else { return }
@@ -73,22 +74,22 @@ struct AIQuotaSection: View {
         Text(verbatim: Copy.settings.ai.saveKey.text)
       }
       .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-      .listRowBackground(Brand.Colors.mantle)
+      .listRowBackground(Brand.Colors.bgSurface)
       if ai.hasKey {
         Button(role: .destructive) {
           ai.removeKey()
         } label: {
           Text(verbatim: Copy.settings.ai.removeKey.text)
         }
-        .listRowBackground(Brand.Colors.mantle)
+        .listRowBackground(Brand.Colors.bgSurface)
       }
       AIModelField(provider: ai.provider)
         .id(ai.provider)
-        .listRowBackground(Brand.Colors.mantle)
+        .listRowBackground(Brand.Colors.bgSurface)
     } header: {
       Text(verbatim: Copy.settings.ai.title.text)
     } footer: {
-      VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: Space.s1) {
         Text(verbatim: Copy.settings.ai.modelHint(ai.provider.defaultModel).text)
         Text(verbatim: Copy.settings.ai.hint(ai.provider).text)
       }
@@ -145,10 +146,11 @@ struct AIStatusLine: View {
   var body: some View {
     Label {
       Text(verbatim: status.message(for: ai.provider).text)
-        .brandText(.body)
+        .bedrockType(.body)
     } icon: {
       Image(systemName: status.needsAttention ? "exclamationmark.circle" : "sparkles")
-        .foregroundStyle(status.needsAttention ? Brand.Colors.heat : Brand.Colors.magic)
+        .foregroundStyle(
+          status.needsAttention ? Brand.Colors.warningText : Brand.Colors.successText)
     }
     .accessibilityElement(children: .combine)
   }

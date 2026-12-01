@@ -128,10 +128,11 @@ struct RecipeLibraryTests {
   @Test func theNoticeAfterABanishOffersUndoAndAfterARestoreDoesNot() {
     let soup = recipe("Soup")
     let banished = RecipeNotice.banished(soup)
-    #expect(banished.text == "Banished Soup.")
+    #expect(banished.text(.everyday) == "Deleted Soup.")
+    #expect(banished.text(.magic) == "Banished Soup.")
     #expect(banished.undoLabel == "Undo")
     let restored = RecipeNotice.restored
-    #expect(restored.text == "Restored.")
+    #expect(restored.text(.everyday) == "Restored.")
     #expect(restored.undoLabel == nil)
   }
 

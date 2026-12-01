@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronImports
 import CauldronKit
 import SwiftUI
@@ -12,16 +13,16 @@ struct IngredientFixView: View {
 
   var body: some View {
     if let reading = row.reading {
-      VStack(alignment: .leading, spacing: 8) {
-        HStack(alignment: .top, spacing: 8) {
+      VStack(alignment: .leading, spacing: Space.s2) {
+        HStack(alignment: .top, spacing: Space.s2) {
           ReadingView(reading: reading, showsEmpty: true)
             .frame(maxWidth: .infinity, alignment: .leading)
           Button(action: toggle) {
             Text(verbatim: Copy.editor.fix.text)
           }
           .buttonStyle(.borderless)
-          .brandText(.control)
-          .tint(Brand.Colors.magic)
+          .bedrockType(.callout)
+          .tint(Brand.Colors.primary)
           .accessibilityLabel(Text(verbatim: Copy.editor.fixLine(row.text).text))
           .accessibilityAddTraits(open ? .isSelected : [])
         }
@@ -52,11 +53,11 @@ private struct IngredientFixFields: View {
   private var parsed: ParsedIngredient? { row?.parsed }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      FlowLayout(spacing: 10) {
+    VStack(alignment: .leading, spacing: Space.s2) {
+      FlowLayout(spacing: Space.s2) {
         field(Copy.editor.quantity) {
           TextField("", text: quantityBinding)
-            .brandText(.quantity)
+            .bedrockType(.code)
             #if os(iOS)
               .keyboardType(.numbersAndPunctuation)
             #endif
@@ -74,30 +75,30 @@ private struct IngredientFixFields: View {
           }
           .labelsHidden()
           .pickerStyle(.menu)
-          .tint(Brand.Colors.magic)
+          .tint(Brand.Colors.primary)
           .frame(width: 130, alignment: .leading)
         }
         field(Copy.editor.item) {
           TextField("", text: itemBinding)
-            .brandText(.body)
+            .bedrockType(.body)
             .frame(width: 170)
         }
         field(Copy.editor.note) {
           TextField("", text: noteBinding)
-            .brandText(.body)
+            .bedrockType(.body)
             .frame(width: 170)
         }
       }
       if quantityInvalid {
         Text(verbatim: Copy.editor.badQuantity.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.heat)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.dangerText)
       }
       HStack {
         Toggle(isOn: optionalBinding) {
-          Text(verbatim: Copy.editor.optional.text).brandText(.control)
+          Text(verbatim: Copy.editor.optional.text).bedrockType(.callout)
         }
-        .tint(Brand.Colors.magic)
+        .tint(Brand.Colors.primary)
         .fixedSize()
         Spacer(minLength: 8)
         if row?.corrected == true {
@@ -110,28 +111,28 @@ private struct IngredientFixFields: View {
             Text(verbatim: Copy.editor.resetLine.text)
           }
           .buttonStyle(.borderless)
-          .brandText(.control)
-          .tint(Brand.Colors.magic)
+          .bedrockType(.callout)
+          .tint(Brand.Colors.primary)
         }
       }
     }
-    .padding(10)
-    .background(Brand.Colors.crust, in: RoundedRectangle(cornerRadius: 10))
+    .padding(Space.s2)
+    .background(Brand.Colors.bgMuted, in: RoundedRectangle(cornerRadius: Radius.md))
   }
 
   /// A labelled box for one field, drawn on `surface0`.
   private func field<Content: View>(_ label: CopyString, @ViewBuilder _ content: () -> Content)
     -> some View
   {
-    VStack(alignment: .leading, spacing: 4) {
+    VStack(alignment: .leading, spacing: Space.s1) {
       Text(verbatim: label.text)
-        .brandText(.control)
-        .foregroundStyle(Brand.Colors.subtext)
+        .bedrockType(.callout)
+        .foregroundStyle(Brand.Colors.textMuted)
       content()
         .textFieldStyle(.plain)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(Brand.Colors.surface0, in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, Space.s2)
+        .padding(.vertical, Space.s2)
+        .background(Brand.Colors.bgSubtle, in: RoundedRectangle(cornerRadius: Radius.sm))
         .accessibilityLabel(Text(verbatim: label.text))
     }
   }

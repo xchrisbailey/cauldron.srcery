@@ -71,7 +71,8 @@ struct MacCommandsTests {
   @Test func summonRecipeIsCommandKAndTitledFromTheCopyModule() {
     #expect(MenuCommand.summonRecipe.shortcut.key == "k")
     #expect(MenuCommand.summonRecipe.shortcut.modifiers == .command)
-    #expect(FrontWindow().title(of: .summonRecipe) == Copy.recipes.summon.text)
+    #expect(FrontWindow().title(of: .summonRecipe) == "Find a recipe")
+    #expect(FrontWindow(wording: .magic).title(of: .summonRecipe) == "Summon a recipe")
   }
 
   @Test func importRecipeIsDistillOnShiftCommandD() {

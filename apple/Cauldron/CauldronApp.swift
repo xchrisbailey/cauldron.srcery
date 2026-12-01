@@ -11,6 +11,8 @@ struct CauldronApp: App {
   private let container: ModelContainer
   private let changeStamps: ChangeStamps
   @Environment(\.scenePhase) private var scenePhase
+  /// Read here so the Cook mode window's title follows the Magic words switch.
+  @AppStorage(MagicWords.storageKey) private var magicWords = false
   @State private var sync = SyncStatusModel(
     account: LiveICloudAccount(mode: CauldronStore.launchMode))
   @State private var ai = RecipeAIService.forLaunch(mode: CauldronStore.launchMode)
@@ -41,6 +43,7 @@ struct CauldronApp: App {
       }
     #endif
     Brand.Fonts.register()
+    AppearanceChoice.migrateStoredValue()
     do {
       container = try CauldronStore.container(CauldronStore.launchMode)
     } catch {
@@ -145,7 +148,9 @@ struct CauldronApp: App {
       .modelContainer(container)
       .defaultSize(width: 920, height: 800)
       // Brew mode, one window for each recipe being cooked.
-      WindowGroup(Copy.pageTitles.brew.text, id: "brew", for: BrewRequest.self) { $request in
+      WindowGroup(
+        Copy.pageTitles.brew.text(MagicWords.wording(magicWords)), id: "brew", for: BrewRequest.self
+      ) { $request in
         if let request {
           BrewWindow(request: request)
             .environment(sync)

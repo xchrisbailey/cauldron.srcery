@@ -1,3 +1,4 @@
+import Bedrock
 import CoreText
 import SwiftUI
 import Testing
@@ -25,23 +26,28 @@ struct BrandFontsTests {
     #expect(variation?[NSNumber(value: Brand.Fonts.weightAxis)] == 650)
   }
 
-  @Test func quantitiesAndUnitsAreMono() {
-    #expect(Brand.TextStyle.quantity.family == .mono)
-    #expect(Brand.TextStyle.unit.family == .mono)
-    #expect(Brand.TextStyle.body.family == .ui)
+  /// `.bedrockType(_:)` looks fonts up by Bedrock's family names, so the registered files must
+  /// answer to them.
+  @Test func bedrockGeistFamiliesResolve() throws {
+    Brand.Fonts.register()
+    for family in [try #require(FontSet.geist.sans), try #require(FontSet.geist.mono)] {
+      let descriptor = CTFontDescriptorCreateWithAttributes(
+        [kCTFontFamilyNameAttribute: family] as CFDictionary)
+      let font = CTFontCreateWithFontDescriptor(descriptor, 12, nil)
+      #expect(CTFontCopyFamilyName(font) as String == family)
+    }
   }
 
-  @Test func scaleMatchesTheBrandBook() {
-    #expect(Brand.TextStyle.title.size == 34)
-    #expect(Brand.TextStyle.title.weight == 700)
-    #expect(Brand.TextStyle.section.size == 20)
-    #expect(Brand.TextStyle.section.weight == 650)
-    #expect(Brand.TextStyle.body.size == 15)
-    #expect(Brand.TextStyle.body.lineHeight == 1.6)
-    #expect(Brand.TextStyle.control.size == 14)
-    #expect(Brand.TextStyle.control.weight == 500)
-    #expect(Brand.TextStyle.quantity.size == 13)
-    #expect(Brand.TextStyle.quantity.weight == 500)
-    #expect(Brand.TextStyle.title.tracking == -0.025)
+  @Test func codeIsMonoAndTheRestIsGeist() {
+    #expect(Brand.Fonts.family(for: .code) == .mono)
+    #expect(Brand.Fonts.family(for: .body) == .ui)
+    #expect(Brand.Fonts.family(for: .title1) == .ui)
+  }
+
+  @Test func bedrockWeightsBecomeVariationValues() {
+    #expect(Brand.Fonts.weightValue(TypeStyle.title1.weight) == 700)
+    #expect(Brand.Fonts.weightValue(TypeStyle.title2.weight) == 600)
+    #expect(Brand.Fonts.weightValue(TypeStyle.body.weight) == 400)
+    #expect(Brand.Fonts.weightValue(TypeStyle.caption.weight) == 500)
   }
 }

@@ -1,6 +1,15 @@
 {
-  "originHash" : "b34327c873282306db731101395dfd3aa9c8cbbfb15c2a483e82f8e7d58cf1c3",
+  "originHash" : "5bffaf416580e854c5e7025e0a6f89c9b02b1904ed11a0a12685d13103197f97",
   "pins" : [
+    {
+      "identity" : "bedrock",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/xchrisbailey/bedrock",
+      "state" : {
+        "branch" : "main",
+        "revision" : "2784854e35b74465ab244b492c46fc07054d49ba"
+      }
+    },
     {
       "identity" : "swiftsoup",
       "kind" : "remoteSourceControl",

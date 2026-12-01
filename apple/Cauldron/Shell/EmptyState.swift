@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronKit
 import SwiftUI
 
@@ -6,22 +7,24 @@ import SwiftUI
 struct EmptyState: View {
   let systemImage: String
   let message: CopyString
+  @Environment(\.wording) private var wording
 
   var body: some View {
-    VStack(spacing: 12) {
+    VStack(spacing: Space.s3) {
       Image(systemName: systemImage)
-        .font(.system(size: 40, weight: .light))
-        .foregroundStyle(Brand.Colors.magic)
+        .font(.largeTitle.weight(.light)).imageScale(.large)
+        // Bedrock keeps coral `accent` for highlights and empty states.
+        .foregroundStyle(Brand.Colors.accent)
         .accessibilityHidden(true)
-      Text(verbatim: message.text)
-        .brandText(.body)
-        .foregroundStyle(Brand.Colors.subtext)
+      Text(verbatim: message.text(wording))
+        .bedrockType(.body)
+        .foregroundStyle(Brand.Colors.textMuted)
         .multilineTextAlignment(.center)
         .frame(maxWidth: 360)
     }
-    .padding(24)
+    .padding(Space.s6)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Brand.Colors.base)
+    .background(Brand.Colors.bg)
     .accessibilityElement(children: .combine)
   }
 }

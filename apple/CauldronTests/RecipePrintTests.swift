@@ -151,18 +151,18 @@ struct RecipePrintTests {
       RecipePDF.pageSize(locale: Locale(identifier: "en_GB")) == CGSize(width: 595, height: 842))
   }
 
-  @Test func thePaperUsesTheLatteColoursWhateverTheAppearance() throws {
+  @Test func thePaperUsesBedrocksLightColoursWhateverTheAppearance() throws {
     let printout = RecipePrintout(soup(), scale: .servings(4), units: .asWritten)
     let text = RecipePDF.attributedText(for: printout)
-    // The title is the first run; its colour is Latte's ink (0x4C4F69) rather than Mocha's.
+    // The title is the first run; its colour is Bedrock's light text (0x1F1E1C), not the dark one.
     let attributes = text.attributes(at: 0, effectiveRange: nil)
     let color = try #require(
       attributes[NSAttributedString.Key(kCTForegroundColorAttributeName as String)]
     )
     let cgColor = color as! CGColor
     let components = try #require(cgColor.components)
-    #expect(abs(components[0] - CGFloat(0x4C) / 255) < 0.01)
-    #expect(abs(components[1] - CGFloat(0x4F) / 255) < 0.01)
-    #expect(abs(components[2] - CGFloat(0x69) / 255) < 0.01)
+    #expect(abs(components[0] - CGFloat(0x1F) / 255) < 0.01)
+    #expect(abs(components[1] - CGFloat(0x1E) / 255) < 0.01)
+    #expect(abs(components[2] - CGFloat(0x1C) / 255) < 0.01)
   }
 }

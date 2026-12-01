@@ -1,4 +1,5 @@
 #if DEBUG
+  import Bedrock
   import CauldronImports
   import CauldronKit
   import SwiftUI
@@ -58,9 +59,10 @@
             model.link = check.link
             model.start()
           } label: {
-            VStack(alignment: .leading, spacing: 2) {
-              Text(verbatim: check.name).brandText(.body)
-              Text(verbatim: check.expect).brandText(.control).foregroundStyle(Brand.Colors.subtext)
+            VStack(alignment: .leading, spacing: Space.s1) {
+              Text(verbatim: check.name).bedrockType(.body)
+              Text(verbatim: check.expect).bedrockType(.callout).foregroundStyle(
+                Brand.Colors.textMuted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
           }
@@ -70,7 +72,7 @@
         // copylint:ignore -- developer-only diagnostic heading, absent from release builds
         Text(verbatim: "Live checks (debug builds)")
       }
-      .listRowBackground(Brand.Colors.mantle)
+      .listRowBackground(Brand.Colors.bgSurface)
     }
   }
 #endif

@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronKit
 import SwiftData
 import SwiftUI
@@ -8,6 +9,7 @@ import SwiftUI
 /// what was typed first. What needed a typo goes after those, under Close matches, each with a
 /// short line saying what it matched.
 struct RecipeSummonSheet: View {
+  @Environment(\.wording) private var wording
   /// The recipes that can be found; the sheet leaves out any that were banished.
   let recipes: [RecipeRecord]
   let onOpen: (RecipeRecord) -> Void
@@ -36,13 +38,15 @@ struct RecipeSummonSheet: View {
   var body: some View {
     let results = results
     let current = (results.first { $0.id == lit } ?? results.first)?.recipe
-    VStack(alignment: .leading, spacing: 12) {
-      TextField(Copy.recipes.summon.text, text: $query)
-        .brandText(.body)
+    VStack(alignment: .leading, spacing: Space.s3) {
+      TextField(Copy.recipes.summon.text(wording), text: $query)
+        .bedrockType(.body)
         .textFieldStyle(.plain)
-        .padding(12)
-        .background(Brand.Colors.mantle, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Brand.Colors.surface0, lineWidth: 1))
+        .padding(Space.s3)
+        .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: Radius.md))
+        .overlay(
+          RoundedRectangle(cornerRadius: Radius.md).stroke(Brand.Colors.border, lineWidth: 1)
+        )
         .focused($focused)
         .autocorrectionDisabled()
         #if os(iOS)
@@ -51,12 +55,12 @@ struct RecipeSummonSheet: View {
         .onSubmit { if let current { onOpen(current) } }
         .onKeyPress(.downArrow) { step(1, in: results, from: current) }
         .onKeyPress(.upArrow) { step(-1, in: results, from: current) }
-        .accessibilityLabel(Text(verbatim: Copy.recipes.summon.text))
+        .accessibilityLabel(Text(verbatim: Copy.recipes.summon.text(wording)))
       Text(verbatim: heading(results))
-        .brandText(.control)
-        .foregroundStyle(Brand.Colors.subtext)
+        .bedrockType(.callout)
+        .foregroundStyle(Brand.Colors.textMuted)
       ScrollView {
-        LazyVStack(spacing: 2) {
+        LazyVStack(spacing: Space.s1) {
           ForEach(results.exact) { match in
             row(match, lit: match.id == current?.id)
           }
@@ -67,12 +71,12 @@ struct RecipeSummonSheet: View {
       }
       #if os(macOS)
         Text(verbatim: Copy.library.summonHelp.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.subtext)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.textMuted)
       #endif
     }
-    .padding(16)
-    .background(Brand.Colors.base)
+    .padding(Space.s4)
+    .sheetCanvas()
     #if os(macOS)
       .frame(minWidth: 460, minHeight: 360)
     #else
@@ -96,10 +100,10 @@ struct RecipeSummonSheet: View {
     return Button {
       onOpen(recipe)
     } label: {
-      HStack(alignment: .firstTextBaseline, spacing: 12) {
-        VStack(alignment: .leading, spacing: 2) {
+      HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
+        VStack(alignment: .leading, spacing: Space.s1) {
           Text(verbatim: recipe.title)
-            .brandText(.body)
+            .bedrockType(.body)
             .lineLimit(1)
           if let reason = match.shortReasonLine {
             MatchReasonLine(text: reason, lines: 1)
@@ -108,17 +112,18 @@ struct RecipeSummonSheet: View {
         Spacer(minLength: 0)
         if let time = RecipeTimes(recipe).total {
           Text(verbatim: time)
-            .brandText(.quantity)
-            .foregroundStyle(Brand.Colors.subtext)
+            .bedrockType(.code)
+            .foregroundStyle(Brand.Colors.textMuted)
         }
       }
-      .padding(.horizontal, 10)
-      .padding(.vertical, 9)
+      .padding(.horizontal, Space.s2)
+      .padding(.vertical, Space.s2)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(
-        lit ? Brand.Colors.magic.opacity(0.18) : Color.clear, in: RoundedRectangle(cornerRadius: 8)
+        lit ? Brand.Colors.primarySubtle : Color.clear,
+        in: RoundedRectangle(cornerRadius: Radius.sm)
       )
-      .contentShape(RoundedRectangle(cornerRadius: 8))
+      .contentShape(RoundedRectangle(cornerRadius: Radius.sm))
     }
     .buttonStyle(.plain)
     .accessibilityAddTraits(lit ? .isSelected : [])

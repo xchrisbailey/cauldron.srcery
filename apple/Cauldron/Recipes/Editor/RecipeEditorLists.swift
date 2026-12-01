@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronImports
 import CauldronKit
 import SwiftData
@@ -18,20 +19,20 @@ struct RecipeIngredientsSection: View {
     Section {
       if draft.ingredientsLocked {
         Text(verbatim: Copy.recipeEditor.ingredientsReadOnly.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.subtext)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.textMuted)
         ForEach(Array(readOnlyRows.enumerated()), id: \.offset) { _, row in
           IngredientRowView(row: row)
         }
       } else {
         ForEach(draft.ingredients) { row in
-          VStack(alignment: .leading, spacing: 4) {
+          VStack(alignment: .leading, spacing: Space.s1) {
             TextField("", text: text(of: row.id), axis: .vertical)
               .lineLimit(1...4)
               .textFieldStyle(.plain)
               .multilineTextAlignment(.leading)
               .frame(maxWidth: .infinity, alignment: .leading)
-              .brandText(row.isHeading ? .section : .body)
+              .bedrockType(row.isHeading ? .title3 : .body)
               .focused($focus, equals: row.id)
               .onSubmit { draft.commitIngredient(row.id) }
               .accessibilityLabel(
@@ -45,7 +46,8 @@ struct RecipeIngredientsSection: View {
                 toggle: { fixing = fixing == row.id ? nil : row.id })
             }
             if let error = errors?[.ingredient(row.id)] {
-              Text(verbatim: error.text).brandText(.control).foregroundStyle(Brand.Colors.heat)
+              Text(verbatim: error.text).bedrockType(.callout).foregroundStyle(
+                Brand.Colors.dangerText)
             }
             if row.flagged { FlagNote(detail: Copy.imports.unsureLine) }
           }
@@ -63,7 +65,7 @@ struct RecipeIngredientsSection: View {
         }
         .onMove { draft.moveIngredients(from: $0, to: $1) }
         if let error = errors?[.ingredientList] {
-          Text(verbatim: error.text).brandText(.control).foregroundStyle(Brand.Colors.heat)
+          Text(verbatim: error.text).bedrockType(.callout).foregroundStyle(Brand.Colors.dangerText)
         }
         HStack {
           Button {
@@ -88,15 +90,15 @@ struct RecipeIngredientsSection: View {
           }
         }
         .buttonStyle(.borderless)
-        .brandText(.control)
-        .tint(Brand.Colors.magic)
+        .bedrockType(.callout)
+        .tint(Brand.Colors.primary)
       }
     } header: {
       Text(verbatim: Copy.editor.ingredients.text)
     } footer: {
       Text(verbatim: Copy.editor.ingredientsHint.text).fixedSize(horizontal: false, vertical: true)
     }
-    .listRowBackground(Brand.Colors.mantle)
+    .listRowBackground(Brand.Colors.bgSurface)
   }
 
   private func index(of id: UUID) -> Int {
@@ -123,7 +125,7 @@ private struct IngredientRowView: View {
 
   var body: some View {
     if row.isHeading {
-      Text(verbatim: row.text).brandText(.section)
+      Text(verbatim: row.text).bedrockType(.title2)
     } else if let reading = row.reading {
       ReadingView(reading: reading)
     }
@@ -137,7 +139,7 @@ struct ReadingView: View {
   var showsEmpty = false
 
   var body: some View {
-    FlowLayout(spacing: 8) {
+    FlowLayout(spacing: Space.s2) {
       if let amount = reading.amount {
         QuantityText(amount, unit: reading.unit)
       } else if showsEmpty {
@@ -146,22 +148,22 @@ struct ReadingView: View {
         QuantityText(unit)
       }
       if let alt = reading.alt {
-        Text(verbatim: Copy.display.alternative(alt.amount, unit: alt.unit).text).brandText(
-          .quantity)
+        Text(verbatim: Copy.display.alternative(alt.amount, unit: alt.unit).text).bedrockType(
+          .code)
       }
       if !reading.item.isEmpty || showsEmpty {
         Text(verbatim: reading.item.isEmpty ? Copy.display.unavailable.text : reading.item)
-          .brandText(.control)
+          .bedrockType(.callout)
       }
       if let note = reading.note {
-        Text(verbatim: note).brandText(.control).foregroundStyle(Brand.Colors.subtext)
+        Text(verbatim: note).bedrockType(.callout).foregroundStyle(Brand.Colors.textMuted)
       }
       if reading.optional {
         Text(verbatim: Copy.display.parenthesized(Copy.recipeView.optional.text).text)
-          .brandText(.control).foregroundStyle(Brand.Colors.subtext)
+          .bedrockType(.callout).foregroundStyle(Brand.Colors.textMuted)
       }
     }
-    .foregroundStyle(Brand.Colors.subtext)
+    .foregroundStyle(Brand.Colors.textMuted)
     .accessibilityElement(children: .combine)
   }
 }
@@ -178,27 +180,28 @@ struct RecipeStepsSection: View {
     Section {
       if draft.stepsLocked {
         Text(verbatim: Copy.recipeEditor.stepsReadOnly.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.subtext)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.textMuted)
         ForEach(draft.steps.filter { !$0.isBlank }) { step in
-          Text(verbatim: step.text).brandText(.body)
+          Text(verbatim: step.text).bedrockType(.body)
         }
       } else {
         ForEach(draft.steps) { step in
-          VStack(alignment: .leading, spacing: 4) {
+          VStack(alignment: .leading, spacing: Space.s1) {
             TextField("", text: text(of: step.id), axis: .vertical)
               .lineLimit(1...10)
               .textFieldStyle(.plain)
               .multilineTextAlignment(.leading)
               .frame(maxWidth: .infinity, alignment: .leading)
-              .brandText(.body)
+              .bedrockType(.body)
               .focused($focus, equals: step.id)
               .accessibilityLabel(Text(verbatim: Copy.editor.step(index(of: step.id)).text))
             StepTimerView(
               draft: $draft, step: step, open: timing == step.id,
               toggle: { timing = timing == step.id ? nil : step.id })
             if let error = errors?[.step(step.id)] {
-              Text(verbatim: error.text).brandText(.control).foregroundStyle(Brand.Colors.heat)
+              Text(verbatim: error.text).bedrockType(.callout).foregroundStyle(
+                Brand.Colors.dangerText)
             }
             if step.flagged { FlagNote(detail: Copy.imports.unsureLine) }
           }
@@ -216,7 +219,7 @@ struct RecipeStepsSection: View {
         }
         .onMove { draft.moveSteps(from: $0, to: $1) }
         if let error = errors?[.stepList] {
-          Text(verbatim: error.text).brandText(.control).foregroundStyle(Brand.Colors.heat)
+          Text(verbatim: error.text).bedrockType(.callout).foregroundStyle(Brand.Colors.dangerText)
         }
         Button {
           draft.addStep()
@@ -229,13 +232,13 @@ struct RecipeStepsSection: View {
           }
         }
         .buttonStyle(.borderless)
-        .brandText(.control)
-        .tint(Brand.Colors.magic)
+        .bedrockType(.callout)
+        .tint(Brand.Colors.primary)
       }
     } header: {
       Text(verbatim: Copy.editor.steps.text)
     }
-    .listRowBackground(Brand.Colors.mantle)
+    .listRowBackground(Brand.Colors.bgSurface)
   }
 
   private func index(of id: UUID) -> Int {

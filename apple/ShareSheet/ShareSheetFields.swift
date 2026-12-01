@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronImports
 import CauldronKit
 import SwiftUI
@@ -8,10 +9,9 @@ struct ShareSheetFields: View {
   let focus: FocusState<RecipeDraft.Field?>.Binding
   let accessibilityFocus: AccessibilityFocusState<RecipeDraft.Field?>.Binding
   @Environment(\.dynamicTypeSize) private var typeSize
-  @ScaledMetric private var bodySize = 15
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: Space.s3) {
       field(.title, Copy.editor.title, \.title)
       field(.servings, Copy.editor.servings, \.servings)
       timeLayout { times }
@@ -30,8 +30,8 @@ struct ShareSheetFields: View {
 
   private var timeLayout: AnyLayout {
     typeSize.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-      : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s3))
+      : AnyLayout(HStackLayout(alignment: .top, spacing: Space.s3))
   }
 
   private var times: some View {
@@ -56,23 +56,20 @@ struct ShareSheetFields: View {
     _ keyPath: WritableKeyPath<RecipeDraft, String>
   ) -> some View {
     let error = model.error(for: field)
-    return VStack(alignment: .leading, spacing: 4) {
+    return VStack(alignment: .leading, spacing: Space.s1) {
       Text(verbatim: label.text)
-        .font(ShareFonts.font(size: bodySize - 2, weight: 500))
-        .foregroundStyle(Brand.Colors.subtext)
+        .bedrockType(.caption)
+        .foregroundStyle(Brand.Colors.textMuted)
       entry(field, keyPath)
         .textFieldStyle(.plain)
-        .font(
-          field == .title
-            ? ShareFonts.font(size: bodySize + 3, weight: 600) : ShareFonts.mono(size: bodySize)
-        )
-        .foregroundStyle(Brand.Colors.ink)
-        .padding(10)
+        .bedrockType(field == .title ? .title3 : .code)
+        .foregroundStyle(Brand.Colors.text)
+        .padding(Space.s2)
         .frame(minHeight: 44)
-        .background(Brand.Colors.mantle, in: .rect(cornerRadius: 8))
+        .background(Brand.Colors.bgSurface, in: .rect(cornerRadius: Radius.sm))
         .overlay {
-          RoundedRectangle(cornerRadius: 8)
-            .stroke(error == nil ? Brand.Colors.surface0 : Brand.Colors.heat, lineWidth: 1)
+          RoundedRectangle(cornerRadius: Radius.sm)
+            .stroke(error == nil ? Brand.Colors.borderStrong : Brand.Colors.danger, lineWidth: 1)
         }
         .focused(focus, equals: field)
         .accessibilityFocused(accessibilityFocus, equals: field)
@@ -85,8 +82,8 @@ struct ShareSheetFields: View {
         .onSubmit { advance() }
       if let error {
         Text(verbatim: error.text)
-          .font(ShareFonts.font(size: bodySize - 2, weight: 400))
-          .foregroundStyle(Brand.Colors.heat)
+          .bedrockType(.caption)
+          .foregroundStyle(Brand.Colors.dangerText)
           .fixedSize(horizontal: false, vertical: true)
       }
     }

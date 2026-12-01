@@ -11,6 +11,11 @@ options:
 packages:
   CauldronKit:
     path: CauldronKit
+  # Chris's design system: colour, spacing, radius and type tokens (#287). A private repo, so
+  # SwiftPM and Xcode Cloud resolve it with Chris's GitHub credentials.
+  Bedrock:
+    url: https://github.com/xchrisbailey/bedrock
+    branch: main
 # Every build setting is spelled out here: don't rely on XcodeGen's presets, which
 # some installs (Nix) ship without.
 settings:
@@ -73,6 +78,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: CauldronKit
+      - package: Bedrock
       - target: CauldronImports
       # The brew timers' Live Activity is iPhone and iPad only (#278).
       - target: CauldronWidgets
@@ -161,14 +167,10 @@ targets:
     sources:
       - CauldronWidgets
       - Shared
-      # The brand colours. As in the app, a synced folder alone gets no Resources phase, so the
-      # catalogue is named as a resource.
-      - path: Shared/Brand.xcassets
-        buildPhase: resources
     dependencies:
       - package: CauldronKit
-    # Outside the synced folders: the Resources phase the brand catalogue needs would bundle an
-    # Info.plist found in one as a resource as well.
+      - package: Bedrock
+    # Outside the synced folders, so it is never bundled as a resource.
     info:
       path: Config/CauldronWidgets-Info.plist
       properties:
@@ -196,11 +198,9 @@ targets:
       - CauldronShare
       - Shared
       - ShareSheet
-      # The brand colours the confirmation draws with, named as a resource as the widget's are.
-      - path: Shared/Brand.xcassets
-        buildPhase: resources
     dependencies:
       - package: CauldronKit
+      - package: Bedrock
       # Linked, not embedded: an extension finds it in the app's Frameworks folder.
       - target: CauldronImports
         embed: false

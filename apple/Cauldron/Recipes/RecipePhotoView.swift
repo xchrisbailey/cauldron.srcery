@@ -13,7 +13,7 @@ struct RecipePhotoView: View {
   var body: some View {
     // The rectangle sets the size and the photo is laid over it. In a stack, a photo filling a
     // wide frame would be as wide as it fills, and push the whole page past the screen's edge.
-    Rectangle().fill(Brand.Colors.crust)
+    Rectangle().fill(Brand.Colors.bgMuted)
       .overlay {
         if let image {
           Image(decorative: image, scale: 1)
@@ -21,8 +21,8 @@ struct RecipePhotoView: View {
             .scaledToFill()
         } else {
           Image(systemName: AppDestination.recipes.systemImage)
-            .font(.system(size: 28, weight: .light))
-            .foregroundStyle(Brand.Colors.magic)
+            .font(.title.weight(.light))
+            .foregroundStyle(Brand.Colors.primary)
             .accessibilityHidden(true)
         }
       }

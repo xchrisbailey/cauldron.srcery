@@ -25,6 +25,16 @@ TOOLS = Path(__file__).resolve().parent
 STORE_PATTERN = re.compile(
     r"ModelContainer(?:\.init)?\(|ModelContainer *= *(?:try +)?\.init|ModelConfiguration|\.modelContainer\("
 )
+# Bedrock (AGENTS.md B1): every colour comes from Bedrock's tokens through `Brand.Colors`, and its
+# raw ramps (`Palette`) only through `Brand.Tags` in Shared/BrandColors.swift.
+COLOR_NAMES = r"(?:red|blue|green|orange|yellow|pink|purple|white|black|gray|grey|brown|cyan|indigo|mint|teal)"
+COLOR_PATTERN = re.compile(
+    r"\bColor\((?:red|hue|white|\.sRGB|\.displayP3|\"|#)"
+    rf"|\b(?:Color|UIColor|NSColor)\.(?:{COLOR_NAMES}|system[A-Z]\w*)\b"
+    rf"|\.(?:foregroundStyle|foregroundColor|tint|background|fill|stroke)\(\.{COLOR_NAMES}\b"
+    r"|\bPalette\."
+)
+COLOR_HOME = "apple/Shared/BrandColors.swift"
 BUTTON_TARGETS = {"Cauldron", "CauldronImports", "CauldronShare", "CauldronWidgets", "ShareSheet"}
 COPY_ROOTS = ("apple/Cauldron/", "apple/CauldronImports/", "apple/CauldronShare/",
               "apple/CauldronWidgets/", "apple/ShareSheet/", "apple/Shared/")
@@ -55,6 +65,13 @@ def native_policy(path: str, text: str, policy: str = "all") -> list[str]:
             and STORE_PATTERN.search(line.replace(".modelContainer(container)", ""))
         ):
             errors.append(f"{path}:{number}: open stores through CauldronStore.container(_:) only")
+        if (
+            policy in {"all", "colors"}
+            and parts[1] in {*BUTTON_TARGETS, "Shared"}
+            and path != COLOR_HOME
+            and COLOR_PATTERN.search(line)
+        ):
+            errors.append(f"{path}:{number}: raw colour; read Bedrock tokens through Brand.Colors")
         if policy in {"all", "buttons"} and parts[1] in BUTTON_TARGETS and "borderedProminent" in line:
             errors.append(f"{path}:{number}: use .buttonStyle(.brandProminent)")
     return errors
@@ -323,7 +340,7 @@ def main() -> int:
     sub.add_parser("pre-commit")
     sub.add_parser("pre-push")
     lint = sub.add_parser("lint-native")
-    lint.add_argument("--policy", choices=("all", "store", "buttons", "copy", "project"), default="all")
+    lint.add_argument("--policy", choices=("all", "store", "buttons", "colors", "copy", "project"), default="all")
     args = parser.parse_args()
     try:
         if args.command == "install":

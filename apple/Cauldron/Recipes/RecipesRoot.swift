@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronImports
 import CauldronKit
 import SwiftData
@@ -7,6 +8,10 @@ import SwiftUI
 /// beside it. Where there is room (a Mac, an iPad) the two sit side by side; on iPhone a recipe
 /// opens over the list. The shell already has a sidebar, so this doesn't nest a split view in it.
 struct RecipesRoot: View {
+  /// Whether this is the iPhone's search tab: the library under the system's bottom search
+  /// field. The Recipes tab beside it then has no field of its own.
+  var searchTab = false
+  @Environment(\.wording) private var wording
   @Query(filter: #Predicate<RecipeRecord> { $0.deletedAt == nil })
   private var recipes: [RecipeRecord]
   @Environment(\.searchKeywords) private var searchKeywords
@@ -26,6 +31,8 @@ struct RecipesRoot: View {
   @State private var banishing: RecipeRecord?
   /// Whether the editor is open on a new recipe.
   @State private var conjuring = false
+  /// Whether +'s choice between a new recipe and an import is open.
+  @State private var choosingNew = false
   private struct ImportPresentation: Identifiable {
     let id = UUID()
     let model: ImportModel
@@ -141,7 +148,7 @@ struct RecipesRoot: View {
     #else
       // ⌘K on an iPad or iPhone with a keyboard, as the Mac's menu has it.
       .background {
-        Button(Copy.recipes.summon.text) { summoning = true }
+        Button(Copy.recipes.summon.text(wording)) { summoning = true }
         .keyboardShortcut("k", modifiers: .command)
         .frame(width: 0, height: 0)
         .opacity(0)
@@ -151,7 +158,7 @@ struct RecipesRoot: View {
     .overlay(alignment: .bottom) {
       if let notice {
         RecipeNoticeBanner(notice: notice, onUndo: undo)
-          .padding(16)
+          .padding(Space.s4)
           .transition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
@@ -171,14 +178,15 @@ struct RecipesRoot: View {
     }
     .confirmationDialog(
       // copylint:ignore -- preserve empty title while this dialog is hidden
-      Text(verbatim: banishing.map { Copy.recipes.banishConfirm($0.title).verb.text } ?? ""),
+      Text(
+        verbatim: banishing.map { Copy.recipes.banishConfirm($0.title).verb.text(wording) } ?? ""),
       isPresented: Binding(get: { banishing != nil }, set: { if !$0 { banishing = nil } }),
       titleVisibility: .visible, presenting: banishing
     ) { recipe in
       Button(role: .destructive) {
         banish(recipe)
       } label: {
-        Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text)
+        Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text(wording))
       }
       Button(role: .cancel) {
       } label: {
@@ -198,7 +206,7 @@ struct RecipesRoot: View {
       Divider()
       detail(of: selection)
     }
-    .background(Brand.Colors.base)
+    .background(Brand.Colors.bg)
     .searchable(
       text: $search, placement: .automatic,
       prompt: Text(verbatim: Copy.library.searchPlaceholder.text)
@@ -213,8 +221,8 @@ struct RecipesRoot: View {
   private var stack: some View {
     NavigationStack(path: $path) {
       library(opening: .over)
-        .searchable(
-          text: $search, placement: searchPlacement,
+        .searchableIf(
+          searchTab, text: $search,
           prompt: Text(verbatim: Copy.library.searchPlaceholder.text)
         )
         .toolbar { libraryTools }
@@ -226,33 +234,11 @@ struct RecipesRoot: View {
     }
   }
 
-  private var searchPlacement: SearchFieldPlacement {
-    #if os(iOS)
-      .navigationBarDrawer(displayMode: .always)
-    #else
-      .automatic
-    #endif
-  }
-
+  /// Sort, then the one primary action: +, tinted glass at the top right, which offers a new
+  /// recipe or Import from a link.
+  @ToolbarContentBuilder
   private var libraryTools: some ToolbarContent {
-    ToolbarItemGroup {
-      Button {
-        conjuring = true
-      } label: {
-        Label {
-          Text(verbatim: Copy.recipes.conjure.text)
-        } icon: {
-          Image(systemName: "plus")
-        }
-      }
-      Button(action: startDistilling) {
-        Label {
-          Text(verbatim: Copy.recipes.distillFromLink.text)
-        } icon: {
-          Image(systemName: "square.and.arrow.down")
-        }
-      }
-      if !tagOptions.isEmpty || tagFilter != nil { tagMenu }
+    ToolbarItem {
       Menu {
         Picker(selection: $sort) {
           ForEach(RecipeSort.allCases) { choice in
@@ -269,39 +255,67 @@ struct RecipesRoot: View {
         }
       }
     }
+    if !searchTab {
+      ToolbarSpacer(.fixed)
+      ToolbarItem(placement: .primaryAction) {
+        newRecipeButton
+      }
+      .visibilityPriority(.high)
+    }
+  }
+
+  /// + in tinted glass. On iPhone it asks, in a popover from the button, for a new recipe or an
+  /// import; the Mac's toolbar offers the two as a menu, as File does.
+  @ViewBuilder
+  private var newRecipeButton: some View {
+    #if os(macOS)
+      Menu {
+        newRecipeChoices
+      } label: {
+        newRecipeLabel
+      } primaryAction: {
+        conjuring = true
+      }
+      .accessibilityIdentifier("newRecipe")
+    #else
+      Button {
+        choosingNew = true
+      } label: {
+        newRecipeLabel
+      }
+      .brandProminentGlass()
+      .accessibilityIdentifier("newRecipe")
+      .confirmationDialog(
+        Text(verbatim: Copy.recipes.conjure.text(wording)), isPresented: $choosingNew,
+        titleVisibility: .hidden
+      ) {
+        newRecipeChoices
+      }
+    #endif
+  }
+
+  private var newRecipeLabel: some View {
+    Label {
+      Text(verbatim: Copy.recipes.conjure.text(wording))
+    } icon: {
+      Image(systemName: "plus")
+    }
+  }
+
+  @ViewBuilder
+  private var newRecipeChoices: some View {
+    Button {
+      conjuring = true
+    } label: {
+      Text(verbatim: Copy.recipes.conjure.text(wording))
+    }
+    Button(action: startDistilling) {
+      Text(verbatim: Copy.recipes.distillFromLink.text(wording))
+    }
   }
 
   private var tagOptions: [TagOption] {
     RecipeLibrary.tagOptions(recipes, selected: tagFilter)
-  }
-
-  /// Narrows the library to one tag, with the number of recipes beside each; when one is
-  /// chosen it can be renamed from here.
-  private var tagMenu: some View {
-    Menu {
-      Picker(selection: $tagFilter) {
-        Text(verbatim: Copy.library.allTags.text).tag(String?.none)
-        ForEach(tagOptions) { option in
-          Text(verbatim: option.label).tag(Optional(option.key))
-        }
-      } label: {
-        Text(verbatim: Copy.library.tag.text)
-      }
-      if tagFilter != nil {
-        Divider()
-        Button {
-          renamingTag = true
-        } label: {
-          Text(verbatim: Copy.libraryNative.renameTag.text)
-        }
-      }
-    } label: {
-      Label {
-        Text(verbatim: Copy.library.tag.text)
-      } icon: {
-        Image(systemName: tagFilter == nil ? "tag" : "tag.fill")
-      }
-    }
   }
 
   // MARK: Library
@@ -343,6 +357,14 @@ struct RecipesRoot: View {
   /// The exact matches, then any close ones under their own heading.
   @ViewBuilder
   private func rows(_ visible: [RecipeMatch], opening: Opening) -> some View {
+    if !tagOptions.isEmpty || tagFilter != nil {
+      TagFilterBar(
+        options: tagOptions, selection: $tagFilter, onRename: { renamingTag = true }
+      )
+      .listRowBackground(Color.clear)
+      .listRowSeparator(.hidden)
+      .listRowInsets(EdgeInsets(top: Space.s1, leading: 0, bottom: Space.s2, trailing: 0))
+    }
     Section {
       ForEach(visible.exact) { match in
         row(match, opening: opening)
@@ -390,6 +412,17 @@ struct RecipesRoot: View {
 }
 
 extension View {
+  /// The system search field, only where `on`: the search tab on iPhone. Elsewhere on iPhone
+  /// the library has no field of its own, since the search tab is beside the tab bar.
+  @ViewBuilder
+  fileprivate func searchableIf(_ on: Bool, text: Binding<String>, prompt: Text) -> some View {
+    if on {
+      searchable(text: text, prompt: prompt)
+    } else {
+      self
+    }
+  }
+
   /// A library card as a list row: no fill of its own, no separator, a little air, and the
   /// actions for banishing it.
   fileprivate func libraryRow<Banish: View>(
@@ -409,7 +442,7 @@ extension View {
     self
       .listStyle(.plain)
       .scrollContentBackground(.hidden)
-      .background(Brand.Colors.base)
+      .background(Brand.Colors.bg)
   }
 }
 
@@ -443,9 +476,9 @@ extension RecipesRoot {
     Button(role: .destructive) {
       banishing = recipe
     } label: {
-      Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text)
+      Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text(wording))
     }
-    .tint(Brand.Colors.heat)
+    .tint(Brand.Colors.danger)
   }
 
   // MARK: Detail
@@ -457,11 +490,11 @@ extension RecipesRoot {
         .id(recipe.id)
     } else {
       Image(systemName: AppDestination.recipes.systemImage)
-        .font(.system(size: 40, weight: .light))
-        .foregroundStyle(Brand.Colors.magic)
+        .font(.largeTitle.weight(.light)).imageScale(.large)
+        .foregroundStyle(Brand.Colors.accent)
         .accessibilityHidden(true)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Brand.Colors.base)
+        .background(Brand.Colors.bg)
     }
   }
 
@@ -563,7 +596,7 @@ extension RecipesRoot {
   private func show(_ next: RecipeNotice) {
     withAnimation { notice = next }
     noticeCount += 1
-    AccessibilityNotification.Announcement(next.text).post()
+    AccessibilityNotification.Announcement(next.text(wording)).post()
   }
 }
 

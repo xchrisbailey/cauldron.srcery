@@ -60,24 +60,46 @@ struct AppShellTests {
 @MainActor
 @Suite("Appearance")
 struct AppearanceTests {
-  @Test func latteIsLightMochaIsDarkAndSystemFollowsTheDevice() {
+  @Test func lightIsLightDarkIsDarkAndSystemFollowsTheDevice() {
+    #expect(AppearanceChoice.light.colorScheme == .light)
+    #expect(AppearanceChoice.dark.colorScheme == .dark)
     #expect(AppearanceChoice.system.colorScheme == nil)
-    #expect(AppearanceChoice.latte.colorScheme == .light)
-    #expect(AppearanceChoice.mocha.colorScheme == .dark)
+  }
+
+  @Test func aFreshInstallIsLight() {
+    #expect(AppearanceChoice.standard == .light)
   }
 
   @Test func theChoicesAreLabelledFromTheCopyModule() {
-    #expect(AppearanceChoice.allCases.map(\.label.text) == ["System", "Latte", "Mocha"])
+    #expect(AppearanceChoice.allCases.map(\.label.text) == ["Light", "Dark", "Follow system"])
+  }
+
+  @Test(arguments: [("latte", "light"), ("mocha", "dark"), ("system", "system")])
+  func aCatppuccinChoiceIsCarriedOver(_ stored: String, _ expected: String) throws {
+    let suite = "AppearanceTests-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(stored, forKey: AppearanceChoice.storageKey)
+    AppearanceChoice.migrateStoredValue(in: defaults)
+    #expect(defaults.string(forKey: AppearanceChoice.storageKey) == expected)
+  }
+
+  @Test func nothingStoredStaysUnsetSoTheDefaultApplies() throws {
+    let suite = "AppearanceTests-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    AppearanceChoice.migrateStoredValue(in: defaults)
+    #expect(defaults.string(forKey: AppearanceChoice.storageKey) == nil)
   }
 
   @Test func theChoiceIsKeptOnTheDeviceNotInPreferences() throws {
     let suite = "AppearanceTests-\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
-    defaults.set(AppearanceChoice.mocha.rawValue, forKey: AppearanceChoice.storageKey)
+    defaults.set(AppearanceChoice.dark.rawValue, forKey: AppearanceChoice.storageKey)
     #expect(
       AppearanceChoice(rawValue: defaults.string(forKey: AppearanceChoice.storageKey) ?? "")
-        == .mocha)
+        == .dark)
     // An unknown stored value is not a choice; `@AppStorage` falls back to its default.
     #expect(AppearanceChoice(rawValue: "sepia") == nil)
     let preferences = Mirror(reflecting: PreferencesRecord()).children.compactMap(\.label)
@@ -207,4 +229,23 @@ final class FakeICloudAccount: ICloudAccount, @unchecked Sendable {
   func status() async -> ICloudStatus { initial }
   func changes() -> AsyncStream<ICloudStatus> { stream }
   func send(_ status: ICloudStatus) { continuation.yield(status) }
+}
+
+@MainActor
+@Suite("Magic words")
+struct MagicWordsTests {
+  @Test func everydayWordsUnlessTheSwitchIsOn() throws {
+    let suite = "MagicWordsTests-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    #expect(MagicWords.current(in: defaults) == .everyday)
+    defaults.set(true, forKey: MagicWords.storageKey)
+    #expect(MagicWords.current(in: defaults) == .magic)
+  }
+
+  @Test func theSwitchBringsBackTheSpellbookVerbs() {
+    #expect(Copy.recipes.conjure.text(MagicWords.wording(false)) == "New recipe")
+    #expect(Copy.recipes.conjure.text(MagicWords.wording(true)) == "Conjure a recipe")
+    #expect(EnvironmentValues().wording == .everyday)
+  }
 }

@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronKit
 import SwiftData
 import SwiftUI
@@ -27,6 +28,7 @@ enum RecipeWindowState {
 /// cook. It reads its recipe live, so a recipe banished or deleted while the window is
 /// open turns the window into a short message instead of leaving it showing what is gone.
 struct RecipeWindow: View {
+  @Environment(\.wording) private var wording
   let request: RecipeWindowRequest
 
   @Query private var matches: [RecipeRecord]
@@ -45,14 +47,14 @@ struct RecipeWindow: View {
         RecipeDetailView(recipe: recipe, inOwnWindow: true) { banishing = true }
           .navigationTitle(recipe.title)
           .confirmationDialog(
-            Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text),
+            Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text(wording)),
             isPresented: $banishing, titleVisibility: .visible
           ) {
             Button(role: .destructive) {
               RecipeLibrary.banish(recipe)
               banishing = false
             } label: {
-              Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text)
+              Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text(wording))
             }
             Button(role: .cancel) {
             } label: {
@@ -62,7 +64,7 @@ struct RecipeWindow: View {
             Text(verbatim: Copy.recipes.banishConfirm(recipe.title).confirm.text)
           }
       case .banished(let recipe):
-        gone(Copy.recipeView.banished(recipe.title).text) {
+        gone(Copy.recipeView.banished(recipe.title).text(wording)) {
           Button {
             RecipeLibrary.restore(recipe)
           } label: {
@@ -75,28 +77,28 @@ struct RecipeWindow: View {
           .navigationTitle(Copy.pageTitles.recipe.text)
       }
     }
-    .foregroundStyle(Brand.Colors.ink)
-    .background(Brand.Colors.base)
+    .foregroundStyle(Brand.Colors.text)
+    .background(Brand.Colors.bg)
     #if os(macOS)
       .frame(minWidth: 520, minHeight: 480)
     #endif
   }
 
   private func gone(_ message: String, @ViewBuilder action: () -> some View) -> some View {
-    VStack(spacing: 12) {
+    VStack(spacing: Space.s3) {
       Image(systemName: AppDestination.recipes.systemImage)
-        .font(.system(size: 40, weight: .light))
-        .foregroundStyle(Brand.Colors.magic)
+        .font(.largeTitle.weight(.light)).imageScale(.large)
+        .foregroundStyle(Brand.Colors.accent)
         .accessibilityHidden(true)
       Text(verbatim: message)
-        .brandText(.body)
-        .foregroundStyle(Brand.Colors.subtext)
+        .bedrockType(.body)
+        .foregroundStyle(Brand.Colors.textMuted)
         .multilineTextAlignment(.center)
         .frame(maxWidth: 360)
       action()
-        .brandText(.control)
+        .bedrockType(.callout)
     }
-    .padding(24)
+    .padding(Space.s6)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 }

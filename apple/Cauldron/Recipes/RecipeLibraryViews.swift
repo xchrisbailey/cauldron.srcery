@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronKit
 import SwiftUI
 
@@ -16,20 +17,20 @@ struct NoMatchesView: View {
   }
 
   var body: some View {
-    VStack(spacing: 16) {
+    VStack(spacing: Space.s4) {
       Image(systemName: "magnifyingglass")
-        .font(.system(size: 40, weight: .light))
-        .foregroundStyle(Brand.Colors.magic)
+        .font(.largeTitle.weight(.light)).imageScale(.large)
+        .foregroundStyle(Brand.Colors.accent)
         .accessibilityHidden(true)
       Text(verbatim: Copy.library.noMatches.text)
-        .brandText(.body)
-        .foregroundStyle(Brand.Colors.subtext)
+        .bedrockType(.body)
+        .foregroundStyle(Brand.Colors.textMuted)
         .multilineTextAlignment(.center)
         .frame(maxWidth: 360)
       if let notice = readingNotice {
         Text(verbatim: notice.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.subtext)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.textMuted)
           .multilineTextAlignment(.center)
           .frame(maxWidth: 360)
       }
@@ -38,9 +39,9 @@ struct NoMatchesView: View {
       }
       .buttonStyle(.brandProminent)
     }
-    .padding(24)
+    .padding(Space.s6)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Brand.Colors.base)
+    .background(Brand.Colors.bg)
   }
 }
 
@@ -49,8 +50,8 @@ struct NoMatchesView: View {
 struct CloseMatchesHeader: View {
   var body: some View {
     Text(verbatim: Copy.libraryNative.closeMatches.text)
-      .brandText(.control)
-      .foregroundStyle(Brand.Colors.subtext)
+      .bedrockType(.callout)
+      .foregroundStyle(Brand.Colors.textMuted)
       .textCase(nil)
       .accessibilityAddTraits(.isHeader)
   }
@@ -85,8 +86,8 @@ struct CloseMatchesSection<Row: View>: View {
       case .stack:
         CloseMatchesHeader()
           .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal, 10)
-          .padding(.top, 8)
+          .padding(.horizontal, Space.s2)
+          .padding(.top, Space.s2)
         ForEach(close) { match in row(match) }
       }
     }
@@ -100,8 +101,8 @@ struct MatchReasonLine: View {
 
   var body: some View {
     Text(verbatim: text)
-      .brandText(.control)
-      .foregroundStyle(Brand.Colors.subtext)
+      .bedrockType(.callout)
+      .foregroundStyle(Brand.Colors.textMuted)
       .lineLimit(lines)
       .multilineTextAlignment(.leading)
   }
@@ -113,8 +114,8 @@ struct SearchReadingFooter: View {
 
   var body: some View {
     Text(verbatim: Copy.libraryNative.stillReading(count).text)
-      .brandText(.control)
-      .foregroundStyle(Brand.Colors.subtext)
+      .bedrockType(.callout)
+      .foregroundStyle(Brand.Colors.textMuted)
       .multilineTextAlignment(.leading)
       .frame(maxWidth: .infinity, alignment: .leading)
   }
@@ -132,17 +133,17 @@ struct TagRenameSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
+    VStack(alignment: .leading, spacing: Space.s3) {
       Text(verbatim: Copy.libraryNative.renameTagTitle(name).text)
-        .brandText(.section)
+        .bedrockType(.title2)
       TextField(Copy.libraryNative.renameTagField.text, text: $text)
-        .brandText(.body)
+        .bedrockType(.body)
         .textFieldStyle(.plain)
-        .padding(12)
-        .background(Brand.Colors.mantle, in: RoundedRectangle(cornerRadius: 10))
+        .padding(Space.s3)
+        .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: Radius.md))
         .overlay(
-          RoundedRectangle(cornerRadius: 10)
-            .stroke(failure == nil ? Brand.Colors.surface0 : Brand.Colors.heat, lineWidth: 1)
+          RoundedRectangle(cornerRadius: Radius.md)
+            .stroke(failure == nil ? Brand.Colors.borderStrong : Brand.Colors.danger, lineWidth: 1)
         )
         .focused($focused)
         .autocorrectionDisabled()
@@ -150,8 +151,8 @@ struct TagRenameSheet: View {
         .onChange(of: text) { failure = nil }
       if let failure {
         Text(verbatim: failure.message.text)
-          .brandText(.control)
-          .foregroundStyle(Brand.Colors.heat)
+          .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.dangerText)
       }
       HStack {
         Spacer()
@@ -168,8 +169,8 @@ struct TagRenameSheet: View {
         .keyboardShortcut(.defaultAction)
       }
     }
-    .padding(20)
-    .background(Brand.Colors.base)
+    .padding(Space.s5)
+    .sheetCanvas()
     #if os(macOS)
       .frame(minWidth: 380)
     #else
@@ -186,6 +187,64 @@ struct TagRenameSheet: View {
       self.failure = failure
     } else {
       dismiss()
+    }
+  }
+}
+
+/// The tag filters above the library: All tags, then each tag, as chips that scroll sideways.
+/// The chosen one is `primarySubtle` with `primaryText`; the rest are outlined in
+/// `borderStrong`. A chosen tag can be renamed from its menu.
+struct TagFilterBar: View {
+  let options: [TagOption]
+  @Binding var selection: String?
+  let onRename: () -> Void
+
+  var body: some View {
+    ScrollView(.horizontal) {
+      HStack(spacing: Space.s2) {
+        chip(Copy.library.allTags.text, key: nil)
+        ForEach(options) { option in
+          chip(option.name, key: option.key)
+            .accessibilityLabel(Text(verbatim: option.label))
+        }
+      }
+      .padding(.horizontal, Space.s4)
+    }
+    .scrollIndicators(.hidden)
+  }
+
+  private func chip(_ title: String, key: String?) -> some View {
+    let chosen = selection == key
+    return Button {
+      selection = key
+    } label: {
+      Text(verbatim: title)
+        .bedrockType(.callout)
+        .lineLimit(1)
+        .padding(.horizontal, Space.s3)
+        .frame(minHeight: 32)
+        .foregroundStyle(chosen ? Brand.Colors.primaryText : Brand.Colors.text)
+        .background(chosen ? Brand.Colors.primarySubtle : Color.clear, in: Capsule())
+        .overlay(Capsule().stroke(chosen ? Color.clear : Brand.Colors.borderStrong))
+        // The pill is 32pt; the tap target is the full 44.
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(chosen ? .isSelected : [])
+    .accessibilityActions {
+      if chosen, key != nil {
+        Button(action: onRename) {
+          Text(verbatim: Copy.libraryNative.renameTag.text)
+        }
+      }
+    }
+    .contextMenu {
+      if chosen, key != nil {
+        Button(action: onRename) {
+          Text(verbatim: Copy.libraryNative.renameTag.text)
+        }
+      }
     }
   }
 }

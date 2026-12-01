@@ -1,19 +1,20 @@
+import Bedrock
 import SwiftUI
 
 extension View {
-  /// A form or list that sits on `base` instead of the system's grouped grey. Pair it with
+  /// A form or list that sits on `bg` instead of the system's grouped grey. Pair it with
   /// `brandFormRows()` on each of its sections: SwiftUI reads a row's fill from the row or its
   /// `Section`, never from the container, so the form alone leaves the rows system grey.
   func brandForm() -> some View {
     self
       .scrollContentBackground(.hidden)
-      .background(Brand.Colors.base)
+      .background(Brand.Colors.bg)
   }
 
-  /// The `mantle` row fill the brand's forms use. Put it on a `Section`, or on a row that sits
+  /// The `bgSurface` row fill grouped forms use. Put it on a `Section`, or on a row that sits
   /// outside one.
   func brandFormRows() -> some View {
-    listRowBackground(Brand.Colors.mantle)
+    listRowBackground(Brand.Colors.bgSurface)
   }
 }
 
@@ -24,7 +25,7 @@ extension View {
   /// already spaces them alike and has no such setting.
   func brandSectionSpacing() -> some View {
     #if os(iOS)
-      listSectionSpacing(.custom(12))
+      listSectionSpacing(.custom(Space.s3))
     #else
       self
     #endif

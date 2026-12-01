@@ -6,6 +6,7 @@ import SwiftUI
 /// The editor in its own window: a new recipe, or the one given. It changes a `RecipeDraft`,
 /// so Cancel changes nothing and Save writes the whole of it at once.
 struct RecipeEditorSheet: View {
+  @Environment(\.wording) private var wording
   let recipe: RecipeRecord?
   /// For a draft from Distill: what was read, and the recipe already saved from the same link.
   /// Nothing is stored until the cook saves it, and leaving asks first.
@@ -95,8 +96,8 @@ struct RecipeEditorSheet: View {
       )
       .navigationTitle(
         importing != nil
-          ? Copy.imports.title.text
-          : recipe == nil ? Copy.editor.newTitle.text : Copy.editor.editTitle.text
+          ? Copy.imports.title.text(wording)
+          : recipe == nil ? Copy.editor.newTitle.text(wording) : Copy.editor.editTitle.text
       )
       #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
