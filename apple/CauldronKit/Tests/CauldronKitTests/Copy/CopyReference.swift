@@ -10,6 +10,7 @@ struct CopyReferenceString: Sendable {
   let path: String
   let tone: Tone
   let text: String
+  var magic: String?
 }
 
 struct CopyReferenceCall: Sendable {
@@ -17,6 +18,7 @@ struct CopyReferenceCall: Sendable {
   let actual: CopyString
   let tone: Tone
   let text: String
+  var magic: String?
 }
 
 enum CopyReference {
@@ -32,7 +34,7 @@ enum CopyReference {
     .init(path: "brewing.reset", tone: .plain, text: "Reset"),
     .init(path: "brewing.timeUp", tone: .plain, text: "Time's up"),
     .init(path: "brewing.timers", tone: .plain, text: "Timers"),
-    .init(path: "brewing.wakeOn", tone: .plain, text: "Screen stays on while you brew"),
+    .init(path: "brewing.wakeOn", tone: .plain, text: "Screen stays on while you cook"),
     .init(
       path: "brewing.wakeOff", tone: .plain,
       text: "This browser can't keep the screen on, so it may sleep."),
@@ -44,13 +46,19 @@ enum CopyReference {
       text: "Arrow keys move between steps. Space starts or pauses the timer."),
     .init(
       path: "brewing.noSteps", tone: .plain,
-      text: "This recipe has no method steps yet. Add some, then start brewing."),
+      text: "This recipe has no method steps yet. Add some, then start cooking."),
     .init(path: "brewing.editRecipe", tone: .plain, text: "Edit recipe"),
-    .init(path: "brewing.brewed", tone: .voice, text: "Brewed"),
+    .init(
+      path: "brewing.brewed", tone: .voice,
+      text: "Done cooking",
+      magic: "Brewed"),
     .init(
       path: "brewing.couldntSave", tone: .plain,
       text: "Couldn't mark it cooked. Check your connection and try again."),
-    .init(path: "editor.newTitle", tone: .voice, text: "Conjure a recipe"),
+    .init(
+      path: "editor.newTitle", tone: .voice,
+      text: "New recipe",
+      magic: "Conjure a recipe"),
     .init(path: "editor.editTitle", tone: .plain, text: "Edit recipe"),
     .init(path: "editor.save", tone: .plain, text: "Save recipe"),
     .init(path: "editor.done", tone: .plain, text: "Done"),
@@ -133,9 +141,18 @@ enum CopyReference {
     .init(
       path: "errors.crossSite", tone: .plain,
       text: "That request came from another site, so we didn't run it."),
-    .init(path: "imports.title", tone: .voice, text: "Distill a recipe"),
-    .init(path: "imports.distill", tone: .voice, text: "Distill"),
-    .init(path: "imports.distilling", tone: .voice, text: "Distilling…"),
+    .init(
+      path: "imports.title", tone: .voice,
+      text: "Import a recipe",
+      magic: "Distill a recipe"),
+    .init(
+      path: "imports.distill", tone: .voice,
+      text: "Import",
+      magic: "Distill"),
+    .init(
+      path: "imports.distilling", tone: .voice,
+      text: "Importing…",
+      magic: "Distilling…"),
     .init(path: "imports.link", tone: .plain, text: "Link"),
     .init(path: "imports.linkPlaceholder", tone: .plain, text: "https://"),
     .init(
@@ -148,7 +165,10 @@ enum CopyReference {
     .init(path: "imports.pastePlaceholder", tone: .plain, text: "Title, ingredients and method"),
     .init(path: "imports.stop", tone: .plain, text: "Stop"),
     .init(path: "imports.stopped", tone: .plain, text: "Stopped."),
-    .init(path: "imports.another", tone: .voice, text: "Distill another"),
+    .init(
+      path: "imports.another", tone: .voice,
+      text: "Import another",
+      magic: "Distill another"),
     .init(path: "imports.review", tone: .plain, text: "Check the highlighted fields, then save."),
     .init(path: "imports.unsureLine", tone: .plain, text: "we may have misread it"),
     .init(path: "imports.source", tone: .plain, text: "Source"),
@@ -159,7 +179,7 @@ enum CopyReference {
     .init(path: "imports.tryAgain", tone: .plain, text: "Try again"),
     .init(
       path: "imports.couldntStart", tone: .plain,
-      text: "Couldn't start distilling. Check your connection and try again."),
+      text: "Couldn't start importing. Check your connection and try again."),
     .init(path: "imports.alreadySaved", tone: .plain, text: "That draft is already saved."),
     .init(path: "imports.notReady", tone: .plain, text: "That draft isn't ready to save."),
     .init(
@@ -188,12 +208,12 @@ enum CopyReference {
     .init(
       path: "imports.unavailable", tone: .plain,
       text:
-        "Distilling isn't available right now. Try again in a moment, or conjure the recipe by hand."
+        "Importing isn't available right now. Try again in a moment, or add the recipe by hand."
     ),
     .init(
       path: "imports.dailyLimit", tone: .plain,
       text:
-        "That's a lot of distilling for one day. Try again tomorrow, or conjure the recipe by hand."
+        "That's a lot of importing for one day. Try again tomorrow, or add the recipe by hand."
     ),
     .init(path: "library.search", tone: .plain, text: "Search recipes"),
     .init(path: "library.searchPlaceholder", tone: .plain, text: "Name, ingredient or tag"),
@@ -221,7 +241,7 @@ enum CopyReference {
       text: "Use the arrow keys to choose and Enter to open."),
     .init(path: "nav.recipes", tone: .plain, text: "Recipes"),
     .init(path: "pageTitles.recipe", tone: .plain, text: "Recipe"),
-    .init(path: "pageTitles.brew", tone: .plain, text: "Brew"),
+    .init(path: "pageTitles.brew", tone: .voice, text: "Cook mode", magic: "Brew"),
     .init(path: "photos.add", tone: .plain, text: "Add a photo"),
     .init(path: "photos.replace", tone: .plain, text: "Replace photo"),
     .init(path: "photos.remove", tone: .plain, text: "Remove photo"),
@@ -262,39 +282,73 @@ enum CopyReference {
     .init(path: "recipeView.duplicate", tone: .plain, text: "Duplicate"),
     .init(path: "recipeView.duplicated", tone: .plain, text: "Copy made. You're editing it now."),
     .init(path: "recipeView.print", tone: .plain, text: "Print"),
-    .init(path: "recipeView.markBrewed", tone: .voice, text: "Brewed it today"),
-    .init(path: "recipeView.brewedToday", tone: .voice, text: "Brewed. Marked as cooked today."),
+    .init(
+      path: "recipeView.markBrewed", tone: .voice,
+      text: "Cooked it today",
+      magic: "Brewed it today"),
+    .init(
+      path: "recipeView.brewedToday", tone: .voice,
+      text: "Marked as cooked today.",
+      magic: "Brewed. Marked as cooked today."),
     .init(path: "recipeView.optional", tone: .plain, text: "optional"),
     .init(path: "recipeView.undo", tone: .plain, text: "Undo"),
     .init(path: "recipeView.restored", tone: .plain, text: "Restored."),
     .init(path: "recipeView.cancel", tone: .plain, text: "Cancel"),
     .init(
       path: "recipeView.notFound", tone: .plain,
-      text: "We couldn't find that recipe. It may have been banished."),
+      text: "We couldn't find that recipe. It may have been deleted."),
     .init(path: "recipeView.backToRecipes", tone: .plain, text: "Back to recipes"),
-    .init(path: "recipes.conjure", tone: .voice, text: "Conjure a recipe"),
-    .init(path: "recipes.distillFromLink", tone: .voice, text: "Distill from a link"),
-    .init(path: "recipes.distill", tone: .voice, text: "Distill"),
-    .init(path: "recipes.summon", tone: .voice, text: "Summon a recipe"),
-    .init(path: "recipes.startBrewing", tone: .voice, text: "Start brewing"),
-    .init(path: "recipes.brewed", tone: .voice, text: "Brewed"),
-    .init(path: "recipes.saving", tone: .voice, text: "Simmering…"),
-    .init(path: "recipes.saved", tone: .voice, text: "Set"),
+    .init(
+      path: "recipes.conjure", tone: .voice,
+      text: "New recipe",
+      magic: "Conjure a recipe"),
+    .init(
+      path: "recipes.distillFromLink", tone: .voice,
+      text: "Import from a link",
+      magic: "Distill from a link"),
+    .init(
+      path: "recipes.distill", tone: .voice,
+      text: "Import",
+      magic: "Distill"),
+    .init(
+      path: "recipes.summon", tone: .voice,
+      text: "Find a recipe",
+      magic: "Summon a recipe"),
+    .init(
+      path: "recipes.startBrewing", tone: .voice,
+      text: "Start cooking",
+      magic: "Start brewing"),
+    .init(
+      path: "recipes.brewed", tone: .voice,
+      text: "Done cooking",
+      magic: "Brewed"),
+    .init(
+      path: "recipes.saving", tone: .voice,
+      text: "Saving…",
+      magic: "Simmering…"),
+    .init(
+      path: "recipes.saved", tone: .voice,
+      text: "Saved",
+      magic: "Set"),
     .init(
       path: "recipes.empty", tone: .voice,
-      text: "No recipes yet. Conjure one, or distill it from a link."),
+      text: "No recipes yet. Add one, or import it from a link.",
+      magic: "No recipes yet. Conjure one, or distill it from a link."),
     .init(
       path: "recipes.tagNameTaken", tone: .plain, text: "You already have a tag with that name."),
     .init(
       path: "recipes.summonHint", tone: .plain, text: "Search by recipe name, ingredient or tag."),
     .init(path: "ui.appName", tone: .plain, text: "Cauldron"),
     .init(path: "ui.byline", tone: .plain, text: "by srcery"),
-    .init(path: "ui.footer", tone: .voice, text: "Cauldron, stirred at srcery.computer"),
+    .init(
+      path: "ui.footer", tone: .voice,
+      text: "Cauldron, made at srcery.computer",
+      magic: "Cauldron, stirred at srcery.computer"),
     .init(path: "ui.wordmark", tone: .plain, text: "cauldron"),
     .init(
       path: "ui.tagline", tone: .voice,
-      text:
-        "A recipe box. Conjure recipes, distill them from a link, and brew them step by step."
+      text: "A recipe box. Add recipes, import them from a link, and cook them step by step.",
+      magic: "A recipe box. Conjure recipes, distill them from a link, and brew them step by step."
     ),
     .init(path: "ui.menu", tone: .plain, text: "Menu"),
     .init(path: "ui.close", tone: .plain, text: "Close"),
@@ -379,14 +433,14 @@ enum CopyReference {
     ),
     .init(
       call: "Copy.recipeView.banished(\"Dal\")", actual: Copy.recipeView.banished("Dal"),
-      tone: .plain, text: "Banished Dal."),
+      tone: .voice, text: "Deleted Dal.", magic: "Banished Dal."),
     .init(
       call: "Copy.recipes.banishConfirm(\"Dal\").verb",
-      actual: Copy.recipes.banishConfirm("Dal").verb, tone: .voice, text: "Banish"),
+      actual: Copy.recipes.banishConfirm("Dal").verb, tone: .voice, text: "Delete", magic: "Banish"),
     .init(
       call: "Copy.recipes.banishConfirm(\"Dal\").confirm",
       actual: Copy.recipes.banishConfirm("Dal").confirm, tone: .plain,
-      text: "Banish Dal? You can undo it straight after."),
+      text: "Delete Dal? You can undo it straight after."),
     .init(
       call: "Copy.recipes.copyOf(\"Dal\")", actual: Copy.recipes.copyOf("Dal"), tone: .plain,
       text: "Dal (copy)"),

@@ -22,10 +22,11 @@ extension Copy {
     public init() {}
   }
 
-  /// Tab titles for pages that have no nav label or heading of their own. Plain nouns.
+  /// Tab titles for pages that have no nav label or heading of their own. Plain nouns, except the
+  /// name of cook mode, which has a magic form.
   public struct PageTitles: Sendable {
     public let recipe = plain("Recipe")
-    public let brew = plain("Brew")
+    public let brew = voice("Cook mode", magic: "Brew")
 
     public init() {}
   }
@@ -33,11 +34,13 @@ extension Copy {
   public struct UI: Sendable {
     public let appName = plain("Cauldron")
     public let byline = plain("by srcery")
-    public let footer = voice("Cauldron, stirred at srcery.computer")
+    public let footer = voice(
+      "Cauldron, made at srcery.computer", magic: "Cauldron, stirred at srcery.computer")
     /// The lockup's wordmark, set in lowercase.
     public let wordmark = plain("cauldron")
     public let tagline = voice(
-      "A recipe box. Conjure recipes, distill them from a link, and brew them step by step."
+      "A recipe box. Add recipes, import them from a link, and cook them step by step.",
+      magic: "A recipe box. Conjure recipes, distill them from a link, and brew them step by step."
     )
     public let menu = plain("Menu")
     public let close = plain("Close")

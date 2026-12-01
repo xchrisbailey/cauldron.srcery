@@ -52,16 +52,16 @@ extension Copy {
     )
 
     // From a photo. The web app had no photo import. Native-only sections are all plain
-    // (`CopyTests`); the sheet's one voice string, Distill, is the button that starts it.
+    // (`CopyTests`); the sheet's one voice string, Import, is the button that starts it.
 
     /// Heading of the photo section of the Distill sheet, after "Or paste the recipe".
     public let fromPhoto = plain("Or use a photo")
     /// Explains where the text is read.
     public let photoHint = plain(
-      "Photograph a cookbook page or a recipe card. The text is read on this device, and only the words are sent to be distilled, as if you had pasted them."
+      "Photograph a cookbook page or a recipe card. The text is read on this device, and only the words are sent to be read, as if you had pasted them."
     )
     public let macPhotoHint = plain(
-      "Choose pictures of a recipe, or drop them here. The text is read on this Mac, and only the words are sent to be distilled, as if you had pasted them."
+      "Choose pictures of a recipe, or drop them here. The text is read on this Mac, and only the words are sent to be read, as if you had pasted them."
     )
     public let scanPages = plain("Scan pages")
     public let choosePhotos = plain("Choose photos")
