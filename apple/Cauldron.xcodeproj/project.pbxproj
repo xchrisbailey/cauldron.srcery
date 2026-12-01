@@ -15,6 +15,9 @@
 		523C6FFDE6A4AEC99E2E292E /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 586D5EF8D6F672933F5AFA93 /* Brand.xcassets */; };
 		548C561A566A064B61FDFDAB /* CauldronImports.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 28EE24C916A604FDFBC2C0F1 /* CauldronImports.framework */; };
 		67D88703EBBA8970F67FA8C2 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 586D5EF8D6F672933F5AFA93 /* Brand.xcassets */; };
+		7EF3CB031B83B9970D7ED682 /* Bedrock in Frameworks */ = {isa = PBXBuildFile; productRef = E19B2BC4889F00499EA551BD /* Bedrock */; };
+		880788B498F61837DFC72AAA /* Bedrock in Frameworks */ = {isa = PBXBuildFile; productRef = 33B84F3ABB82B6EC0FC690CE /* Bedrock */; };
+		8966A50E92AF91F56A2D6DC8 /* Bedrock in Frameworks */ = {isa = PBXBuildFile; productRef = F348A42A5E52F3AA369982A9 /* Bedrock */; };
 		AFE398BD4C2A9E1C466E779F /* CauldronKit in Frameworks */ = {isa = PBXBuildFile; productRef = D3050ECE5728D5E39F75D96B /* CauldronKit */; };
 		B88367F72D9D4CB94E79C868 /* CauldronImports.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 28EE24C916A604FDFBC2C0F1 /* CauldronImports.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		C7D21DA8AC090127F2D059FB /* CauldronKit in Frameworks */ = {isa = PBXBuildFile; productRef = 6F9BA2013686AF7CF58B9288 /* CauldronKit */; };
@@ -230,6 +233,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C7D21DA8AC090127F2D059FB /* CauldronKit in Frameworks */,
+				880788B498F61837DFC72AAA /* Bedrock in Frameworks */,
 				548C561A566A064B61FDFDAB /* CauldronImports.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -247,6 +251,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AFE398BD4C2A9E1C466E779F /* CauldronKit in Frameworks */,
+				7EF3CB031B83B9970D7ED682 /* Bedrock in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -255,6 +260,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D4BDD25D5BFBC881DC55F149 /* CauldronKit in Frameworks */,
+				8966A50E92AF91F56A2D6DC8 /* Bedrock in Frameworks */,
 				EFD9830FDF38435743BFB7EE /* CauldronImports.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -343,12 +349,13 @@
 			);
 			fileSystemSynchronizedGroups = (
 				FD0D1AFAAA0B04AEEBBA2A21 /* Cauldron */,
-				CECD1D2A1D6F0C2A397593F7 /* ShareSheet */,
-				3DABC10515F3549713FFCAF0 /* Shared */,
+				57DBE4B24C1F91D533590753 /* ShareSheet */,
+				772BB1DCA60483B50D6459FF /* Shared */,
 			);
 			name = Cauldron;
 			packageProductDependencies = (
 				6F9BA2013686AF7CF58B9288 /* CauldronKit */,
+				33B84F3ABB82B6EC0FC690CE /* Bedrock */,
 			);
 			productName = Cauldron;
 			productReference = 2F991AE14529F0FF243617B5 /* Cauldron.app */;
@@ -393,12 +400,13 @@
 			);
 			fileSystemSynchronizedGroups = (
 				42B06C750BCE9B7F3059D1D9 /* CauldronShare */,
-				57DBE4B24C1F91D533590753 /* ShareSheet */,
+				CECD1D2A1D6F0C2A397593F7 /* ShareSheet */,
 				667BABEF98556BB64AE8CA91 /* Shared */,
 			);
 			name = CauldronShare;
 			packageProductDependencies = (
 				33CC16B2F30A6467E02FDC8B /* CauldronKit */,
+				F348A42A5E52F3AA369982A9 /* Bedrock */,
 			);
 			productName = CauldronShare;
 			productReference = A7C7A6B3E3A68D3D6AFDCD3A /* CauldronShare.appex */;
@@ -418,11 +426,12 @@
 			);
 			fileSystemSynchronizedGroups = (
 				B955E7B52B381F82754A1563 /* CauldronWidgets */,
-				772BB1DCA60483B50D6459FF /* Shared */,
+				3DABC10515F3549713FFCAF0 /* Shared */,
 			);
 			name = CauldronWidgets;
 			packageProductDependencies = (
 				D3050ECE5728D5E39F75D96B /* CauldronKit */,
+				E19B2BC4889F00499EA551BD /* Bedrock */,
 			);
 			productName = CauldronWidgets;
 			productReference = 4F7D342209BC9C55DA50B923 /* CauldronWidgets.appex */;
@@ -518,6 +527,7 @@
 			mainGroup = F78DD355D4C84DD034742232;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				E35B16F714A609F8BB9DFA2C /* XCRemoteSwiftPackageReference "bedrock" */,
 				0AD9E76CA765038B9E7C0209 /* XCLocalSwiftPackageReference "CauldronKit" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -1000,7 +1010,23 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		E35B16F714A609F8BB9DFA2C /* XCRemoteSwiftPackageReference "bedrock" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/xchrisbailey/bedrock";
+			requirement = {
+				branch = main;
+				kind = branch;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
+		33B84F3ABB82B6EC0FC690CE /* Bedrock */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E35B16F714A609F8BB9DFA2C /* XCRemoteSwiftPackageReference "bedrock" */;
+			productName = Bedrock;
+		};
 		33CC16B2F30A6467E02FDC8B /* CauldronKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = CauldronKit;
@@ -1020,6 +1046,16 @@
 		D3050ECE5728D5E39F75D96B /* CauldronKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = CauldronKit;
+		};
+		E19B2BC4889F00499EA551BD /* Bedrock */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E35B16F714A609F8BB9DFA2C /* XCRemoteSwiftPackageReference "bedrock" */;
+			productName = Bedrock;
+		};
+		F348A42A5E52F3AA369982A9 /* Bedrock */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E35B16F714A609F8BB9DFA2C /* XCRemoteSwiftPackageReference "bedrock" */;
+			productName = Bedrock;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

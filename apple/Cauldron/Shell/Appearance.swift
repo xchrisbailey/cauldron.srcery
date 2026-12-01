@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronKit
 import SwiftUI
 
@@ -38,7 +39,9 @@ private struct AppearanceModifier: ViewModifier {
   func body(content: Content) -> some View {
     content
       .preferredColorScheme(uiTestColorScheme ?? choice.colorScheme)
-      .tint(Brand.Colors.magic)
+      // Bedrock's Geist set: the bundled files, registered at launch by `Brand.Fonts`.
+      .bedrockFontSet(.geist)
+      .tint(Colors.primary)
   }
 
   private var uiTestColorScheme: ColorScheme? {
@@ -56,7 +59,7 @@ private struct AppearanceModifier: ViewModifier {
 }
 
 extension View {
-  /// Applies the chosen appearance and the brand's tint. Put it on the root of every window.
+  /// Applies the chosen appearance, Bedrock's Geist font set and the primary tint. Put it on the root of every window.
   func cauldronAppearance() -> some View {
     modifier(AppearanceModifier())
   }
