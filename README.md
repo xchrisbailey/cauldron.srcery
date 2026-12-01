@@ -53,7 +53,7 @@ The [Pages workflow](.github/workflows/pages.yml) builds and deploys the site wh
 
 ## Brand and development notes
 
-The marks live in [`brand/`](brand); the app and website use Geist and Catppuccin Latte/Mocha. To regenerate the marks and app icons, run `bun install && bun run build` from `brand/`.
+The app uses Chris's Bedrock design system (Geist, Bedrock's tokens, Liquid Glass; see decision 38 in [`docs/native/decisions.md`](docs/native/decisions.md)) and the Simmer app icon. The website still uses Geist and Catppuccin Latte/Mocha. The marks live in [`brand/`](brand); to regenerate them, run `bun install && bun run build` from `brand/`.
 
 - [Contributor conventions](CLAUDE.md)
 - [Native architecture and decisions](docs/native/decisions.md)

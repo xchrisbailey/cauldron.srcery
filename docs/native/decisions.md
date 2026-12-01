@@ -19,7 +19,7 @@ Grilling session with Chris, started 2026-10-09. Background and costs: [ios-swit
 10. **When AI is unavailable:** recipe parsing falls back to the on-device model and the result is marked rough. Macro estimates are queued and finished later, never guessed.
 11. **Hosting is dropped.** Close deploy PRs #153–#155 and #21 as not planned. The web app is never deployed.
 12. **HealthKit:** read weight, and write eaten energy, protein, carbs and fat. Don't read active energy.
-13. **Look and feel:** native iOS/macOS structure (tab bar, lists, sheets, swipe actions) in srcery style, with Catppuccin Mocha/Latte, Geist and Geist Mono, and the brand voice.
+13. **Look and feel:** native iOS/macOS structure (tab bar, lists, sheets, swipe actions) in srcery style, with Catppuccin Mocha/Latte, Geist and Geist Mono, and the brand voice. (Colours, wording and the icon superseded by decision 38.)
 
 ## Round 3 (2026-10-09)
 
@@ -74,3 +74,14 @@ The #186 audit read the web app against the native one, area by area. Chris's ca
 35. **Cauldron is only a recipe box.** Chris moved meal planning (the Week, Gather and the pantry) and macro counting (the Tracker, HealthKit, the macros widget, and macros shown or estimated on recipes) out of Cauldron, to a separate app for later, Macro Major. Epic [#285](https://github.com/xchrisbailey/cauldron.srcery/issues/285). What stays: the library, the editor, imports and the share sheet, AI recipe reading with the on-device fallback, forgiving search, Brew with its timers and Live Activity, tags, cooks, photos, print and export.
 36. **Nothing in iCloud is deleted.** The production CloudKit schema can't drop a record type or a field, so every planner and tracker model stays registered in `CauldronStore.models`, field for field, in `Data/Retired/`, and nothing reads or writes it. The local store needs no migration and the schema doesn't change, so a release needs no CloudKit deploy. A recipe's stored macros stay and keep exporting, but nothing shows or estimates them. Before the first build without these screens, Chris kept a final export from 0.3.12 ([#275](https://github.com/xchrisbailey/cauldron.srcery/issues/275)).
 37. **The export format is version 2**: it drops the plan, Gather, pantry and tracker sections and `preferences.weekStartsOn`. A version 1 file still reads.
+
+## Round 10: Bedrock (2026-12-01)
+
+38. **Cauldron adopts Bedrock**, Chris's design system (github.com/xchrisbailey/bedrock), in place of Catppuccin. Epic [#295](https://github.com/xchrisbailey/cauldron.srcery/issues/295); the approved mockups are in `docs/native/bedrock/mockups.html`.
+    - **Tokens only.** The app and its extensions link the `Bedrock` Swift package and read its semantic colours through `Brand.Colors` (bg, bgSurface, text, primary, the signals); the clay and teal ramps appear only on tag chips (`Brand.Tags`). Spacing and radii are `Space` and `Radius`, and text goes through `.bedrockType` with Bedrock's eight styles. The Catppuccin colour sets are gone, and `make lint` rejects raw, system and `Palette` colours outside `Shared/BrandColors.swift`.
+    - **Geist stays**, as Bedrock's Geist font set (`.bedrockFontSet(.geist)` at every window root), with every quantity, unit, time and date in the `code` style (Geist Mono).
+    - **Light is the default.** Settings › Appearance offers Light, Dark or Follow system, per device. A choice saved as Latte, Mocha or System becomes Light, Dark or Follow system.
+    - **Liquid Glass on everything that floats:** the system tab bar with the search tab beside it, the toolbars and the Mac's sidebar (no opaque bar backgrounds), New recipe (+) and Start cooking as tinted glass, Cook mode's Previous and Next in one glass bar, and the Import sheet at a partial height. Content stays on `bg` and `bgSurface` and scrolls under the glass. Only the one primary action is tinted.
+    - **Everyday words by default.** Every string with a spellbook verb has an everyday form, which the app shows unless the device's **Magic words** switch in Settings is on (off by default). Errors, quantities and the literal part of delete confirmations use everyday words in both modes. CauldronKit's tests hold every magic string to an everyday form and keep magic words out of everyday text.
+    - **Simmer is the app icon** (iPhone light, dark and tinted, and every Mac size), and `brand/build.ts` no longer writes the icon set. The app shows no mark of its own inside its screens, so there is nothing else to swap.
+
