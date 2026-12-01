@@ -1,5 +1,7 @@
 # Cauldron
 
+@AGENTS.md
+
 A personal recipe box, by srcery. It is a native iOS 27 / macOS 27 SwiftUI app with no server, built for Chris and installed through TestFlight. The plan lives in the native epic, [#157](https://github.com/xchrisbailey/cauldron.srcery/issues/157): every ticket is a sub-issue of it and says what it depends on and when it's done. The decisions behind it are in `docs/native/decisions.md`. Meal planning and macro tracking moved out of Cauldron to a separate future app, Macro Major (decision 35, epic [#285](https://github.com/xchrisbailey/cauldron.srcery/issues/285)); don't add them back here.
 
 ## Layout
@@ -14,7 +16,7 @@ A personal recipe box, by srcery. It is a native iOS 27 / macOS 27 SwiftUI app w
 ## Stack
 
 - **Swift 6 language mode with strict concurrency**, on iOS 27 and macOS 27 only.
-- **UI**: SwiftUI with Observation (`@Observable`, no `ObservableObject`). Native structure in srcery style: a tab bar on iPhone, a sidebar on Mac, lists, sheets and swipe actions.
+- **UI**: SwiftUI with Observation (`@Observable`, no `ObservableObject`). Native structure styled with Bedrock: a tab bar on iPhone, a sidebar on Mac, lists, sheets and swipe actions.
 - **Data**: SwiftData, read in views with `@Query`, synced through the iCloud private database `iCloud.computer.srcery.cauldron`. There are no accounts and no sharing.
 - **AI**: Gemini, OpenAI or Claude, called straight from the device behind the `RecipeAI` service, with the user's own key from the Keychain (decision 27; see `docs/native/ai.md`). Recipe parsing falls back to Apple's on-device model when the chosen provider can't be reached and is then marked rough.
 - **Tests**: Swift Testing (`import Testing`, `@Test`, `#expect`) for domain and app tests. The UI automation target uses XCTest solely for Apple's `XCUIApplication` API.
@@ -45,8 +47,8 @@ Follow the "Depends on" line at the top of each ticket. Phase 0 (#159 to #162) i
 - **SwiftData models must stay CloudKit-compatible**: every property optional or defaulted, every relationship optional with an inverse, no `@Attribute(.unique)`. Photos use `.externalStorage`. Once data has synced, schema changes are additive only. The retired planner and tracker models in `Data/Retired/` stay registered and untouched (decision 36).
 - **Only `CauldronStore` opens a store.** Get every `ModelContainer` from `CauldronStore.container(_:)`, and use `.inMemory` in tests and previews. Never create one with a default configuration: SwiftData's default file is shared between unsandboxed Mac apps, and opening it once rewrote another app's data. `make lint` rejects a container made anywhere else, and the Mac app stays sandboxed. Don't write outside the repo, the app's container or the scratch directory from code or tests.
 - **Ingredients** are always stored structured (quantity, unit, item, note, original line). Never store only a free-text blob.
-- **Copy**: every user-facing string comes from the copy module in `CauldronKit` and is marked `voice` or `plain`. The rule is magic verbs with plain nouns. Errors, quantities, step controls and the literal part of delete confirmations are always plain. No string literals in views; for enforced parser scope and local exceptions, read `docs/agents/copy-lint.md`.
-- **Brand**: colours live in the asset catalogue (the only place with raw colour values) and are read through `Brand.Colors`. Catppuccin Latte is the light appearance and Mocha the dark one. Type goes through the brand `Font` helpers: Geist for text, and Geist Mono for every quantity, unit, time and date. Follow the [brand book](https://claude.ai/artifact/G1C5x9s76ey5iEN6sbhMgu).
+- **Copy**: every user-facing string comes from the copy module in `CauldronKit`. Everyday words are the default; a string with a magic form (Conjure, Distill, Summon, Brew, Banish) shows it only when the Magic words switch in Settings is on (#292). Errors, quantities, step controls and the literal part of delete confirmations are always in everyday words. No string literals in views; for enforced parser scope and local exceptions, read `docs/agents/copy-lint.md`.
+- **Design**: Bedrock (`AGENTS.md` Part B, epic [#295](https://github.com/xchrisbailey/cauldron.srcery/issues/295)). Colours, spacing, radius and type come from the `Bedrock` Swift package (`Colors`, `Space`, `Radius`, `.bedrockType`), read through the app's `Brand` layer; no raw colour values in the app. Light is the default appearance, with dark and Follow system in Settings. Geist for text and Geist Mono (the `code` style) for every quantity, unit, time and date. Liquid Glass on every floating control. The app icon is the Simmer artwork in `AppIcon.appiconset`.
 - **Concurrency**: UI state is `@MainActor`. Don't silence the compiler with `@unchecked Sendable` or `nonisolated(unsafe)`; fix the isolation.
 - **No force unwraps, `try!` or implicitly unwrapped optionals** outside tests (the linter enforces it).
 - **Both platforms, both appearances.** A screen isn't done until it works on iPhone and Mac in light and dark. Use `#if os(...)` sparingly and keep it at the edge of a view.
