@@ -5,7 +5,6 @@ extension RecipeDraft {
   /// Where a problem is: a field, or a row of the ingredient list or the method.
   public enum Field: Hashable {
     case title, summary, servings, prepMinutes, cookMinutes, totalMinutes
-    case calories, protein, carbs, fat
     case sourceURL, notes, tags
     case ingredientList, stepList
     case ingredient(UUID)
@@ -55,14 +54,6 @@ extension RecipeDraft {
       (Field.prepMinutes, prepMinutes), (.cookMinutes, cookMinutes), (.totalMinutes, totalMinutes),
     ] where Self.whole(value, in: 0...RecipeLimits.minutes) == .invalid {
       errors.add(field, validation.wholeNumber(0, RecipeLimits.minutes))
-    }
-
-    if Self.whole(calories, in: 0...RecipeLimits.calories) == .invalid {
-      errors.add(.calories, validation.wholeNumber(0, RecipeLimits.calories))
-    }
-    for (field, value) in [(Field.protein, protein), (.carbs, carbs), (.fat, fat)]
-    where Self.grams(value) == .invalid {
-      errors.add(field, validation.numberBetween(0, Double(RecipeLimits.grams)))
     }
 
     let link = trimmed(sourceURL)

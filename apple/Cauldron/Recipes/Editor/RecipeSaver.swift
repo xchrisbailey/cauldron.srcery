@@ -68,9 +68,8 @@ enum RecipeSaver {
     return trimmed.isEmpty ? nil : trimmed
   }
 
-  /// Macros the cook typed are manual, ones the model estimated into the fields (and the cook
-  /// left alone) are an estimate, and ones an imported page published are the page's. Ones they
-  /// didn't touch keep how they were worked out, and cleared ones have no source.
+  /// The macro fields aren't shown (#279), so they only change for a new import: numbers an
+  /// imported page published are the page's. Ones nobody touched keep how they were worked out.
   private static func saveMacros(_ draft: RecipeDraft, into recipe: RecipeRecord) {
     let typed = draft.typedMacros
     if typed != recipe.macros {
@@ -81,7 +80,6 @@ enum RecipeSaver {
 
   private static func source(of typed: Macros, in draft: RecipeDraft) -> MacrosSource? {
     if typed == Macros() { return nil }
-    if typed == draft.estimatedMacros { return .estimated }
     if typed == draft.pageMacros { return .page }
     return .manual
   }

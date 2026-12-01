@@ -31,7 +31,7 @@ settings:
     PRODUCT_NAME: $(TARGET_NAME)
     GENERATE_INFOPLIST_FILE: YES
     CODE_SIGN_STYLE: Automatic
-    # Chris's team. Signing, iCloud, the App Group and HealthKit all hang off it (#162).
+    # Chris's team. Signing, iCloud and the App Group hang off it (#162).
     DEVELOPMENT_TEAM: 5U2B7W5F39
     ALWAYS_SEARCH_USER_PATHS: NO
     CLANG_ENABLE_MODULES: YES
@@ -74,9 +74,11 @@ targets:
     dependencies:
       - package: CauldronKit
       - target: CauldronImports
+      # The brew timers' Live Activity is iPhone and iPad only (#278).
       - target: CauldronWidgets
+        destinationFilters: [iOS]
       - target: CauldronShare
-    # The URL scheme the macros widget's tap opens the app with. The rest of the Info.plist is
+    # The URL scheme the share extension opens the app with. The rest of the Info.plist is
     # still generated from the INFOPLIST_KEY_ settings below; Xcode merges the two. The file sits
     # outside the synced folder, which would bundle it as a resource as well.
     info:
@@ -100,9 +102,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: computer.srcery.cauldron
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSCameraUsageDescription: "Cauldron uses the camera to photograph a dish or a written recipe."
-        # Copied from Copy.settings.health.shareUsage and updateUsage; a test keeps them equal.
-        INFOPLIST_KEY_NSHealthShareUsageDescription: "Cauldron reads your body weight so weigh-ins from your scale appear in the diary. It never reads your activity."
-        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "Cauldron saves the calories, protein, carbs and fat you log to Health's nutrition data, and keeps them up to date when you change or remove an entry."
         # XcodeGen writes these empty on a multiplatform target unless they are set here.
         SUPPORTED_PLATFORMS: "iphoneos iphonesimulator macosx"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -117,7 +116,7 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         ENABLE_PREVIEWS: YES
         ENABLE_HARDENED_RUNTIME: YES
-        # iCloud (CloudKit), the App Group, and HealthKit on iPhone. The Mac app is also
+        # iCloud (CloudKit) and the App Group. The Mac app is also
         # sandboxed, so everything it writes stays in its own container; unsandboxed,
         # SwiftData's default store is a file shared with other apps.
         CODE_SIGN_ENTITLEMENTS: Cauldron/Cauldron-iOS.entitlements
@@ -153,17 +152,17 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @loader_path/Frameworks"
         "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]": "$(inherited) @executable_path/../Frameworks @loader_path/../Frameworks"
-  # The widget extension: brew timers' Live Activity (iPhone and iPad) and the day's macros
-  # widget (#183, iPhone, iPad and the Mac desktop).
+  # The widget extension: the brew timers' Live Activity, on iPhone and iPad. The macros widget
+  # that also put it on the Mac desktop left with the tracker (#278).
   CauldronWidgets:
     type: app-extension
     platform: auto
-    supportedDestinations: [iOS, macOS]
+    supportedDestinations: [iOS]
     sources:
       - CauldronWidgets
       - Shared
-      # The brand colours the macros widget draws with. As in the app, a synced folder alone
-      # gets no Resources phase, so the catalogue is named as a resource.
+      # The brand colours. As in the app, a synced folder alone gets no Resources phase, so the
+      # catalogue is named as a resource.
       - path: Shared/Brand.xcassets
         buildPhase: resources
     dependencies:
@@ -182,14 +181,11 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: computer.srcery.cauldron.widgets
         CODE_SIGN_ENTITLEMENTS: CauldronWidgets/CauldronWidgets.entitlements
-        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": CauldronWidgets/CauldronWidgets-macOS.entitlements
-        SUPPORTED_PLATFORMS: "iphoneos iphonesimulator macosx"
+        SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         SKIP_INSTALL: YES
-        ENABLE_HARDENED_RUNTIME: YES
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
-        "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]": "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks"
   # The share extension (#173): takes a link or text from the share sheet, leaves it in the
   # App Group's inbox and says so. The app runs the import the next time it comes forward.
   CauldronShare:

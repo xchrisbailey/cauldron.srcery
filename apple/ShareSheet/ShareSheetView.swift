@@ -145,7 +145,6 @@ private struct ReadySummary: View {
               note(problem.text, "exclamationmark.circle")
             }
             StatsStrip(review: review)
-            macroLineSlot
             duplicateBannerSlot
             if review.linesToCheck > 0 {
               note(
@@ -224,24 +223,6 @@ private struct ReadySummary: View {
         .scaledToFill()
         .frame(width: 72, height: 72)
         .clipShape(.rect(cornerRadius: 12))
-    }
-  }
-
-  /// The macros per serving, or why there are none yet (#203). Never a guess: an estimate says
-  /// so.
-  @ViewBuilder private var macroLineSlot: some View {
-    if let macros = review.macros, let line = macroLine(macros) {
-      Text(
-        verbatim: review.macrosEstimated
-          ? Copy.importNative.estimatedMacros(line.text).text : line.text
-      )
-      .font(ShareFonts.mono(size: bodySize - 2))
-      .foregroundStyle(Brand.Colors.subtext)
-      .accessibilityLabel(Text(verbatim: line.label))
-    } else if review.macrosPending {
-      Text(verbatim: Copy.importNative.macrosLater.text)
-        .font(ShareFonts.font(size: bodySize - 2, weight: 400))
-        .foregroundStyle(Brand.Colors.subtext)
     }
   }
 

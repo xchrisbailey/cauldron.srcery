@@ -1,11 +1,11 @@
 # Cauldron
 
-A personal recipe box, weekly meal planner and macro tracker, by srcery. It is a native iOS 27 / macOS 27 SwiftUI app with no server, built for Chris and installed through TestFlight. The plan lives in the native epic, [#157](https://github.com/xchrisbailey/cauldron.srcery/issues/157): every ticket is a sub-issue of it and says what it depends on and when it's done. The decisions behind it are in `docs/native/decisions.md`.
+A personal recipe box, by srcery. It is a native iOS 27 / macOS 27 SwiftUI app with no server, built for Chris and installed through TestFlight. The plan lives in the native epic, [#157](https://github.com/xchrisbailey/cauldron.srcery/issues/157): every ticket is a sub-issue of it and says what it depends on and when it's done. The decisions behind it are in `docs/native/decisions.md`. Meal planning and macro tracking moved out of Cauldron to a separate future app, Macro Major (decision 35, epic [#285](https://github.com/xchrisbailey/cauldron.srcery/issues/285)); don't add them back here.
 
 ## Layout
 
 - `apple/Cauldron`: the multiplatform SwiftUI app (bundle ID `computer.srcery.cauldron`), one target for iPhone and Mac. `apple/CauldronTests` holds its tests.
-- `apple/CauldronKit`: a local Swift package with the domain logic: the ingredient line parser, units and scaling, macro maths, adaptive targets, dates, timers and the copy module. It imports no UIKit, AppKit, SwiftUI or SwiftData, so it builds and tests on Linux.
+- `apple/CauldronKit`: a local Swift package with the domain logic: the ingredient line parser, units and scaling, recipe search, imports, dates, timers, the export format and the copy module. It imports no UIKit, AppKit, SwiftUI or SwiftData, so it builds and tests on Linux.
 - `apple/project.yml`: the source of the Xcode project. `Cauldron.xcodeproj` is generated from it with XcodeGen and committed (Xcode Cloud needs it). Source folders are synced, so a new Swift file needs no project change. Edit `project.yml` for targets, settings, capabilities and packages, run `make project`, and commit both.
 - `docs/native`: decisions, plan, and how-to notes.
 - `brand/`: the brand marks, and `build.ts`, which draws them and the app icons (`AppIcon.appiconset`) from one definition. Run it with `bun install && bun run build` in `brand/`. It is the only non-Swift code left.
@@ -16,7 +16,7 @@ A personal recipe box, weekly meal planner and macro tracker, by srcery. It is a
 - **Swift 6 language mode with strict concurrency**, on iOS 27 and macOS 27 only.
 - **UI**: SwiftUI with Observation (`@Observable`, no `ObservableObject`). Native structure in srcery style: a tab bar on iPhone, a sidebar on Mac, lists, sheets and swipe actions.
 - **Data**: SwiftData, read in views with `@Query`, synced through the iCloud private database `iCloud.computer.srcery.cauldron`. There are no accounts and no sharing.
-- **AI**: Gemini, OpenAI or Claude, called straight from the device behind the `RecipeAI` service, with the user's own key from the Keychain (decision 27; see `docs/native/ai.md`). Recipe parsing falls back to Apple's on-device model when the chosen provider can't be reached and is then marked rough. Macro estimates are queued until it is back, and never guessed.
+- **AI**: Gemini, OpenAI or Claude, called straight from the device behind the `RecipeAI` service, with the user's own key from the Keychain (decision 27; see `docs/native/ai.md`). Recipe parsing falls back to Apple's on-device model when the chosen provider can't be reached and is then marked rough.
 - **Tests**: Swift Testing (`import Testing`, `@Test`, `#expect`) for domain and app tests. The UI automation target uses XCTest solely for Apple's `XCUIApplication` API.
 - **Lint and format**: Apple `swift-format`, configured in `apple/.swift-format`.
 - **CI/CD**: Xcode Cloud ships TestFlight builds on `v*` tags and does nothing else. Tests and lint run locally.
@@ -35,14 +35,14 @@ Run these from `apple/`:
 
 ## Build order
 
-Follow the "Depends on" line at the top of each ticket. Phase 0 (#159 to #162) is the foundation and Phase 1 (#163 to #165) fills `CauldronKit`; the screens in Phases 2 to 5 sit on both. The ingredient line parser feeds the editor, every importer and the Gather list, so keep it strict and keep its whole test corpus.
+Follow the "Depends on" line at the top of each ticket. Phase 0 (#159 to #162) is the foundation and Phase 1 (#163 to #165) fills `CauldronKit`; the screens in Phases 2 to 5 sit on both. The ingredient line parser feeds the editor and every importer, so keep it strict and keep its whole test corpus.
 
 ## Conventions
 
 - **The web app is history, not a spec.** It is at the `web-final` tag if you need to see how something used to behave, but the Swift code and its tests are now the reference.
 - **Domain logic lives in `CauldronKit`** as pure functions over plain `Sendable` value types. No SwiftData models, no views and no Apple-only frameworks in it. Use Foundation only where swift-corelibs-foundation has it on Linux.
-- **Services behind protocols.** Every external dependency (the AI model, HealthKit, network fetches, the clock, notifications) is a protocol with a live implementation and a test double. Views and models get them through the SwiftUI environment or an initialiser. Tests use the doubles and an in-memory `ModelContainer`, never the real service.
-- **SwiftData models must stay CloudKit-compatible**: every property optional or defaulted, every relationship optional with an inverse, no `@Attribute(.unique)`. Photos use `.externalStorage`. Once data has synced, schema changes are additive only.
+- **Services behind protocols.** Every external dependency (the AI model, network fetches, the clock, notifications) is a protocol with a live implementation and a test double. Views and models get them through the SwiftUI environment or an initialiser. Tests use the doubles and an in-memory `ModelContainer`, never the real service.
+- **SwiftData models must stay CloudKit-compatible**: every property optional or defaulted, every relationship optional with an inverse, no `@Attribute(.unique)`. Photos use `.externalStorage`. Once data has synced, schema changes are additive only. The retired planner and tracker models in `Data/Retired/` stay registered and untouched (decision 36).
 - **Only `CauldronStore` opens a store.** Get every `ModelContainer` from `CauldronStore.container(_:)`, and use `.inMemory` in tests and previews. Never create one with a default configuration: SwiftData's default file is shared between unsandboxed Mac apps, and opening it once rewrote another app's data. `make lint` rejects a container made anywhere else, and the Mac app stays sandboxed. Don't write outside the repo, the app's container or the scratch directory from code or tests.
 - **Ingredients** are always stored structured (quantity, unit, item, note, original line). Never store only a free-text blob.
 - **Copy**: every user-facing string comes from the copy module in `CauldronKit` and is marked `voice` or `plain`. The rule is magic verbs with plain nouns. Errors, quantities, step controls and the literal part of delete confirmations are always plain. No string literals in views; for enforced parser scope and local exceptions, read `docs/agents/copy-lint.md`.

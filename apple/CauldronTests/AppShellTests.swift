@@ -9,13 +9,9 @@ import Testing
 @MainActor
 @Suite("App shell")
 struct AppShellTests {
-  @Test func theFourSectionsComeInOrderWithTheirCopy() {
-    #expect(AppDestination.sections == [.recipes, .week, .gather, .tracker])
-    #expect(
-      AppDestination.sections.map(\.title.text) == [
-        "Recipes", "The week", "Gather list", "Tracker",
-      ]
-    )
+  @Test func theOneSectionComesWithItsCopy() {
+    #expect(AppDestination.sections == [.recipes])
+    #expect(AppDestination.sections.map(\.title.text) == ["Recipes"])
     #expect(AppDestination.settings.title.text == "Settings")
   }
 
@@ -27,11 +23,8 @@ struct AppShellTests {
     #expect(Set(AppDestination.allCases.map(\.systemImage)).count == AppDestination.allCases.count)
   }
 
-  @Test func theSectionsOpenOnTheirEmptyStatesFromTheCopyModule() {
+  @Test func theSectionOpensOnItsEmptyStateFromTheCopyModule() {
     #expect(Copy.recipes.empty.text.hasPrefix("No recipes yet"))
-    #expect(Copy.week.empty.text.hasPrefix("The cauldron's cold"))
-    #expect(Copy.gather.empty.text.hasPrefix("Nothing to gather yet"))
-    #expect(Copy.tracker.diary.empty.text.hasPrefix("Nothing logged yet"))
   }
 
   @Test func everyDestinationRendersInBothAppearances() throws {
@@ -42,7 +35,6 @@ struct AppShellTests {
         let view = AppDestinationView(destination: destination)
           .environment(sync)
           .environment(RecipeAIService.offline())
-          .environment(HealthSync.disabled())
           .modelContainer(container)
           .environment(\.colorScheme, scheme)
           .frame(width: 390, height: 800)
@@ -58,7 +50,6 @@ struct AppShellTests {
     let shell = AppShell()
       .environment(sync)
       .environment(RecipeAIService.offline())
-      .environment(HealthSync.disabled())
       .modelContainer(container)
       .frame(width: 390, height: 800)
     let renderer = ImageRenderer(content: shell)
@@ -171,9 +162,9 @@ struct ICloudStatusTests {
 @MainActor
 @Suite("Launch tidy")
 struct LaunchTidyTests {
-  private func duplicateTargets(in context: ModelContext, age: TimeInterval) throws {
+  private func duplicatePreferences(in context: ModelContext, age: TimeInterval) throws {
     for _ in 0..<2 {
-      let row = TargetsRecord(calories: 2000, protein: 100, carbs: 200, fat: 70)
+      let row = PreferencesRecord()
       row.updatedAt = Date.now.addingTimeInterval(-age)
       context.insert(row)
     }
@@ -182,23 +173,23 @@ struct LaunchTidyTests {
 
   @Test func leavesTheStoreAloneUnderTest() throws {
     let context = ModelContext(try CauldronStore.container(.inMemory))
-    try duplicateTargets(in: context, age: Deduplication.grace * 2)
+    try duplicatePreferences(in: context, age: Deduplication.grace * 2)
     #expect(CauldronStore.tidyAtLaunch(context, mode: .inMemory) == 0)
-    #expect(try context.fetchCount(FetchDescriptor<TargetsRecord>()) == 2)
+    #expect(try context.fetchCount(FetchDescriptor<PreferencesRecord>()) == 2)
   }
 
   @Test func removesSettledDuplicatesOnARealLaunch() throws {
     let context = ModelContext(try CauldronStore.container(.inMemory))
-    try duplicateTargets(in: context, age: Deduplication.grace * 2)
+    try duplicatePreferences(in: context, age: Deduplication.grace * 2)
     #expect(CauldronStore.tidyAtLaunch(context, mode: .local) == 1)
-    #expect(try context.fetchCount(FetchDescriptor<TargetsRecord>()) == 1)
+    #expect(try context.fetchCount(FetchDescriptor<PreferencesRecord>()) == 1)
   }
 
   @Test func keepsRecentDuplicates() throws {
     let context = ModelContext(try CauldronStore.container(.inMemory))
-    try duplicateTargets(in: context, age: 60)
+    try duplicatePreferences(in: context, age: 60)
     #expect(CauldronStore.tidyAtLaunch(context, mode: .local) == 0)
-    #expect(try context.fetchCount(FetchDescriptor<TargetsRecord>()) == 2)
+    #expect(try context.fetchCount(FetchDescriptor<PreferencesRecord>()) == 2)
   }
 }
 

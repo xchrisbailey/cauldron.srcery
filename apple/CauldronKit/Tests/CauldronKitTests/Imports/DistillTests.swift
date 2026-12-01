@@ -307,18 +307,6 @@ struct DistillTextTests {
       try await Distill.text(String(repeating: "x", count: Distill.textMax + 1), extractor: nil)
     }
   }
-
-  @Test func queuesAMacroEstimateForARecipeWithNoNutrition() async throws {
-    let got = try await Distill.text(pasted, extractor: nil)
-    #expect(got.draft.macros == nil)
-    #expect(
-      got.macroEstimate
-        == MacroEstimateInput(
-          title: "Weeknight dal", servings: 4,
-          ingredients: [
-            "1 cup red lentils, rinsed", "1 onion, finely chopped", "2 tsp ground cumin",
-          ]))
-  }
 }
 
 @Suite("Sources")
@@ -528,7 +516,7 @@ struct FetchTests {
     #expect(got.raw?.contains("Just a story.") == true)
   }
 
-  @Test func macrosFromThePageAreKeptAndNeedNoEstimate() async throws {
+  @Test func macrosFromThePageAreKept() async throws {
     let withNutrition = """
       {"@type":"Recipe","name":"Pico","recipeIngredient":["4 tomatoes"],"recipeInstructions":["Dice."],
       "nutrition":{"calories":"310 kcal","proteinContent":"12.34 g","carbohydrateContent":"40 g","fatContent":"9 g"}}
@@ -538,7 +526,6 @@ struct FetchTests {
     ])
     let got = try await distill(fetcher)
     #expect(got.draft.macros == Macros(calories: 310, protein: 12.3, carbs: 40, fat: 9))
-    #expect(got.macroEstimate == nil)
   }
 }
 

@@ -137,7 +137,6 @@ struct ShareSheetCorrectionTests {
     #expect(received.imported == original.imported)
     #expect(received.typedMacros == original.typedMacros)
     #expect(received.pageMacros == original.pageMacros)
-    #expect(received.estimateOnSave == original.estimateOnSave)
   }
 
   @Test func readOnlyErrorsBlockSaveButIncompleteCorrectionsStillReachTheEditor() async throws {

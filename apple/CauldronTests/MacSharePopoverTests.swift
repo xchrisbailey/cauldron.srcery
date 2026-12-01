@@ -291,14 +291,14 @@ struct MacSharePopoverTests {
 
   private func sheet(
     _ item: SharedItem, _ replies: [String: ScriptedFetcher.Reply] = [:],
-    extractor: (any RecipeExtracting)? = nil, estimator: (any RecipeAI)? = nil,
+    extractor: (any RecipeExtracting)? = nil,
     keyMissing: Bool = false, duplicate: Bool = false,
     cover: ImportModel.CoverMode = .photo
   ) -> ShareSheetModel {
     ShareSheetModel(
       item: item,
       importer: ImportModel(
-        fetcher: ScriptedFetcher(replies), extractor: extractor, estimator: estimator,
+        fetcher: ScriptedFetcher(replies), extractor: extractor,
         options: ImportFixtures.quick,
         findDuplicate: { _ in duplicate ? ImportReview.Duplicate(id: UUID(), title: "Tacos") : nil
         },
@@ -384,7 +384,7 @@ struct MacSharePopoverTests {
         "failed unreadable", "failed other",
       ])
     if case .ready(let review) = phases[2].1 {
-      #expect(review.duplicate && review.thumbnail != nil && review.macros != nil)
+      #expect(review.duplicate && review.thumbnail != nil)
     } else {
       Issue.record("the full sheet should be ready")
     }

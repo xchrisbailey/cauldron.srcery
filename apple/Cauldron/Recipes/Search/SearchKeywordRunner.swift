@@ -21,6 +21,9 @@ import Synchronization
 @Observable
 @MainActor
 final class SearchKeywordRunner {
+  /// A recipe whose model answers fail this many times is given up on until its inputs change.
+  static let maxAttempts = 3
+
   /// How one recipe's turn came out.
   enum Result: Equatable {
     /// New keywords were stored.
@@ -170,7 +173,7 @@ final class SearchKeywordRunner {
   /// It asks the model whether it can run before it reads a recipe, and if it can't it stops
   /// at once with everything as it was: no attempt is spent, and the next call tries again. A
   /// bad answer spends an attempt, and the recipe goes to the back of the line; after
-  /// `AIJobRules.maxAttempts` it is given up on. A call that arrives while one is running
+  /// `SearchKeywordRunner.maxAttempts` it is given up on. A call that arrives while one is running
   /// returns at once.
   func drain(in context: ModelContext) async {
     guard !draining else { return }
@@ -294,7 +297,7 @@ final class SearchKeywordRunner {
   private func failed(_ id: UUID, _ fingerprint: String, in context: ModelContext) -> Result {
     let before = attempts[id]?.fingerprint == fingerprint ? (attempts[id]?.count ?? 0) : 0
     let count = before + 1
-    guard count >= AIJobRules.maxAttempts else {
+    guard count >= SearchKeywordRunner.maxAttempts else {
       attempts[id] = (fingerprint, count)
       return .failed
     }

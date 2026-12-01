@@ -73,12 +73,4 @@ public struct CloudRecipeAI: RecipeAI {
     let (answer, model) = try await ask(.extract(input))
     return try answer.extraction(model: model)
   }
-
-  public func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros {
-    try await ask(.macros(input)).0.macros()
-  }
-
-  public func estimateMeal(_ text: String) async throws(RecipeAIError) -> [DescribedItem] {
-    try await ask(.meal(text)).0.meal()
-  }
 }

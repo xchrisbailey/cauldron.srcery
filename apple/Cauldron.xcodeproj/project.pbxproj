@@ -11,7 +11,7 @@
 		2B73EC8C88FC84B8A1FB237A /* OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = AA5B1D4AFCC1B249C22520A7 /* OFL.txt */; };
 		3A30F78A24A185F05C4EBAED /* CauldronShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A7C7A6B3E3A68D3D6AFDCD3A /* CauldronShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		3BEACD04EC0FB0ADC59A2B75 /* CauldronKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7B095F85BF8DE216FFC6A7E6 /* CauldronKit */; };
-		4E9F1DAE1A6FF5D50514AA86 /* CauldronWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4F7D342209BC9C55DA50B923 /* CauldronWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		4E9F1DAE1A6FF5D50514AA86 /* CauldronWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4F7D342209BC9C55DA50B923 /* CauldronWidgets.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		523C6FFDE6A4AEC99E2E292E /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 586D5EF8D6F672933F5AFA93 /* Brand.xcassets */; };
 		548C561A566A064B61FDFDAB /* CauldronImports.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 28EE24C916A604FDFBC2C0F1 /* CauldronImports.framework */; };
 		67D88703EBBA8970F67FA8C2 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 586D5EF8D6F672933F5AFA93 /* Brand.xcassets */; };
@@ -629,6 +629,9 @@
 		};
 		DA34CD5022F7FAC7F566F732 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
+			platformFilters = (
+				ios,
+			);
 			target = 6F27D2181C6CB2F6BCE03B04 /* CauldronWidgets */;
 			targetProxy = E95F4BC6B58ECBDAC4D5508B /* PBXContainerItemProxy */;
 		};
@@ -692,16 +695,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = CauldronWidgets/CauldronWidgets.entitlements;
-				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "CauldronWidgets/CauldronWidgets-macOS.entitlements";
-				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Config/CauldronWidgets-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = computer.srcery.cauldron.widgets;
 				SDKROOT = auto;
 				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
@@ -744,16 +744,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = CauldronWidgets/CauldronWidgets.entitlements;
-				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "CauldronWidgets/CauldronWidgets-macOS.entitlements";
-				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Config/CauldronWidgets-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = computer.srcery.cauldron.widgets;
 				SDKROOT = auto;
 				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
@@ -772,8 +769,6 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.food-and-drink";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Cauldron uses the camera to photograph a dish or a written recipe.";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Cauldron reads your body weight so weigh-ins from your scale appear in the diary. It never reads your activity.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Cauldron saves the calories, protein, carbs and fat you log to Health's nutrition data, and keeps them up to date when you change or remove an entry.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -838,8 +833,6 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.food-and-drink";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Cauldron uses the camera to photograph a dish or a written recipe.";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Cauldron reads your body weight so weigh-ins from your scale appear in the diary. It never reads your activity.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Cauldron saves the calories, protein, carbs and fat you log to Health's nutrition data, and keeps them up to date when you change or remove an entry.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

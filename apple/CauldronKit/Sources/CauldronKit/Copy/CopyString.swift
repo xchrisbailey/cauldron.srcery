@@ -1,5 +1,5 @@
 /// How a string speaks. The brand rule is magic verbs with plain nouns: `voice` is for the
-/// verbs (Conjure, Distill, Stir in, Gather, Divine, Banish) and `plain` for everything else.
+/// verbs (Conjure, Distill, Brew, Banish) and `plain` for everything else.
 /// Errors, quantities, step controls and the literal part of delete confirmations are always
 /// plain.
 public enum Tone: String, Sendable, Hashable, Codable {

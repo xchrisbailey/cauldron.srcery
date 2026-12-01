@@ -114,13 +114,6 @@ struct FinishedRecipeTests {
     #expect(back.recipeDraft.imported?.author == "Ada Cook")
   }
 
-  @Test func aWaitingEstimateTravelsAsTheMarkerOnTheDraft() throws {
-    var source = draft()
-    source.estimateOnSave = true
-    let payload = FinishedRecipe(draft: source)
-    #expect(payload.recipeDraft.estimateOnSave)
-  }
-
   // MARK: The inbox
 
   @Test func payloadsComeOutOldestFirstAndStayUntilRemoved() throws {
@@ -233,17 +226,6 @@ struct FinishedRecipeTests {
     try leave(draft(title: "Two", link: "https://a.example/two"))
     #expect(receive() == 2)
     #expect(Set(try recipes().map(\.title)) == ["One", "Two"])
-  }
-
-  @Test func anEstimateTheSheetCouldntAskForIsQueuedByTheApp() throws {
-    defer { tidy() }
-    var waiting = draft()
-    waiting.estimateOnSave = true
-    try leave(waiting)
-    receive()
-    let saved = try #require(try recipes().first)
-    #expect(saved.macrosPending)
-    #expect(try ModelContext(container).fetchCount(FetchDescriptor<AIJobRecord>()) == 1)
   }
 
   @Test func aPayloadTheSaverWontTakeFallsBackToItsLinkAsADraft() throws {

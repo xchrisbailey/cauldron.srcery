@@ -64,8 +64,6 @@ enum FinishedRecipeReceiver {
       let draft = entry.recipe.recipeDraft
       do {
         let saved = try RecipeSaver.save(draft, into: nil, context: context, id: id, index: index)
-        // The estimate the sheet couldn't ask for waits in the queue, as an import's does.
-        RecipeMacroEstimates.queueAfterSave(of: draft, saved: saved, in: context)
         settle(entry, coverLink: entry.recipe.coverLink, into: &received, fileManager: fileManager)
         received.added += 1
         received.savedIDs.append(saved.id)

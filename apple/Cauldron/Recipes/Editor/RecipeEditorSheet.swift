@@ -19,7 +19,6 @@ struct RecipeEditorSheet: View {
   @Environment(\.modelContext) private var context
   @Environment(\.pageFetcher) private var fetcher
   @Environment(\.dismiss) private var dismiss
-  @Environment(RecipeAIService.self) private var ai: RecipeAIService?
   @Environment(SharedImportQueue.self) private var sharing: SharedImportQueue?
   @Environment(\.draftKeeper) private var draftKeeper
   @Environment(\.searchKeywords) private var searchKeywords
@@ -44,8 +43,6 @@ struct RecipeEditorSheet: View {
   @State private var restored = false
   /// The recipe is saved, so nothing more is kept.
   @State private var finished = false
-  @State private var divining = false
-  @State private var divineMessage: CopyString?
 
   init(
     recipe: RecipeRecord?, importing: ImportReview? = nil, shared: SharedDraftSession? = nil,
@@ -85,8 +82,7 @@ struct RecipeEditorSheet: View {
     NavigationStack {
       RecipeEditorForm(
         draft: $draft, recipe: recipe, errors: shownErrors, showsSummary: triedToSave,
-        couldntSave: couldntSave, divining: divining, divineMessage: divineMessage,
-        onDivine: divine, focus: $focus,
+        couldntSave: couldntSave, focus: $focus,
         keptNote: shared != nil
           ? (keptStatus == .failed ? Copy.sharedDrafts.couldntKeep : Copy.sharedDrafts.kept)
           : keepsDraft && keptStatus == .kept ? Copy.editor.draftKept : nil,
@@ -235,26 +231,6 @@ struct RecipeEditorSheet: View {
     draft = RecipeDraft()
   }
 
-  /// Estimates the macros from the ingredients as they are now, into the draft. Nothing is
-  /// stored until Save, so Cancel leaves nothing behind. If the AI can't be reached, Save
-  /// queues the estimate for the saved recipe instead.
-  private func divine() {
-    guard let ai, !divining else { return }
-    divining = true
-    divineMessage = nil
-    let input = draft.estimateInput
-    Task {
-      let outcome = await RecipeMacroEstimates.divine(input, using: ai)
-      draft.apply(outcome)
-      switch outcome {
-      case .needsIngredients: divineMessage = Copy.editor.divineNeedsIngredients
-      case .failed: divineMessage = Copy.editor.divineFailed
-      case .filled, .queued, .cancelled: break
-      }
-      divining = false
-    }
-  }
-
   private func save() {
     // A second tap or click before the sheet has gone would save the recipe again.
     guard saveLatch.begin() else { return }
@@ -273,12 +249,6 @@ struct RecipeEditorSheet: View {
       }
       // Search keywords are written after the save has returned, never inside it.
       searchKeywords?.enqueue(saved.id, in: context)
-      // An estimate that couldn't be had while editing is asked for now, with the saved
-      // ingredients; if the AI is still out of reach it waits in the queue.
-      if RecipeMacroEstimates.queueAfterSave(of: draft, saved: saved, in: context), let ai {
-        let context = context
-        Task { await AIQueueRunner.drain(in: context, using: ai.estimator) }
-      }
       if shared != nil, let sharing {
         let context = context
         let fetcher = fetcher

@@ -1,6 +1,6 @@
 import Foundation
 
-// The export file, version 1. These types are the format: they are separate from the SwiftData
+// The export file, version 2. These types are the format: they are separate from the SwiftData
 // models on purpose, so the schema can grow without a shipped format changing under it. A
 // change to anything here changes what people have saved, so it follows the rules in
 // docs/native/export-format.md, and `ExportFormatTests` pins the JSON.
@@ -14,7 +14,9 @@ import Foundation
 /// One export: everything the store holds that a person would want back, as one document.
 public struct CauldronExport: Sendable, Hashable, Codable {
   /// The format this build writes and reads.
-  public static let currentVersion = 1
+  /// Version 2 (#282) dropped the week plan, Gather, pantry and tracker sections when those
+  /// left the app. A version 1 file still reads: the dropped sections are ignored.
+  public static let currentVersion = 2
 
   public var formatVersion: Int
   public var exportedAt: Date
@@ -24,27 +26,12 @@ public struct CauldronExport: Sendable, Hashable, Codable {
   public var photos: [ExportedPhoto]
   public var tags: [ExportedTag]
   public var cooks: [ExportedCook]
-  public var planEntries: [ExportedPlanEntry]
-  /// Planned quantities, including batches without assigned meals. Optional for older exports.
-  public var plannedBatches: [ExportedPlannedBatch]?
-  public var gatherItems: [ExportedGatherItem]
-  public var pantry: [ExportedPantryItem]
-  public var diary: [ExportedDiaryEntry]
-  public var favourites: [ExportedFavourite]
-  public var weighIns: [ExportedWeighIn]
-  public var bodyProfile: ExportedBodyProfile?
-  public var targets: ExportedTargets?
   public var preferences: ExportedPreferences?
 
   public init(
     formatVersion: Int = currentVersion, exportedAt: Date, app: ExportedApp,
     recipes: [ExportedRecipe] = [], photos: [ExportedPhoto] = [], tags: [ExportedTag] = [],
-    cooks: [ExportedCook] = [], planEntries: [ExportedPlanEntry] = [],
-    plannedBatches: [ExportedPlannedBatch]? = nil,
-    gatherItems: [ExportedGatherItem] = [], pantry: [ExportedPantryItem] = [],
-    diary: [ExportedDiaryEntry] = [], favourites: [ExportedFavourite] = [],
-    weighIns: [ExportedWeighIn] = [], bodyProfile: ExportedBodyProfile? = nil,
-    targets: ExportedTargets? = nil, preferences: ExportedPreferences? = nil
+    cooks: [ExportedCook] = [], preferences: ExportedPreferences? = nil
   ) {
     self.formatVersion = formatVersion
     self.exportedAt = exportedAt
@@ -53,15 +40,6 @@ public struct CauldronExport: Sendable, Hashable, Codable {
     self.photos = photos
     self.tags = tags
     self.cooks = cooks
-    self.planEntries = planEntries
-    self.plannedBatches = plannedBatches
-    self.gatherItems = gatherItems
-    self.pantry = pantry
-    self.diary = diary
-    self.favourites = favourites
-    self.weighIns = weighIns
-    self.bodyProfile = bodyProfile
-    self.targets = targets
     self.preferences = preferences
   }
 
@@ -96,7 +74,7 @@ public struct CauldronExport: Sendable, Hashable, Codable {
 public enum ExportFormatError: Error, Hashable {
   /// The file was written by a newer build than this one understands.
   case newerFormat(found: Int, supported: Int)
-  /// The file isn't JSON, or isn't an export, or is missing something version 1 always has.
+  /// The file isn't JSON, or isn't an export, or is missing something every version has.
   case unreadable
 }
 
@@ -384,323 +362,17 @@ public struct ExportedCook: Sendable, Hashable, Codable {
   }
 }
 
-// MARK: Plan and Gather
-
-/// A meal on the week plan: a recipe, or free text when `recipeId` is nil.
-public struct ExportedPlanEntry: Sendable, Hashable, Codable {
-  public var id: UUID
-  public var day: LocalDate
-  /// `breakfast`, `lunch`, `dinner` or `snack`.
-  public var slot: String
-  public var title: String
-  public var servings: Int?
-  public var position: Int
-  public var recipeId: UUID?
-  public var batchId: UUID?
-  public var createdAt: Date
-  public var updatedAt: Date
-
-  public init(
-    id: UUID, day: LocalDate, slot: String, title: String, servings: Int? = nil, position: Int,
-    recipeId: UUID? = nil, batchId: UUID? = nil, createdAt: Date, updatedAt: Date
-  ) {
-    self.id = id
-    self.day = day
-    self.slot = slot
-    self.title = title
-    self.servings = servings
-    self.position = position
-    self.recipeId = recipeId
-    self.batchId = batchId
-    self.createdAt = createdAt
-    self.updatedAt = updatedAt
-  }
-}
-
-/// A planned quantity of a recipe; `ingredientYield` is the saved scaling denominator.
-public struct ExportedPlannedBatch: Sendable, Hashable, Codable {
-  public var id: UUID
-  public var weekStart: LocalDate
-  public var title: String
-  public var totalServings: Int
-  public var ingredientYield: Int
-  public var recipeId: UUID?
-  public var createdAt: Date
-  public var updatedAt: Date
-
-  public init(
-    id: UUID, weekStart: LocalDate, title: String, totalServings: Int, ingredientYield: Int,
-    recipeId: UUID? = nil, createdAt: Date, updatedAt: Date
-  ) {
-    self.id = id
-    self.weekStart = weekStart
-    self.title = title
-    self.totalServings = totalServings
-    self.ingredientYield = ingredientYield
-    self.recipeId = recipeId
-    self.createdAt = createdAt
-    self.updatedAt = updatedAt
-  }
-}
-
-public struct ExportedGatherItem: Sendable, Hashable, Codable {
-  public var id: UUID
-  /// The first day of the week the line belongs to.
-  public var weekStart: LocalDate
-  public var item: String
-  public var itemKey: String
-  public var quantity: ExportedQuantity?
-  public var unit: String?
-  public var aisle: String?
-  public var checked: Bool
-  /// Added by hand rather than gathered from the plan.
-  public var manual: Bool
-  public var position: Int
-  public var sources: [ExportedGatherSource]
-  public var createdAt: Date
-  public var updatedAt: Date
-
-  public init(
-    id: UUID, weekStart: LocalDate, item: String, itemKey: String,
-    quantity: ExportedQuantity? = nil, unit: String? = nil, aisle: String? = nil, checked: Bool,
-    manual: Bool, position: Int, sources: [ExportedGatherSource], createdAt: Date,
-    updatedAt: Date
-  ) {
-    self.id = id
-    self.weekStart = weekStart
-    self.item = item
-    self.itemKey = itemKey
-    self.quantity = quantity
-    self.unit = unit
-    self.aisle = aisle
-    self.checked = checked
-    self.manual = manual
-    self.position = position
-    self.sources = sources
-    self.createdAt = createdAt
-    self.updatedAt = updatedAt
-  }
-}
-
-/// How much of a Gather line one recipe asked for.
-public struct ExportedGatherSource: Sendable, Hashable, Codable {
-  public var id: UUID
-  public var recipeId: UUID?
-  public var quantity: ExportedQuantity?
-  public var unit: String?
-
-  public init(
-    id: UUID, recipeId: UUID? = nil, quantity: ExportedQuantity? = nil, unit: String? = nil
-  ) {
-    self.id = id
-    self.recipeId = recipeId
-    self.quantity = quantity
-    self.unit = unit
-  }
-}
-
-/// Something already in the pantry, so Gather leaves it off the list.
-public struct ExportedPantryItem: Sendable, Hashable, Codable {
-  public var id: UUID
-  public var itemKey: String
-  public var createdAt: Date
-
-  public init(id: UUID, itemKey: String, createdAt: Date) {
-    self.id = id
-    self.itemKey = itemKey
-    self.createdAt = createdAt
-  }
-}
-
-// MARK: Tracker
-
-/// Something eaten. Its macros are the ones copied when it was logged.
-public struct ExportedDiaryEntry: Sendable, Hashable, Codable {
-  public var id: UUID
-  public var day: LocalDate
-  public var slot: String
-  public var name: String
-  public var amount: String?
-  public var servings: Double
-  public var macros: ExportedMacros
-  /// `described`, `recipe` or `manual`.
-  public var source: String
-  public var position: Int
-  public var macrosPending: Bool
-  public var recipeId: UUID?
-  public var createdAt: Date
-  public var updatedAt: Date
-
-  public init(
-    id: UUID, day: LocalDate, slot: String, name: String, amount: String? = nil,
-    servings: Double, macros: ExportedMacros, source: String, position: Int,
-    macrosPending: Bool, recipeId: UUID? = nil, createdAt: Date, updatedAt: Date
-  ) {
-    self.id = id
-    self.day = day
-    self.slot = slot
-    self.name = name
-    self.amount = amount
-    self.servings = servings
-    self.macros = macros
-    self.source = source
-    self.position = position
-    self.macrosPending = macrosPending
-    self.recipeId = recipeId
-    self.createdAt = createdAt
-    self.updatedAt = updatedAt
-  }
-}
-
-public struct ExportedFavourite: Sendable, Hashable, Codable {
-  public var id: UUID
-  public var key: String
-  public var name: String
-  public var amount: String?
-  public var servings: Double
-  public var macros: ExportedMacros
-  public var source: String
-  public var recipeId: UUID?
-  public var createdAt: Date
-  public var updatedAt: Date
-
-  public init(
-    id: UUID, key: String, name: String, amount: String? = nil, servings: Double,
-    macros: ExportedMacros, source: String, recipeId: UUID? = nil, createdAt: Date,
-    updatedAt: Date
-  ) {
-    self.id = id
-    self.key = key
-    self.name = name
-    self.amount = amount
-    self.servings = servings
-    self.macros = macros
-    self.source = source
-    self.recipeId = recipeId
-    self.createdAt = createdAt
-    self.updatedAt = updatedAt
-  }
-}
-
-public struct ExportedWeighIn: Sendable, Hashable, Codable {
-  public var id: UUID
-  public var day: LocalDate
-  public var weightKg: Double
-  /// The HealthKit sample this came from, when it wasn't typed in.
-  public var healthSampleID: String?
-  public var createdAt: Date
-  public var updatedAt: Date
-
-  public init(
-    id: UUID, day: LocalDate, weightKg: Double, healthSampleID: String? = nil, createdAt: Date,
-    updatedAt: Date
-  ) {
-    self.id = id
-    self.day = day
-    self.weightKg = weightKg
-    self.healthSampleID = healthSampleID
-    self.createdAt = createdAt
-    self.updatedAt = updatedAt
-  }
-}
-
-public struct ExportedBodyProfile: Sendable, Hashable, Codable {
-  public var id: UUID
-  /// `female`, `male` or `unspecified`.
-  public var sex: String
-  public var birthDate: LocalDate?
-  public var heightCm: Double?
-  /// `sedentary`, `light`, `moderate`, `active` or `veryActive`.
-  public var activity: String
-  /// `lose`, `maintain` or `gain`.
-  public var goal: String
-  public var weeklyRateKg: Double
-  public var proteinPerKg: Double
-  public var fatShare: Double
-  /// `kg` or `lb`.
-  public var weightUnit: String
-  /// `cm` or `ftin`.
-  public var heightUnit: String
-  public var createdAt: Date
-  public var updatedAt: Date
-
-  public init(
-    id: UUID, sex: String, birthDate: LocalDate? = nil, heightCm: Double? = nil,
-    activity: String, goal: String, weeklyRateKg: Double, proteinPerKg: Double, fatShare: Double,
-    weightUnit: String, heightUnit: String, createdAt: Date, updatedAt: Date
-  ) {
-    self.id = id
-    self.sex = sex
-    self.birthDate = birthDate
-    self.heightCm = heightCm
-    self.activity = activity
-    self.goal = goal
-    self.weeklyRateKg = weeklyRateKg
-    self.proteinPerKg = proteinPerKg
-    self.fatShare = fatShare
-    self.weightUnit = weightUnit
-    self.heightUnit = heightUnit
-    self.createdAt = createdAt
-    self.updatedAt = updatedAt
-  }
-}
-
-public struct ExportedTargets: Sendable, Hashable, Codable {
-  public var id: UUID
-  public var calories: Int
-  public var protein: Int
-  public var carbs: Int
-  public var fat: Int
-  /// Which targets were typed in rather than calculated.
-  public var overridden: ExportedTargetOverrides
-  public var checkedInOn: LocalDate?
-  public var createdAt: Date
-  public var updatedAt: Date
-
-  public init(
-    id: UUID, calories: Int, protein: Int, carbs: Int, fat: Int,
-    overridden: ExportedTargetOverrides, checkedInOn: LocalDate? = nil, createdAt: Date,
-    updatedAt: Date
-  ) {
-    self.id = id
-    self.calories = calories
-    self.protein = protein
-    self.carbs = carbs
-    self.fat = fat
-    self.overridden = overridden
-    self.checkedInOn = checkedInOn
-    self.createdAt = createdAt
-    self.updatedAt = updatedAt
-  }
-}
-
-public struct ExportedTargetOverrides: Sendable, Hashable, Codable {
-  public var calories: Bool
-  public var protein: Bool
-  public var carbs: Bool
-  public var fat: Bool
-
-  public init(calories: Bool, protein: Bool, carbs: Bool, fat: Bool) {
-    self.calories = calories
-    self.protein = protein
-    self.carbs = carbs
-    self.fat = fat
-  }
-}
+// MARK: Preferences
 
 public struct ExportedPreferences: Sendable, Hashable, Codable {
   public var id: UUID
-  /// The day a week starts on, numbered as `Weekday` is: 0 for Sunday, 1 for Monday, up to 6
-  /// for Saturday.
-  public var weekStartsOn: Int
   /// `asWritten`, `metric` or `us`.
   public var unitSystem: String
   public var createdAt: Date
   public var updatedAt: Date
 
-  public init(id: UUID, weekStartsOn: Int, unitSystem: String, createdAt: Date, updatedAt: Date) {
+  public init(id: UUID, unitSystem: String, createdAt: Date, updatedAt: Date) {
     self.id = id
-    self.weekStartsOn = weekStartsOn
     self.unitSystem = unitSystem
     self.createdAt = createdAt
     self.updatedAt = updatedAt

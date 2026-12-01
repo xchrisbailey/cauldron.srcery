@@ -30,14 +30,12 @@ struct UnitPreferenceTests {
     #expect(UnitPreference.current(try stored()) == .metric)
   }
 
-  @Test func choosingAgainChangesTheOneRecordAndLeavesTheWeekStartAlone() throws {
-    WeekStartPreference.set(.sunday, preferences: try stored(), in: context)
+  @Test func choosingAgainChangesTheOneRecord() throws {
     UnitPreference.set(.us, preferences: try stored(), in: context)
     UnitPreference.set(.metric, preferences: try stored(), in: context)
     let records = try stored()
     #expect(records.count == 1)
     #expect(records.first?.unitSystem == .metric)
-    #expect(WeekStartPreference.current(records) == .sunday)
   }
 
   @Test func brewStartsInTheUnitsChosenOnTheRecipePage() throws {

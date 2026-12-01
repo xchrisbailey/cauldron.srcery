@@ -9,10 +9,10 @@ extension View {
   }
 }
 
-/// The widths the screens cap at. `GatherScreen` uses `list`.
+/// The widths the screens cap at.
 enum ReadingColumn {
-  /// A list of rows: the diary, the weigh-ins, the Gather list.
+  /// A list of rows.
   static let list: CGFloat = 760
-  /// A form of labelled fields: targets, the check-in, Settings.
+  /// A form of labelled fields, such as Settings.
   static let form: CGFloat = 640
 }

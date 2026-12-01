@@ -369,7 +369,7 @@ struct RecipeLibraryTests {
 
   // MARK: The search index
 
-  @Test func everySearchBoxGetsTheSameRecipesFromAKeptIndexAsFromNone() {
+  @Test func everySearchGetsTheSameRecipesFromAKeptIndexAsFromNone() {
     let all = [
       recipe("Zesty chicken soup", created: 1), recipe("Chicken soup", created: 2),
       recipe("Soup", items: ["chicken"], created: 3), recipe("Chicken curry", created: 4),
@@ -386,45 +386,23 @@ struct RecipeLibraryTests {
       #expect(
         RecipeLibrary.summon(all, matching: query, index: index).map(\.id)
           == RecipeLibrary.summon(all, matching: query).map(\.id))
-      #expect(
-        RecipePicker.matches(all, query: query, index: index).map(\.id)
-          == RecipePicker.matches(all, query: query).map(\.id))
-      #expect(
-        StirFlowSheet.matches(all, search: query, index: index).map(\.id)
-          == StirFlowSheet.matches(all, search: query).map(\.id))
     }
   }
 
-  @Test func theLibraryTheSummonSheetTheLogPickerAndTheStirSheetAgree() {
+  @Test func theLibraryAndTheSummonSheetRankTheirOwnWay() {
     let all = [
       recipe("Zesty chicken soup", created: 1), recipe("Chicken soup", created: 2),
       recipe("Soup", items: ["chicken"], created: 3), recipe("Chicken curry", created: 4),
       recipe("Soup of the day", created: 5, banished: true),
     ]
     let index = RecipeSearchCache().index(for: all)
-    // The library by title, ⌘K by rank, the log picker by title and Stir by newest.
+    // The library by title, ⌘K by rank.
     #expect(
       RecipeLibrary.visible(all, matching: "chicken", sort: .title, index: index).map(\.title)
         == ["Chicken curry", "Chicken soup", "Soup", "Zesty chicken soup"])
     #expect(
       RecipeLibrary.summon(all, matching: "chicken", index: index).map(\.title)
         == ["Chicken curry", "Chicken soup", "Zesty chicken soup", "Soup"])
-    #expect(
-      RecipePicker.matches(all, query: "chicken", index: index).map(\.title)
-        == ["Chicken curry", "Chicken soup", "Soup", "Zesty chicken soup"])
-    #expect(
-      StirFlowSheet.matches(all, search: " chicken ", index: index).map(\.title)
-        == ["Chicken curry", "Soup", "Chicken soup", "Zesty chicken soup"])
-  }
-
-  @Test func theStirSheetListsTheLastCookedUntilASearchAndStopsAtThirty() {
-    let all = (1...40).map { recipe("Soup \($0)", created: TimeInterval($0)) }
-    let cooked = all[3]
-    cooked.lastCookedOn = LocalDate("2026-01-05")
-    #expect(StirFlowSheet.matches(all, search: "  ").first?.title == "Soup 4")
-    #expect(StirFlowSheet.matches(all, search: "  ").count == 30)
-    #expect(StirFlowSheet.matches(all, search: "soup").first?.title == "Soup 40")
-    #expect(StirFlowSheet.matches(all, search: "soup").count == 30)
   }
 
   @Test func theCachedIndexIsBuiltOnlyWhenARecipesSearchInputsChange() {
@@ -548,34 +526,14 @@ struct RecipeLibraryTests {
     #expect(RecipeLibrary.summon(exact + close, matching: "chiken soup").count == 10)
   }
 
-  @Test func theLogPickerAndTheStirSheetStopAtTheirLimitsAcrossBothTiers() {
-    let exact = (1...5).map { recipe("Mochiken soup \($0)") }
-    let close = (1...60).map { recipe("Chicken soup \($0)", created: TimeInterval($0)) }
-    let all = exact + close
-
-    let logged = RecipePicker.found(all, query: "chiken soup")
-    #expect(logged.count == 50)
-    #expect(logged.prefix(5).allSatisfy { $0.tier == .exact })
-    #expect(logged.dropFirst(5).allSatisfy { $0.tier == .close })
-
-    let stirred = StirFlowSheet.found(all, search: "chiken soup")
-    #expect(stirred.count == 30)
-    #expect(stirred.prefix(5).allSatisfy { $0.tier == .exact })
-    #expect(stirred.dropFirst(5).first?.recipe.title == "Chicken soup 60")
-  }
-
-  @Test func everySearchBoxFindsATypoTheSameWay() {
+  @Test func theLibraryAndSummonFindATypoTheSameWay() {
     let all = closeBox()
     let index = RecipeSearchCache().index(for: all)
     let library = RecipeLibrary.visibleMatches(
       all, matching: "chiken soup", sort: .title, index: index)
     let summon = RecipeLibrary.summonMatches(all, matching: "chiken soup", index: index)
-    let log = RecipePicker.found(all, query: "chiken soup", index: index)
-    let stir = StirFlowSheet.found(all, search: "chiken soup", index: index)
-    for surface in [summon, log, stir] {
-      #expect(Set(surface.map(\.id)) == Set(library.map(\.id)))
-      #expect(surface.map(\.tier).sorted() == library.map(\.tier).sorted())
-    }
+    #expect(Set(summon.map(\.id)) == Set(library.map(\.id)))
+    #expect(summon.map(\.tier).sorted() == library.map(\.tier).sorted())
     #expect(
       summon.map(\.recipe.title) == ["Mochiken soup", "Another chicken soup", "Chicken soup"])
   }

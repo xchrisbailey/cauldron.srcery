@@ -9,20 +9,15 @@ protocol Deduplicated: PersistentModel {
   var lastChanged: Date { get }
 }
 
-extension BodyProfileRecord: Deduplicated { var lastChanged: Date { updatedAt } }
-extension TargetsRecord: Deduplicated { var lastChanged: Date { updatedAt } }
 extension PreferencesRecord: Deduplicated { var lastChanged: Date { updatedAt } }
-extension WeighInRecord: Deduplicated { var lastChanged: Date { updatedAt } }
-extension FavouriteRecord: Deduplicated { var lastChanged: Date { updatedAt } }
 extension TagRecord: Deduplicated { var lastChanged: Date { updatedAt } }
-extension PantryItemRecord: Deduplicated { var lastChanged: Date { createdAt } }
-extension GatherItemRecord: Deduplicated { var lastChanged: Date { updatedAt } }
 extension CookRecord: Deduplicated { var lastChanged: Date { createdAt } }
 
-/// CloudKit can't enforce uniqueness, so two devices that both set targets, or both weigh in
-/// on the same day, before they sync leave two rows. The rule everywhere: the row changed
-/// most recently is the truth. Reads apply it through `current(_:)` and `weighIn(on:)`, and
-/// `tidy` removes the losers once they have been left alone for a while.
+/// CloudKit can't enforce uniqueness, so two devices that both make the preferences, or both
+/// mark a recipe cooked on the same day, before they sync leave two rows. The rule everywhere:
+/// the row changed most recently is the truth. Reads apply it through `current(_:)`, and `tidy`
+/// removes the losers once they have been left alone for a while. The retired planner and
+/// tracker models (#282) are never tidied: nothing touches them.
 enum Deduplication {
   /// How long a duplicate must go unchanged before `tidy` deletes it. A delete syncs and
   /// beats any later edit of the same row, so a row another device may still be editing, or
@@ -50,23 +45,7 @@ enum Deduplication {
       try Deduplication.prune(type, in: context, settled: settled, key: key, absorb: absorb)
     }
     var removed = 0
-    removed += try prune(BodyProfileRecord.self, in: context) { _ in "" }
-    removed += try prune(TargetsRecord.self, in: context) { _ in "" }
     removed += try prune(PreferencesRecord.self, in: context) { _ in "" }
-    removed += try prune(WeighInRecord.self, in: context) { $0.dayKey }
-    removed += try prune(FavouriteRecord.self, in: context) { $0.key }
-    removed += try prune(PantryItemRecord.self, in: context) { $0.itemKey }
-    // A gathered line is one per week and merge key; lines added by hand are each their own.
-    removed += try prune(
-      GatherItemRecord.self, in: context,
-      key: { item in
-        item.manual
-          ? nil : "\(item.weekStartKey)|\(mergeKeyOf(item.itemKey, item.quantity, item.unit))"
-      }
-    ) { keeper, extra in
-      // A tick belongs to the line, so it outlives the row that held it.
-      if extra.checked { keeper.checked = true }
-    }
     removed += try prune(CookRecord.self, in: context) { cook in
       cook.recipe.map { "\($0.id.uuidString)|\(cook.cookedOnKey)" }
     }
@@ -107,16 +86,10 @@ enum Deduplication {
 }
 
 extension ModelContext {
-  /// The one row of a kind there should only be one of (targets, body profile, preferences),
-  /// or nil when none has been made yet.
+  /// The one row of a kind there should only be one of (the preferences), or nil when none has
+  /// been made yet.
   func current<Row: Deduplicated>(_ type: Row.Type) throws -> Row? {
     Deduplication.keeper(of: try fetch(FetchDescriptor<Row>()))
   }
 
-  /// The weigh-in that counts for a day.
-  func weighIn(on day: LocalDate) throws -> WeighInRecord? {
-    let key = day.description
-    return Deduplication.keeper(
-      of: try fetch(FetchDescriptor<WeighInRecord>(predicate: #Predicate { $0.dayKey == key })))
-  }
 }

@@ -16,84 +16,6 @@ struct EntityJSONTests {
 
   private let id = "6F9619FF-8B86-D011-B42D-00C04FC964FF"
 
-  @Test func planEntryWithARecipe() throws {
-    let entry = try decode(
-      PlanEntry.self,
-      """
-      {"id":"\(id)","date":"2026-10-12","slot":"dinner","title":"Dal",
-       "recipe":{"id":"\(id)","title":"Dal","servings":4,"totalMinutes":40,"photoKey":null,
-                 "macros":{"calories":420,"protein":18,"carbs":60,"fat":null}},
-       "servings":null,"position":0,"brewed":false}
-      """)
-    #expect(entry.date == LocalDate("2026-10-12"))
-    #expect(entry.slot == .dinner)
-    #expect(entry.recipe?.macros.fat == nil)
-    #expect(entry.recipe?.macros.protein == 18)
-    #expect(entry.servings == nil)
-    #expect(try roundTrip(entry) == entry)
-  }
-
-  @Test func freeTextPlanEntryHasNoRecipe() throws {
-    let entry = try decode(
-      PlanEntry.self,
-      """
-      {"id":"\(id)","date":"2026-10-12","slot":"lunch","title":"Leftovers","recipe":null,
-       "servings":2,"position":1,"brewed":false}
-      """)
-    #expect(entry.recipe == nil)
-    #expect(entry.servings == 2)
-  }
-
-  @Test func diaryEntry() throws {
-    let entry = try decode(
-      DiaryEntry.self,
-      """
-      {"id":"\(id)","date":"2026-10-12","slot":"breakfast","name":"Eggs","amount":"2 large",
-       "servings":1.5,"macros":{"calories":140,"protein":12,"carbs":1,"fat":10},
-       "source":"described","recipeId":null,"position":0}
-      """)
-    #expect(entry.servings == 1.5)
-    #expect(entry.source == .described)
-    #expect(entry.recipeId == nil)
-    #expect(try roundTrip(entry) == entry)
-  }
-
-  @Test func bodyProfileAndTargets() throws {
-    let profile = try decode(
-      BodyProfile.self,
-      """
-      {"sex":"unspecified","birthDate":"1990-04-01","heightCm":180,"activity":"veryActive",
-       "goal":"lose","weeklyRateKg":0.5,"proteinPerKg":2,"fatShare":0.3,"weightUnit":"lb",
-       "heightUnit":"ftin"}
-      """)
-    #expect(profile.birthDate == LocalDate("1990-04-01"))
-    #expect(profile.activity == .veryActive)
-    let targets = try decode(
-      Targets.self,
-      """
-      {"calories":2200,"protein":160,"carbs":220,"fat":70,
-       "overridden":{"calories":false,"protein":true,"carbs":false,"fat":false},
-       "checkedInOn":null}
-      """)
-    #expect(targets.overridden.protein)
-    #expect(targets.checkedInOn == nil)
-    #expect(try roundTrip(TrackerSettings(profile: profile, targets: targets)).targets == targets)
-  }
-
-  @Test func gatherItem() throws {
-    let item = try decode(
-      GatherItem.self,
-      """
-      {"id":"\(id)","item":"lemons","itemKey":"lemon","quantity":{"min":2,"max":3},"unit":null,
-       "aisle":"produce","checked":false,"manual":false,"inPantry":true,
-       "sources":[{"recipeId":"\(id)","title":"Lemonade","quantity":{"min":2,"max":3},"unit":null}]}
-      """)
-    #expect(item.aisle == .produce)
-    #expect(item.quantity == Quantity(min: 2, max: 3))
-    #expect(item.sources.count == 1)
-    #expect(try roundTrip(item) == item)
-  }
-
   @Test func importDraftWithoutMacros() throws {
     let draft = try decode(
       ImportDraft.self,
@@ -161,7 +83,5 @@ struct EntityJSONTests {
     #expect(RecipeLimits.servings == 1000)
     #expect(RecipeLimits.minutes == 20_160)
     #expect(RecipeLimits.timerSeconds == 259_200)
-    #expect(TrackerLimits.weightKg == 20...400)
-    #expect(TrackerLimits.calories == 800...10_000)
   }
 }

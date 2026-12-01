@@ -2,7 +2,7 @@ import CauldronKit
 import Foundation
 import Testing
 
-/// A `RecipeAI` that answers from closures, for the fallback and queue rules.
+/// A `RecipeAI` that answers from closures, for the fallback rules.
 private struct FakeAI: RecipeAI {
   var onExtract: @Sendable (ExtractInput) throws(RecipeAIError) -> Extraction = {
     _ throws(RecipeAIError) in
@@ -11,14 +11,6 @@ private struct FakeAI: RecipeAI {
 
   func extract(_ input: ExtractInput) async throws(RecipeAIError) -> Extraction {
     try onExtract(input)
-  }
-
-  func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros {
-    throw .unreachable
-  }
-
-  func estimateMeal(_ text: String) async throws(RecipeAIError) -> [DescribedItem] {
-    throw .unreachable
   }
 }
 
@@ -92,25 +84,8 @@ struct FallbackExtractorTests {
   }
 }
 
-@Suite("Queued job rules")
-struct AIJobRulesTests {
-  @Test(arguments: [
-    RecipeAIError.missingKey, .invalidKey, .rateLimited, .invalidModel, .unreachable, .cancelled,
-  ])
-  func aJobWaitsHoweverLongTheModelIsOutOfReach(error: RecipeAIError) {
-    for attempts in [0, 1, 2, 50] {
-      #expect(AIJobRules.decide(after: error, attempts: attempts) == .wait)
-    }
-  }
-
-  @Test func aBadAnswerUsesUpAnAttemptAndTheThirdGivesUp() {
-    let bad = RecipeAIError.failed(detail: "bad output")
-    #expect(AIJobRules.decide(after: bad, attempts: 0) == .retry)
-    #expect(AIJobRules.decide(after: bad, attempts: 1) == .retry)
-    #expect(AIJobRules.decide(after: bad, attempts: 2) == .fail)
-    #expect(AIJobRules.decide(after: bad, attempts: 9) == .fail)
-  }
-
+@Suite("AI status")
+struct RecipeAIStatusTests {
   @Test func onlyLastingProblemsLeaveAStatus() {
     #expect(RecipeAIStatus(after: .missingKey) == .missingKey)
     #expect(RecipeAIStatus(after: .invalidKey) == .invalidKey)

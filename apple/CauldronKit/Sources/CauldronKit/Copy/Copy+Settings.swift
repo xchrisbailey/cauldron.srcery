@@ -4,9 +4,7 @@ extension Copy {
   public struct Settings: Sendable {
     public let title = plain("Settings")
     public let appearance = Appearance()
-    public let weekStart = WeekStart()
     public let iCloud = ICloud()
-    public let health = Health()
     public let ai = AI()
 
     public init() {}
@@ -96,7 +94,7 @@ extension Copy {
           case .anthropic: "Anthropic's Claude"
           }
         return plain(
-          "Cauldron sends recipe text and meal descriptions to \(who) with your own key. The key stays in your keychain."
+          "Cauldron sends recipe text to \(who) with your own key. The key stays in your keychain."
         )
       }
 
@@ -107,7 +105,7 @@ extension Copy {
       public func missingKey(_ provider: AIProvider) -> CopyString {
         let name = provider.displayName
         return plain(
-          "Add a \(name) API key to read recipes and estimate macros with \(name). Until then recipes are read on this device, and estimates wait."
+          "Add a \(name) API key to read recipes with \(name). Until then recipes are read on this device."
         )
       }
 
@@ -117,13 +115,13 @@ extension Copy {
 
       public func noCredit(_ provider: AIProvider) -> CopyString {
         plain(
-          "Your \(provider.displayName) account has no API credit left. Add credit on \(provider.displayName)'s site, or pick another provider. Estimates wait and finish later."
+          "Your \(provider.displayName) account has no API credit left. Add credit on \(provider.displayName)'s site, or pick another provider."
         )
       }
 
       public func rateLimited(_ provider: AIProvider) -> CopyString {
         plain(
-          "Your \(provider.displayName) key has reached its limit for now. Estimates wait and finish later."
+          "Your \(provider.displayName) key has reached its limit for now. Recipes are read on this device until it resets."
         )
       }
 
@@ -136,26 +134,6 @@ extension Copy {
       public func modelHint(_ model: String) -> CopyString {
         plain("Leave empty to use \(model).")
       }
-
-      public func estimateMissing(_ count: Int) -> CopyString {
-        plain(count == 1 ? "Estimate macros for 1 recipe" : "Estimate macros for \(count) recipes")
-      }
-
-      public let nothingMissing = plain("Every recipe with ingredients has macros.")
-
-      public func waiting(_ count: Int) -> CopyString {
-        plain(count == 1 ? "1 estimate is waiting." : "\(count) estimates are waiting.")
-      }
-
-      public init() {}
-    }
-
-    /// The day the week starts on, which follows the cook to every device. The title is the
-    /// section's header; the picker's own row says "Week starts on" (`Copy.week.weekStarts`).
-    public struct WeekStart: Sendable {
-      public let title = plain("Week")
-      public let hint = plain(
-        "Applies on every device. Changing it starts a fresh Gather list for each week.")
 
       public init() {}
     }
@@ -190,49 +168,6 @@ extension Copy {
         "iCloud isn't available right now. Everything is saved on this device.")
 
       public init() {}
-    }
-
-    /// The Health section, and the text of the two permission prompts. `shareUsage` and
-    /// `updateUsage` are copied into `project.yml` as `INFOPLIST_KEY_NSHealthShareUsageDescription`
-    /// and `INFOPLIST_KEY_NSHealthUpdateUsageDescription`.
-    public struct Health: Sendable {
-      public let title = plain("Health")
-      public let explanation = plain(
-        "Cauldron reads your weight from Health, so weigh-ins from a scale appear on their own, and saves the calories, protein, carbs and fat you log to Health's nutrition data. It never reads your activity."
-      )
-      public let connect = plain("Connect to Health")
-      public let connected = plain("Connected to Health.")
-      public let checkNow = plain("Check for new weights")
-      public let upToDate = plain("Weigh-ins are up to date.")
-      public let notSetUp = plain("Health isn't set up on this build.")
-      public let unavailable = plain(
-        "Health isn't available on this device. Weigh-ins reach the Mac through iCloud.")
-      public let couldntConnect = plain(
-        "Couldn't connect to Health. You can allow access in Settings, under Health, Data Access & Devices."
-      )
-      public let couldntUpdate = plain(
-        "Couldn't update Health just now. Cauldron will keep trying.")
-      /// `NSHealthShareUsageDescription`: what reading is for.
-      public let shareUsage = plain(
-        "Cauldron reads your body weight so weigh-ins from your scale appear in the diary. It never reads your activity."
-      )
-      /// `NSHealthUpdateUsageDescription`: what writing is for.
-      public let updateUsage = plain(
-        "Cauldron saves the calories, protein, carbs and fat you log to Health's nutrition data, and keeps them up to date when you change or remove an entry."
-      )
-
-      public init() {}
-
-      /// `names` is a plain list such as "protein and fat".
-      public func someOff(_ names: String) -> CopyString {
-        plain(
-          "Health isn't taking \(names) from Cauldron. Allow it in Settings, under Health, Data Access & Devices."
-        )
-      }
-
-      public func imported(_ n: Int) -> CopyString {
-        plain(n == 1 ? "Added 1 weigh-in from Health." : "Added \(n) weigh-ins from Health.")
-      }
     }
   }
 }

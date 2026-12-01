@@ -204,10 +204,9 @@ struct RetainedSharedDraftTests {
     #expect(closed)
   }
 
-  @Test func sharedDraftLinksCarryOnlyAValidIdentityAndTrackerLinksStillWork() throws {
+  @Test func sharedDraftLinksCarryOnlyAValidIdentity() throws {
     let id = UUID()
     #expect(AppLink(url: AppLink.sharedDraft(id).url) == .sharedDraft(id))
-    #expect(AppLink(url: AppLink.todayDiary.url) == .todayDiary)
     for value in [
       "cauldron://shared-draft", "cauldron://shared-draft/no",
       "cauldron://shared-draft/\(id)/extra", "cauldron://shared-draft/\(id)?title=bad",

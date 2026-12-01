@@ -14,10 +14,6 @@ struct RecipeEditorForm: View {
   /// before.
   var showsSummary = true
   let couldntSave: Bool
-  /// Whether an estimate is being asked for, and what the last ask came to if it needs saying.
-  var divining = false
-  var divineMessage: CopyString?
-  var onDivine: () -> Void = {}
   /// Which field has the keyboard, so the editor knows when one is left.
   var focus: FocusState<RecipeDraft.Field?>.Binding?
   /// A new recipe's draft is kept: say so, and offer to start over.
@@ -26,8 +22,6 @@ struct RecipeEditorForm: View {
   /// For a draft from Distill: the recipe already saved from the same link, and opening it.
   var duplicate: ImportReview.Duplicate?
   var onOpenDuplicate: () -> Void = {}
-
-  @Environment(RecipeAIService.self) private var ai: RecipeAIService?
 
   var body: some View {
     List {
@@ -109,31 +103,6 @@ struct RecipeEditorForm: View {
       }
       .listRowBackground(Brand.Colors.mantle)
 
-      Section {
-        divineRow
-        EditorField(
-          label: Copy.editor.macroFields.calories, text: $draft.calories,
-          error: errors?[.calories], focus: focus, field: .calories, mono: true, numeric: true,
-          flagged: draft.review.contains(.macros))
-        EditorField(
-          label: Copy.editor.macroFields.protein, text: $draft.protein, error: errors?[.protein],
-          focus: focus, field: .protein,
-          mono: true, numeric: true, flagged: draft.review.contains(.macros))
-        EditorField(
-          label: Copy.editor.macroFields.carbs, text: $draft.carbs, error: errors?[.carbs],
-          focus: focus, field: .carbs,
-          mono: true, numeric: true, flagged: draft.review.contains(.macros))
-        EditorField(
-          label: Copy.editor.macroFields.fat, text: $draft.fat, error: errors?[.fat], focus: focus,
-          field: .fat, mono: true,
-          numeric: true, flagged: draft.review.contains(.macros))
-      } header: {
-        Text(verbatim: Copy.editor.macros.text)
-      } footer: {
-        macrosFooter
-      }
-      .listRowBackground(Brand.Colors.mantle)
-
       RecipeTagsSection(
         draft: $draft, error: errors?[.tags], flagged: draft.review.contains(.tags))
 
@@ -169,48 +138,6 @@ struct RecipeEditorForm: View {
     .scrollContentBackground(.hidden)
     .background(Brand.Colors.base)
     .foregroundStyle(Brand.Colors.ink)
-  }
-}
-
-extension RecipeEditorForm {
-  /// "Divine from ingredients", and how the AI stands when it needs attention. Hidden where
-  /// there is no AI service.
-  @ViewBuilder
-  fileprivate var divineRow: some View {
-    if let ai {
-      VStack(alignment: .leading, spacing: 8) {
-        Button(action: onDivine) {
-          HStack(spacing: 8) {
-            if divining { ProgressView().controlSize(.small) }
-            Text(verbatim: (divining ? Copy.editor.divining : Copy.editor.divineMacros).text)
-          }
-        }
-        .buttonStyle(RecipeActionButtonStyle())
-        .disabled(divining)
-        .frame(maxWidth: 320)
-        if ai.status.needsAttention {
-          AIStatusLine(status: ai.status)
-            .brandText(.control)
-            .foregroundStyle(Brand.Colors.subtext)
-        }
-      }
-    }
-  }
-
-  /// Under the macro fields: a problem with the last ask, or that the numbers are an estimate
-  /// to check, or that one is waiting for Save, or the usual hint.
-  @ViewBuilder
-  fileprivate var macrosFooter: some View {
-    let typed = draft.typedMacros
-    if let divineMessage {
-      Text(verbatim: divineMessage.text).foregroundStyle(Brand.Colors.heat)
-    } else if draft.estimateOnSave && typed == .none {
-      Text(verbatim: Copy.recipeEditor.divineQueued.text)
-    } else if typed != .none && typed == draft.estimatedMacros {
-      Text(verbatim: Copy.editor.divined.text)
-    } else {
-      Text(verbatim: Copy.editor.macrosHint.text)
-    }
   }
 }
 

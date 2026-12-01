@@ -4,7 +4,7 @@ extension Copy {
   public struct Export: Sendable {
     public let title = plain("Export")
     public let explanation = plain(
-      "Save a copy of everything in Cauldron: recipes, the week, Gather lists, the diary, weigh-ins and targets in one file, and photos in a zip beside it."
+      "Save a copy of everything in Cauldron: recipes, tags and cooks in one file, and photos in a zip beside it."
     )
     public let action = plain("Export everything")
     public let working = plain("Exporting")

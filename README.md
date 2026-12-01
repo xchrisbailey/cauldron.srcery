@@ -5,7 +5,7 @@
   <img src="brand/lockup-light.svg" alt="Cauldron, by srcery" width="360">
 </picture>
 
-Your recipes, the week's meals, and what you eat. Cauldron is a native app for iPhone and Mac, with a personal recipe box, meal planning, a shopping list, and macro tracking.
+A personal recipe box. Cauldron is a native app for iPhone and Mac that keeps your recipes, reads new ones in from links, text and photos, and walks you through cooking them.
 
 **Cauldron is in alpha.** It works, but expect bugs and changes. Builds are distributed through TestFlight, not the App Store. Tester applications aren't open yet.
 
@@ -15,11 +15,10 @@ Your recipes, the week's meals, and what you eat. Cauldron is a native app for i
 
 - Keep recipes with structured ingredients, serving sizes, photos, and cooking steps.
 - Import recipes from a link, pasted text, or a photographed page. Send links and text from other apps through the share sheet.
-- Plan meals for the week and gather ingredients into a shopping list.
-- Cook with scaled quantities and timers, then log meals and track macros.
+- Cook with scaled quantities and timers.
 - Keep your collection on your devices, with sync through your private iCloud database. There is no Cauldron account or app server.
 
-AI recipe extraction and nutrition estimates use your own Gemini, OpenAI, or Claude API key. Requests go directly from your device to the selected provider; provider charges may apply. Estimates are marked as estimates and should be checked. See [how AI works](docs/native/ai.md) for data handling and fallback behaviour.
+AI recipe extraction uses your own Gemini, OpenAI, or Claude API key. Requests go directly from your device to the selected provider; provider charges may apply. A recipe read by the on-device fallback is marked rough and should be checked. See [how AI works](docs/native/ai.md) for data handling and fallback behaviour.
 
 ## Run the app
 

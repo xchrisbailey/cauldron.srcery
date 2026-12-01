@@ -39,21 +39,6 @@ struct ServingFactorTests {
   }
 }
 
-@Suite("toPlanRecipe")
-struct ToPlanRecipeTests {
-  @Test func carriesThePhotoAndWorksOutTheMinutes() throws {
-    let id = try #require(UUID(uuidString: "6f1d7c1e-9a3b-4c55-8e0a-2b8f7f5d9a10"))
-    let plan = toPlanRecipe(
-      id: id, title: "Soup", servings: 4, totalMinutes: nil, prepMinutes: 5, cookMinutes: 25,
-      photoKey: "photo-1", macros: .none)
-    #expect(
-      plan
-        == PlanRecipe(
-          id: id, title: "Soup", servings: 4, totalMinutes: 30, photoKey: "photo-1",
-          macros: .none))
-  }
-}
-
 @Suite("Scale")
 struct ScaleTests {
   @Test func startsAtTheRecipesServingsOrUnscaled() {
@@ -147,32 +132,5 @@ struct ScaleTests {
     ] as [(ScaleSearch, Scale)])
   func readsSearchParams(search: ScaleSearch, scale: Scale) {
     #expect(Scale(search: search) == scale)
-  }
-}
-
-@Suite("macroLine")
-struct MacroLineTests {
-  @Test func readsCaloriesThenProteinFatAndCarbs() {
-    let line = macroLine(Macros(calories: 420, protein: 32, carbs: 30, fat: 18))
-    #expect(
-      line
-        == MacroLine(
-          text: "420 kcal · 32P · 18F · 30C",
-          label: "Per serving: 420 kcal, 32 g protein, 18 g fat, 30 g carbs"))
-  }
-
-  @Test func roundsToWholeNumbersAndGroupsThousands() {
-    #expect(
-      macroLine(Macros(calories: 1249.6, protein: 31.5, carbs: 0.4, fat: 18.2))?.text
-        == "1,250 kcal · 32P · 18F · 0C")
-  }
-
-  @Test func leavesOutWhatIsntKnown() {
-    #expect(macroLine(Macros(calories: 380, fat: 12))?.text == "380 kcal · 12F")
-    #expect(macroLine(Macros(protein: 0))?.text == "0P")
-  }
-
-  @Test func isNilWithNoMacros() {
-    #expect(macroLine(.none) == nil)
   }
 }

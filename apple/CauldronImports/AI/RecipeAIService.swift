@@ -156,8 +156,7 @@ public final class RecipeAIService {
   // MARK: The provider
 
   /// Switches to `provider`: reads its key and clears whatever the last provider left in the
-  /// status, as saving a key does. The caller runs the queue, since waiting estimates may be
-  /// able to run now.
+  /// status, as saving a key does.
   public func select(_ provider: AIProvider) {
     guard provider != self.provider else { return }
     self.provider = provider
@@ -223,9 +222,6 @@ public final class RecipeAIService {
     FallbackExtractor(primary: watched, onDevice: onDevice)
   }
 
-  /// The chosen provider alone, for the queue. Macro estimates never fall back.
-  public var estimator: any RecipeAI { watched }
-
   private var watched: Watched {
     Watched(base: clients[provider] ?? NoRecipeAI(), provider: provider, service: self)
   }
@@ -268,27 +264,11 @@ private struct Watched: RecipeAI {
   public func extract(_ input: ExtractInput) async throws(RecipeAIError) -> Extraction {
     try await watch { () async throws(RecipeAIError) in try await base.extract(input) }
   }
-
-  public func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros {
-    try await watch { () async throws(RecipeAIError) in try await base.estimateMacros(input) }
-  }
-
-  public func estimateMeal(_ text: String) async throws(RecipeAIError) -> [DescribedItem] {
-    try await watch { () async throws(RecipeAIError) in try await base.estimateMeal(text) }
-  }
 }
 
 /// Stands in where a provider has no client, which can't happen: every provider gets one.
 private struct NoRecipeAI: RecipeAI {
   public func extract(_ input: ExtractInput) async throws(RecipeAIError) -> Extraction {
-    throw .unreachable
-  }
-
-  public func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros {
-    throw .unreachable
-  }
-
-  public func estimateMeal(_ text: String) async throws(RecipeAIError) -> [DescribedItem] {
     throw .unreachable
   }
 }

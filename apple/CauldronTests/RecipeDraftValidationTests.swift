@@ -61,23 +61,13 @@ struct RecipeDraftValidationTests {
     #expect(message(.servings, in: draft) != nil)
   }
 
-  @Test func macrosAreNumbersInRangeAndCaloriesAreWhole() {
+  /// The macro fields aren't shown any more (#279), so what they hold never blocks a save.
+  @Test func theMacroFieldsAreNotValidated() {
     var draft = valid()
     draft.calories = "310.5"
     draft.protein = "2001"
     draft.carbs = "abc"
     draft.fat = "-1"
-    #expect(message(.calories, in: draft) == "Use a whole number from 0 to 20000.")
-    #expect(message(.protein, in: draft) == "Use a number from 0 to 2000.")
-    #expect(message(.carbs, in: draft) == "Use a number from 0 to 2000.")
-    #expect(message(.fat, in: draft) == "Use a number from 0 to 2000.")
-
-    draft.calories = "310"
-    draft.protein = "12.5"
-    draft.carbs = "0"
-    draft.fat = "inf"
-    #expect(message(.fat, in: draft) != nil)
-    draft.fat = ""
     #expect(draft.validate().isEmpty)
   }
 

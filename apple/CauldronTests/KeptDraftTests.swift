@@ -45,7 +45,8 @@ struct KeptDraftTests {
 
   @Test func aKeptDraftComesBackAsItWas() {
     var draft = typed()
-    draft.fill(withEstimate: Macros(calories: 400, protein: 9, carbs: 40, fat: 12))
+    draft.calories = "400"
+    draft.protein = "9"
     draft.photo = .replace(ProcessedPhoto(data: Data([1, 2, 3]), width: 4, height: 3))
     let kept = KeptDraft(draft)
     let back = kept.draft
@@ -59,8 +60,7 @@ struct KeptDraftTests {
     #expect(back.ingredients[0].parsed?.item == "plum tomatoes")
     #expect(back.ingredients[0].corrected)
     #expect(back.steps[0].timerSeconds == 5400 && back.steps[0].timerSet)
-    // An estimate is still marked as one.
-    #expect(back.estimatedMacros == back.typedMacros)
+    #expect(back.typedMacros == Macros(calories: 400, protein: 9))
     #expect(back.photo == draft.photo)
   }
 
