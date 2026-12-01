@@ -11,24 +11,26 @@
   font-display: swap;
 }
 
-/* Catppuccin Mocha is the dark appearance and Latte the light one. The paper is always the
-   other appearance's ground, so the stationery reads as a second ink on the page. */
+/* Bedrock's tokens (decision 38), the same values the app reads. Light is the default, as in
+   the app; dark follows the system or the toggle. The paper is always the other appearance's
+   surface, so the stationery reads as a second ink on the page. */
 :root {
-  color-scheme: dark;
-  --ground: #1e1e2e;
-  --field: #181825;
-  --tone: #313244;
-  --ink: #cdd6f4;
-  --muted: #a6adc8;
-  --accent: #cba6f7;
-  --accent-ink: #1e1e2e;
-  --heat: #fab387;
-  --paper: #eff1f5;
-  --paper-tone: #dce0e8;
-  --paper-ink: #4c4f69;
-  --paper-muted: #5c5f77;
-  --paper-accent: #8839ef;
-  --paper-accent-ink: #eff1f5;
+  color-scheme: light;
+  --ground: #f2f1ec;
+  --field: #efebe2;
+  --tone: #dad6cd;
+  --ink: #1f1e1c;
+  --muted: #4f5259;
+  --accent: #3b4fd2;
+  --accent-ink: #ffffff;
+  --heat: #e2664c;
+  --paper: #252420;
+  --paper-tone: #3b3a36;
+  --paper-ink: #f8f7f3;
+  --paper-muted: #bebdb9;
+  --paper-accent: #7e9afe;
+  --paper-accent-ink: #10175f;
+  --paper-heat: #ec7e65;
 
   --margin: clamp(16px, 2.6vw, 40px);
   --gap: clamp(120px, 14vw, 200px);
@@ -50,51 +52,53 @@
   color: var(--ink);
 }
 
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    color-scheme: light;
-    --ground: #eff1f5;
-    --field: #e6e9ef;
-    --tone: #dce0e8;
-    --ink: #4c4f69;
-    --muted: #5c5f77;
-    --accent: #8839ef;
-    --accent-ink: #eff1f5;
-    --heat: #fe640b;
-    --paper: #1e1e2e;
-    --paper-tone: #313244;
-    --paper-ink: #cdd6f4;
-    --paper-muted: #a6adc8;
-    --paper-accent: #cba6f7;
-    --paper-accent-ink: #1e1e2e;
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ground: #1f1e1c;
+    --field: #252420;
+    --tone: #3d3a33;
+    --ink: #f8f7f3;
+    --muted: #bebdb9;
+    --accent: #7e9afe;
+    --accent-ink: #10175f;
+    --heat: #ec7e65;
+    --paper: #f8f7f3;
+    --paper-tone: #efebe2;
+    --paper-ink: #1f1e1c;
+    --paper-muted: #4f5259;
+    --paper-accent: #3b4fd2;
+    --paper-accent-ink: #ffffff;
+    --paper-heat: #e2664c;
   }
 }
-:root[data-theme="light"] {
-  color-scheme: light;
-  --ground: #eff1f5;
-  --field: #e6e9ef;
-  --tone: #dce0e8;
-  --ink: #4c4f69;
-  --muted: #5c5f77;
-  --accent: #8839ef;
-  --accent-ink: #eff1f5;
-  --heat: #fe640b;
-  --paper: #1e1e2e;
-  --paper-tone: #313244;
-  --paper-ink: #cdd6f4;
-  --paper-muted: #a6adc8;
-  --paper-accent: #cba6f7;
-  --paper-accent-ink: #1e1e2e;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #1f1e1c;
+  --field: #252420;
+  --tone: #3d3a33;
+  --ink: #f8f7f3;
+  --muted: #bebdb9;
+  --accent: #7e9afe;
+  --accent-ink: #10175f;
+  --heat: #ec7e65;
+  --paper: #f8f7f3;
+  --paper-tone: #efebe2;
+  --paper-ink: #1f1e1c;
+  --paper-muted: #4f5259;
+  --paper-accent: #3b4fd2;
+  --paper-accent-ink: #ffffff;
+  --paper-heat: #e2664c;
 }
 
 /* Screenshots come in both appearances; show the one that matches the page. */
-.shot--light { display: none !important; }
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) .shot--dark { display: none !important; }
-  :root:not([data-theme="dark"]) .shot--light { display: block !important; }
+.shot--dark { display: none !important; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .shot--light { display: none !important; }
+  :root:not([data-theme="light"]) .shot--dark { display: block !important; }
 }
-:root[data-theme="light"] .shot--dark { display: none !important; }
-:root[data-theme="light"] .shot--light { display: block !important; }
+:root[data-theme="dark"] .shot--light { display: none !important; }
+:root[data-theme="dark"] .shot--dark { display: block !important; }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -147,7 +151,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .wordmark { display: block; margin-bottom: 8px; font-size: var(--s5); font-weight: 700; letter-spacing: -0.06em; line-height: .9; }
 .card__lede { font-size: var(--s3); line-height: 1.12; letter-spacing: -0.02em; font-weight: 500; }
 .wordmark__cursor { color: var(--heat); }
-:root:not([data-theme="light"]) .card .wordmark__cursor { color: #fe640b; }
+.card .wordmark__cursor { color: var(--paper-heat); }
 .card__lede { max-width: 26ch; }
 .card__foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; font-size: var(--s1); }
 .card__credit { font-size: var(--s1); }
@@ -265,6 +269,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .footer { padding: 0 var(--margin) 40px; background: var(--ground); }
 .footer__mark { display: flex; align-items: flex-end; gap: clamp(16px, 3vw, 48px); min-height: 34svh; padding: 40px 0; background: var(--tone); margin: 0 calc(var(--margin) * -1); padding-inline: var(--margin); }
 .footer__mark img { width: clamp(120px, 22vw, 340px); height: auto; }
+.footer__icon { margin-bottom: -4%; } /* the macOS icon art carries its own transparent margin */
 .footer__name { font-size: max(var(--s5), 13vw); font-weight: 700; letter-spacing: -0.06em; line-height: .8; }
 .footer__name span { color: var(--heat); }
 .footer__links { display: grid; grid-template-columns: 1fr 2fr; gap: var(--margin); margin-top: 56px; font-size: var(--s1); }

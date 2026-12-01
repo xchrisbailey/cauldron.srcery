@@ -12,10 +12,10 @@ for (const name of ['index.html', 'style.css', 'main.js']) {
 // Screenshots, found pictures and their credits.
 await cp(new URL('site/assets/', root), new URL('assets/', output), { recursive: true });
 
-// Publish the source brand assets rather than keeping a second editable copy.
-for (const name of ['mark-dark.svg', 'mark-light.svg']) {
-  await cp(new URL(`brand/${name}`, root), new URL(`assets/${name}`, output));
-}
+// Publish the app's own Simmer icon rather than keeping a second copy.
+const icons = new URL('apple/Cauldron/Assets.xcassets/AppIcon.appiconset/', root);
+await cp(new URL('mac-32@2x.png', icons), new URL('assets/icon-64.png', output));
+await cp(new URL('mac-256@2x.png', icons), new URL('assets/icon-512.png', output));
 for (const name of ['Geist-Variable.ttf', 'GeistMono-Variable.ttf', 'OFL.txt']) {
   await cp(new URL(`apple/Cauldron/Fonts/${name}`, root), new URL(`assets/${name}`, output));
 }

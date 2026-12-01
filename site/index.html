@@ -3,13 +3,14 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="dark light">
+    <meta name="color-scheme" content="light dark">
     <meta name="description" content="Cauldron is a personal recipe box for iPhone, iPad and Mac. In alpha, by srcery.">
     <meta property="og:title" content="Cauldron: a recipe box">
     <meta property="og:description" content="A personal recipe box for iPhone, iPad and Mac. In alpha, through TestFlight.">
     <meta property="og:type" content="website">
     <title>Cauldron: a recipe box</title>
-    <link rel="icon" href="assets/mark-dark.svg" type="image/svg+xml">
+    <link rel="icon" href="assets/icon-64.png" type="image/png">
+    <link rel="apple-touch-icon" href="assets/icon-512.png">
     <link rel="preload" href="assets/Geist-Variable.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="stylesheet" href="style.css">
     <script>document.documentElement.classList.add('js')</script>
@@ -30,7 +31,7 @@
           <article class="card hero__card">
             <h1 id="title" class="card__title">
               <span class="sr-only">Cauldron: </span>
-              <span>Recipes</span> <span>Distilled</span> <span>Brewed</span>
+              <span>Recipes</span> <span>Kept</span> <span>Cooked</span>
             </h1>
             <div class="card__body">
               <p class="card__facts">
@@ -55,7 +56,7 @@
                  alt="Cauldron on a Mac: the recipe list beside Shakshuka with feta, its tags, servings and ingredients.">
             <img class="shot shot--light is-on" data-shot="mac" src="assets/app/mac-recipe-light.jpg" width="1600" height="1532" alt="">
             <img class="shot shot--dark" data-shot="iphone" src="assets/app/iphone-recipe-dark.jpg" width="644" height="1400" loading="lazy"
-                 alt="Cauldron on an iPhone: Shakshuka with feta, with its times, servings and a Start brewing button.">
+                 alt="Cauldron on an iPhone: Shakshuka with feta, with its times, servings and a Start cooking button.">
             <img class="shot shot--light" data-shot="iphone" src="assets/app/iphone-recipe-light.jpg" width="644" height="1400" loading="lazy" alt="">
           </div>
         </figure>
@@ -111,23 +112,23 @@
         <div class="story__grid">
           <figure class="story__media">
             <div class="story__pictures">
-              <img class="shot--dark is-on" data-pic="0" src="assets/app/iphone-distill-dark.jpg" width="644" height="1400" loading="lazy" alt="Distill a recipe: a link field, a box to paste a recipe, and buttons to scan pages or choose photos.">
+              <img class="shot--dark is-on" data-pic="0" src="assets/app/iphone-distill-dark.jpg" width="644" height="1400" loading="lazy" alt="Import a recipe: a link field, a box to paste a recipe, and buttons to scan pages or choose photos.">
               <img class="shot--light is-on" data-pic="0" src="assets/app/iphone-distill-light.jpg" width="644" height="1400" loading="lazy" alt="">
-              <img class="shot--dark" data-pic="1" src="assets/app/iphone-brew-dark.jpg" width="769" height="1400" loading="lazy" alt="Brewing the shakshuka: step one of five in large type, its ingredients, and a timer at 7:59.">
+              <img class="shot--dark" data-pic="1" src="assets/app/iphone-brew-dark.jpg" width="769" height="1400" loading="lazy" alt="Cooking the shakshuka: step one of five in large type, its ingredients, and a timer at 7:59.">
               <img class="shot--light" data-pic="1" src="assets/app/iphone-brew-light.jpg" width="769" height="1400" loading="lazy" alt="">
             </div>
           </figure>
           <ol class="story__steps">
             <li class="slip" data-step-index="0">
               <div class="slip__paper">
-                <h3>Distill it</h3>
+                <h3>Import it</h3>
                 <p>Paste a link, a recipe from a notes app, or a photo of a cookbook page. Cauldron reads it into a card like the one above.</p>
                 <p class="slip__row"><span>From a link, text or photo</span><span>about a minute</span></p>
               </div>
             </li>
             <li class="slip" data-step-index="1">
               <div class="slip__paper">
-                <h3>Brew it</h3>
+                <h3>Cook it</h3>
                 <p>One step at a time, in type you can read from the stove, with each step’s timer ready to start. The screen stays on.</p>
                 <p class="slip__row"><span>Five steps</span><span>35 min</span></p>
               </div>
@@ -138,7 +139,7 @@
 
       <section class="menu" id="menu" aria-labelledby="menu-title">
         <figure class="menu__plate">
-          <img class="shot--dark" src="assets/app/iphone-recipe-dark.jpg" width="644" height="1400" loading="lazy" alt="Shakshuka with feta on an iPhone, with its times, servings and a Start brewing button.">
+          <img class="shot--dark" src="assets/app/iphone-recipe-dark.jpg" width="644" height="1400" loading="lazy" alt="Shakshuka with feta on an iPhone, with its times, servings and a Start cooking button.">
           <img class="shot--light" src="assets/app/iphone-recipe-light.jpg" width="644" height="1400" loading="lazy" alt="">
         </figure>
         <div class="bill">
@@ -146,7 +147,7 @@
           <div class="bill__group">
             <h3>Recipes</h3>
             <dl>
-              <div><dt>Distill from a link, text or photo</dt><dd>with your AI key</dd></div>
+              <div><dt>Import from a link, text or photo</dt><dd>with your AI key</dd></div>
               <div><dt>Scale any recipe</dt><dd>as written, metric or US</dd></div>
               <div><dt>Search</dt><dd>name, ingredient or tag</dd></div>
               <div><dt>Share from other apps</dt><dd>links and text</dd></div>
@@ -155,8 +156,15 @@
           <div class="bill__group">
             <h3>Cooking</h3>
             <dl>
-              <div><dt>Brew, step by step</dt><dd>timers and Live Activities</dd></div>
-              <div><dt>Mark it brewed</dt><dd>see when you last made it</dd></div>
+              <div><dt>Cook mode, step by step</dt><dd>timers and Live Activities</dd></div>
+              <div><dt>Mark it cooked</dt><dd>see when you last made it</dd></div>
+            </dl>
+          </div>
+          <div class="bill__group">
+            <h3>Your way</h3>
+            <dl>
+              <div><dt>Appearance</dt><dd>light, dark or follow the system</dd></div>
+              <div><dt>Magic words</dt><dd>Conjure, Distill and Brew, if you like</dd></div>
             </dl>
           </div>
           <p class="bill__note">A recipe read on-device, without your key, is marked rough. Check it before you cook.</p>
@@ -183,8 +191,7 @@
 
     <footer class="footer">
       <div class="footer__mark">
-        <img class="shot--dark" src="assets/mark-dark.svg" width="420" height="420" alt="">
-        <img class="shot--light" src="assets/mark-light.svg" width="420" height="420" alt="">
+        <img class="footer__icon" src="assets/icon-512.png" width="512" height="512" alt="">
         <p class="footer__name">cauldron<span aria-hidden="true">_</span></p>
       </div>
       <div class="footer__links">
@@ -192,7 +199,7 @@
           <li><a href="https://github.com/xchrisbailey/cauldron.srcery">Source on GitHub</a></li>
           <li><a href="https://github.com/xchrisbailey/cauldron.srcery/issues">Report a bug</a></li>
         </ul>
-        <p class="footer__credits">Pictures: <a href="https://commons.wikimedia.org/wiki/File:Boiling_water_-_2025_jan_9.webm">“Boiling water”</a> by Nesnad, CC BY 4.0; <a href="https://commons.wikimedia.org/wiki/File:Shakshuka_011.jpg">“Shakshuka 011”</a> by Gilabrand, CC BY-SA 3.0; <a href="https://commons.wikimedia.org/wiki/File:Gas_stove_burner_flame.jpg">“Gas stove burner flame”</a> by Lisafern, CC0; all via Wikimedia Commons. App screens are Cauldron’s own, with sample recipes.</p>
+        <p class="footer__credits">Pictures: <a href="https://commons.wikimedia.org/wiki/File:Boiling_water_-_2025_jan_9.webm">“Boiling water”</a> by Nesnad, CC BY 4.0; <a href="https://commons.wikimedia.org/wiki/File:Shakshuka_011.jpg">“Shakshuka 011”</a> by Gilabrand, CC BY-SA 3.0; <a href="https://commons.wikimedia.org/wiki/File:Gas_stove_burner_flame.jpg">“Gas stove burner flame”</a> by Lisafern, CC0; all via Wikimedia Commons. App screens and the Simmer icon are Cauldron’s own; the screens show sample recipes.</p>
       </div>
       <div class="footer__last">
         <p>Made by <span class="srcery">srcery</span>.</p>
