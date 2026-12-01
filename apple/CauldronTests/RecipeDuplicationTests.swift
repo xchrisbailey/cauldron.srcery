@@ -129,7 +129,7 @@ struct RecipeDuplicationTests {
   }
 
   @Test func theNoticeAfterACopySaysSoAndOffersNoUndo() {
-    #expect(RecipeNotice.duplicated.text == Copy.recipeView.duplicated.text)
+    #expect(RecipeNotice.duplicated.text(.everyday) == Copy.recipeView.duplicated.text)
     #expect(RecipeNotice.duplicated.undoLabel == nil)
   }
 }

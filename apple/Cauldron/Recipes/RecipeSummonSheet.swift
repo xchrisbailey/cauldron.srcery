@@ -9,6 +9,7 @@ import SwiftUI
 /// what was typed first. What needed a typo goes after those, under Close matches, each with a
 /// short line saying what it matched.
 struct RecipeSummonSheet: View {
+  @Environment(\.wording) private var wording
   /// The recipes that can be found; the sheet leaves out any that were banished.
   let recipes: [RecipeRecord]
   let onOpen: (RecipeRecord) -> Void
@@ -38,7 +39,7 @@ struct RecipeSummonSheet: View {
     let results = results
     let current = (results.first { $0.id == lit } ?? results.first)?.recipe
     VStack(alignment: .leading, spacing: 12) {
-      TextField(Copy.recipes.summon.text, text: $query)
+      TextField(Copy.recipes.summon.text(wording), text: $query)
         .bedrockType(.body)
         .textFieldStyle(.plain)
         .padding(12)
@@ -52,7 +53,7 @@ struct RecipeSummonSheet: View {
         .onSubmit { if let current { onOpen(current) } }
         .onKeyPress(.downArrow) { step(1, in: results, from: current) }
         .onKeyPress(.upArrow) { step(-1, in: results, from: current) }
-        .accessibilityLabel(Text(verbatim: Copy.recipes.summon.text))
+        .accessibilityLabel(Text(verbatim: Copy.recipes.summon.text(wording)))
       Text(verbatim: heading(results))
         .bedrockType(.callout)
         .foregroundStyle(Brand.Colors.textMuted)

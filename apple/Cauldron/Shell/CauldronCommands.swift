@@ -16,8 +16,11 @@
     @FocusedValue(\.libraryCommands) private var library
     @FocusedValue(\.recipeCommands) private var recipe
     @Environment(\.openWindow) private var openWindow
+    @AppStorage(MagicWords.storageKey) private var magicWords = false
 
-    private var front: FrontWindow { FrontWindow(library: library, recipe: recipe) }
+    private var front: FrontWindow {
+      FrontWindow(library: library, recipe: recipe, wording: MagicWords.wording(magicWords))
+    }
 
     var body: some Commands {
       // New Recipe takes Command-N; New Window moves to Shift-Command-N.

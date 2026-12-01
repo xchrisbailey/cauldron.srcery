@@ -55,6 +55,7 @@ private struct AppearanceModifier: ViewModifier {
       // Bedrock's Geist set: the bundled files, registered at launch by `Brand.Fonts`.
       .bedrockFontSet(.geist)
       .tint(Colors.primary)
+      .cauldronWording()
   }
 
   private var uiTestColorScheme: ColorScheme? {

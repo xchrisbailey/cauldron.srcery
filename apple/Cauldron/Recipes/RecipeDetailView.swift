@@ -7,6 +7,7 @@ import SwiftUI
 /// the actions. Brew, Mark brewed and Edit are views of their own (`Recipe*Action`), so
 /// filling one in doesn't touch this file.
 struct RecipeDetailView: View {
+  @Environment(\.wording) private var wording
   let recipe: RecipeRecord
   /// Whether this is the recipe's own window on the Mac, where there is no other window to open.
   let inOwnWindow: Bool
@@ -362,7 +363,7 @@ struct RecipeDetailView: View {
         footerButton(Copy.recipeView.duplicate.text, color: Brand.Colors.textMuted) { makeCopy() }
           .disabled(recipe.isBanished)
         Button(role: .destructive, action: onBanish) {
-          Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text)
+          Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text(wording))
             .bedrockType(.callout)
             .foregroundStyle(Brand.Colors.dangerText)
             .frame(minHeight: 44)

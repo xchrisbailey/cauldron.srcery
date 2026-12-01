@@ -57,6 +57,7 @@ struct SharedWaitingBadge: View {
 
 /// The form, the wait and the failure: everything before there is a draft.
 struct ImportStartSheet: View {
+  @Environment(\.wording) private var wording
   @Bindable var model: ImportModel
   var shared: SharedDraftSession? = nil
   @State private var confirmingDiscard = false
@@ -77,7 +78,7 @@ struct ImportStartSheet: View {
     // `ImageRenderer` on iOS when the render is torn down, which is how the tests draw this.
     NavigationStack {
       content
-        .navigationTitle(Copy.imports.title.text)
+        .navigationTitle(Copy.imports.title.text(wording))
         #if os(iOS)
           .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -293,7 +294,7 @@ struct ImportStartSheet: View {
         Button {
           model.start()
         } label: {
-          Text(verbatim: Copy.imports.distill.text)
+          Text(verbatim: Copy.imports.distill.text(wording))
         }
         .buttonStyle(RecipeActionButtonStyle(.primary))
         .disabled(!model.canStart)
@@ -330,7 +331,7 @@ struct ImportStartSheet: View {
           .bedrockType(.code)
           .foregroundStyle(Brand.Colors.textMuted)
       } else {
-        Text(verbatim: Copy.imports.distilling.text)
+        Text(verbatim: Copy.imports.distilling.text(wording))
           .bedrockType(.body)
           .foregroundStyle(Brand.Colors.textMuted)
       }
@@ -387,7 +388,7 @@ struct ImportStartSheet: View {
         Button {
           model.another()
         } label: {
-          Text(verbatim: Copy.imports.another.text)
+          Text(verbatim: Copy.imports.another.text(wording))
         }
         .buttonStyle(RecipeActionButtonStyle())
       }

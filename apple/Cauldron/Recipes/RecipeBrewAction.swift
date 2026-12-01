@@ -6,6 +6,7 @@ import SwiftUI
 /// and iPad it covers the screen, from the shell's `BrewLauncher` where there is one; on the Mac
 /// it opens a window of its own.
 struct RecipeBrewAction: View {
+  @Environment(\.wording) private var wording
   let recipe: RecipeRecord
   let scale: Scale
 
@@ -20,7 +21,7 @@ struct RecipeBrewAction: View {
 
   var body: some View {
     Button(action: start) {
-      Text(verbatim: Copy.recipes.startBrewing.text)
+      Text(verbatim: Copy.recipes.startBrewing.text(wording))
     }
     .buttonStyle(RecipeActionButtonStyle(.primary))
     #if os(iOS)

@@ -3,11 +3,12 @@ import CauldronImports
 import CauldronKit
 import SwiftUI
 
-/// Settings: appearance, the iCloud status, and one section for each feature that adds its own
+/// Settings: appearance, the Magic words switch, the iCloud status, and one section for each feature that adds its own
 /// (export, AI). Those are views of their own in
 /// `Sections/`, so replacing one doesn't touch this file.
 struct SettingsView: View {
   @AppStorage(AppearanceChoice.storageKey) private var appearance = AppearanceChoice.standard
+  @AppStorage(MagicWords.storageKey) private var magicWords = false
   @Environment(SyncStatusModel.self) private var sync
 
   var body: some View {
@@ -28,6 +29,17 @@ struct SettingsView: View {
           Text(verbatim: Copy.settings.appearance.title.text)
         } footer: {
           Text(verbatim: Copy.settings.appearance.hint.text)
+        }
+
+        Section {
+          Toggle(isOn: $magicWords) {
+            Text(verbatim: Copy.settings.wording.magicWords.text)
+          }
+          .listRowBackground(Brand.Colors.bgSurface)
+        } header: {
+          Text(verbatim: Copy.settings.wording.title.text)
+        } footer: {
+          Text(verbatim: Copy.settings.wording.magicWordsNote.text)
         }
 
         Section {

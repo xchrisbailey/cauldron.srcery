@@ -230,3 +230,22 @@ final class FakeICloudAccount: ICloudAccount, @unchecked Sendable {
   func changes() -> AsyncStream<ICloudStatus> { stream }
   func send(_ status: ICloudStatus) { continuation.yield(status) }
 }
+
+@MainActor
+@Suite("Magic words")
+struct MagicWordsTests {
+  @Test func everydayWordsUnlessTheSwitchIsOn() throws {
+    let suite = "MagicWordsTests-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    #expect(MagicWords.current(in: defaults) == .everyday)
+    defaults.set(true, forKey: MagicWords.storageKey)
+    #expect(MagicWords.current(in: defaults) == .magic)
+  }
+
+  @Test func theSwitchBringsBackTheSpellbookVerbs() {
+    #expect(Copy.recipes.conjure.text(MagicWords.wording(false)) == "New recipe")
+    #expect(Copy.recipes.conjure.text(MagicWords.wording(true)) == "Conjure a recipe")
+    #expect(EnvironmentValues().wording == .everyday)
+  }
+}

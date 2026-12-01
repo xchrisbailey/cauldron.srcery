@@ -7,6 +7,7 @@ import SwiftUI
 /// Previous and Next. Timers keep running across steps, and the screen stays on. Shared by the
 /// iPhone's full-screen cover and the Mac's brew window.
 struct BrewScreen: View {
+  @Environment(\.wording) private var wording
   let model: BrewModel
   /// The recipe, to mark it cooked when the last step is done.
   let recipe: RecipeRecord
@@ -285,7 +286,7 @@ struct BrewScreen: View {
       Button {
         Task { await finish() }
       } label: {
-        Text(verbatim: Copy.brewing.brewed.text)
+        Text(verbatim: Copy.brewing.brewed.text(wording))
       }
       .buttonStyle(RecipeActionButtonStyle(forwardKind))
     } else {

@@ -7,6 +7,7 @@ import SwiftUI
 struct EmptyState: View {
   let systemImage: String
   let message: CopyString
+  @Environment(\.wording) private var wording
 
   var body: some View {
     VStack(spacing: 12) {
@@ -14,7 +15,7 @@ struct EmptyState: View {
         .font(.system(size: 40, weight: .light))
         .foregroundStyle(Brand.Colors.primary)
         .accessibilityHidden(true)
-      Text(verbatim: message.text)
+      Text(verbatim: message.text(wording))
         .bedrockType(.body)
         .foregroundStyle(Brand.Colors.textMuted)
         .multilineTextAlignment(.center)

@@ -7,6 +7,7 @@ import SwiftUI
 /// beside it. Where there is room (a Mac, an iPad) the two sit side by side; on iPhone a recipe
 /// opens over the list. The shell already has a sidebar, so this doesn't nest a split view in it.
 struct RecipesRoot: View {
+  @Environment(\.wording) private var wording
   @Query(filter: #Predicate<RecipeRecord> { $0.deletedAt == nil })
   private var recipes: [RecipeRecord]
   @Environment(\.searchKeywords) private var searchKeywords
@@ -141,7 +142,7 @@ struct RecipesRoot: View {
     #else
       // ⌘K on an iPad or iPhone with a keyboard, as the Mac's menu has it.
       .background {
-        Button(Copy.recipes.summon.text) { summoning = true }
+        Button(Copy.recipes.summon.text(wording)) { summoning = true }
         .keyboardShortcut("k", modifiers: .command)
         .frame(width: 0, height: 0)
         .opacity(0)
@@ -171,14 +172,15 @@ struct RecipesRoot: View {
     }
     .confirmationDialog(
       // copylint:ignore -- preserve empty title while this dialog is hidden
-      Text(verbatim: banishing.map { Copy.recipes.banishConfirm($0.title).verb.text } ?? ""),
+      Text(
+        verbatim: banishing.map { Copy.recipes.banishConfirm($0.title).verb.text(wording) } ?? ""),
       isPresented: Binding(get: { banishing != nil }, set: { if !$0 { banishing = nil } }),
       titleVisibility: .visible, presenting: banishing
     ) { recipe in
       Button(role: .destructive) {
         banish(recipe)
       } label: {
-        Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text)
+        Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text(wording))
       }
       Button(role: .cancel) {
       } label: {
@@ -240,14 +242,14 @@ struct RecipesRoot: View {
         conjuring = true
       } label: {
         Label {
-          Text(verbatim: Copy.recipes.conjure.text)
+          Text(verbatim: Copy.recipes.conjure.text(wording))
         } icon: {
           Image(systemName: "plus")
         }
       }
       Button(action: startDistilling) {
         Label {
-          Text(verbatim: Copy.recipes.distillFromLink.text)
+          Text(verbatim: Copy.recipes.distillFromLink.text(wording))
         } icon: {
           Image(systemName: "square.and.arrow.down")
         }
@@ -443,7 +445,7 @@ extension RecipesRoot {
     Button(role: .destructive) {
       banishing = recipe
     } label: {
-      Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text)
+      Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text(wording))
     }
     .tint(Brand.Colors.danger)
   }
@@ -563,7 +565,7 @@ extension RecipesRoot {
   private func show(_ next: RecipeNotice) {
     withAnimation { notice = next }
     noticeCount += 1
-    AccessibilityNotification.Announcement(next.text).post()
+    AccessibilityNotification.Announcement(next.text(wording)).post()
   }
 }
 

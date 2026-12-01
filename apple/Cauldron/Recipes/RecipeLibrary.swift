@@ -213,9 +213,9 @@ enum RecipeNotice {
   /// A copy was made and its editor opened.
   case duplicated
 
-  var text: String {
+  func text(_ wording: Wording) -> String {
     switch self {
-    case .banished(let recipe): Copy.recipeView.banished(recipe.title).text
+    case .banished(let recipe): Copy.recipeView.banished(recipe.title).text(wording)
     case .restored: Copy.recipeView.restored.text
     case .duplicated: Copy.recipeView.duplicated.text
     }

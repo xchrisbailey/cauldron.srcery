@@ -28,6 +28,7 @@ enum RecipeWindowState {
 /// cook. It reads its recipe live, so a recipe banished or deleted while the window is
 /// open turns the window into a short message instead of leaving it showing what is gone.
 struct RecipeWindow: View {
+  @Environment(\.wording) private var wording
   let request: RecipeWindowRequest
 
   @Query private var matches: [RecipeRecord]
@@ -46,14 +47,14 @@ struct RecipeWindow: View {
         RecipeDetailView(recipe: recipe, inOwnWindow: true) { banishing = true }
           .navigationTitle(recipe.title)
           .confirmationDialog(
-            Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text),
+            Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text(wording)),
             isPresented: $banishing, titleVisibility: .visible
           ) {
             Button(role: .destructive) {
               RecipeLibrary.banish(recipe)
               banishing = false
             } label: {
-              Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text)
+              Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text(wording))
             }
             Button(role: .cancel) {
             } label: {
@@ -63,7 +64,7 @@ struct RecipeWindow: View {
             Text(verbatim: Copy.recipes.banishConfirm(recipe.title).confirm.text)
           }
       case .banished(let recipe):
-        gone(Copy.recipeView.banished(recipe.title).text) {
+        gone(Copy.recipeView.banished(recipe.title).text(wording)) {
           Button {
             RecipeLibrary.restore(recipe)
           } label: {

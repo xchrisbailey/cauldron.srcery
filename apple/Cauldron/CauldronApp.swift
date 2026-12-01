@@ -146,7 +146,9 @@ struct CauldronApp: App {
       .modelContainer(container)
       .defaultSize(width: 920, height: 800)
       // Brew mode, one window for each recipe being cooked.
-      WindowGroup(Copy.pageTitles.brew.text, id: "brew", for: BrewRequest.self) { $request in
+      WindowGroup(
+        Copy.pageTitles.brew.text(MagicWords.current()), id: "brew", for: BrewRequest.self
+      ) { $request in
         if let request {
           BrewWindow(request: request)
             .environment(sync)

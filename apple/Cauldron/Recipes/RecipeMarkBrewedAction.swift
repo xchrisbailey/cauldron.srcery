@@ -5,6 +5,7 @@ import SwiftUI
 /// "Brewed it today" on a recipe's page: marks the recipe cooked today, with the same write
 /// brew mode makes at its last step. Afterwards the button says so, for a moment.
 struct RecipeMarkBrewedAction: View {
+  @Environment(\.wording) private var wording
   let recipe: RecipeRecord
 
   @Environment(\.modelContext) private var context
@@ -13,7 +14,7 @@ struct RecipeMarkBrewedAction: View {
 
   var body: some View {
     Button(action: markBrewed) {
-      Text(verbatim: confirmation ?? Copy.recipeView.markBrewed.text)
+      Text(verbatim: confirmation ?? Copy.recipeView.markBrewed.text(wording))
     }
     .buttonStyle(RecipeActionButtonStyle(.quiet))
     .disabled(recipe.isBanished)
@@ -28,7 +29,7 @@ struct RecipeMarkBrewedAction: View {
     do {
       guard let today = RecipeCooking.today() else { throw RecipeCooking.NoDay() }
       try RecipeCooking.markCooked(recipe, on: today, context: context)
-      say(Copy.recipeView.brewedToday.text)
+      say(Copy.recipeView.brewedToday.text(wording))
     } catch {
       say(Copy.errors.internal.text)
     }

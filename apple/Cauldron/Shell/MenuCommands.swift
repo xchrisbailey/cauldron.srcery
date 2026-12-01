@@ -70,6 +70,8 @@ enum MenuCommand: CaseIterable {
 struct FrontWindow {
   var library: LibraryCommands?
   var recipe: RecipeCommands?
+  /// Which words the menu items use.
+  var wording: Wording = .everyday
 
   func isEnabled(_ command: MenuCommand) -> Bool {
     switch command {
@@ -86,9 +88,9 @@ struct FrontWindow {
     case .newRecipe: Copy.macMenu.newRecipe.text
     case .importRecipe: Copy.macMenu.importRecipe.text
     case .findRecipes: Copy.macMenu.findRecipes.text
-    case .summonRecipe: Copy.recipes.summon.text
+    case .summonRecipe: Copy.recipes.summon.text(wording)
     case .editRecipe: Copy.recipeView.edit.text
-    case .brewRecipe: Copy.recipes.startBrewing.text
+    case .brewRecipe: Copy.recipes.startBrewing.text(wording)
     case .duplicateRecipe: Copy.recipeView.duplicate.text
     case .printRecipe: Copy.recipeView.print.text
     case .openRecipeInWindow: Copy.macMenu.openInNewWindow.text
