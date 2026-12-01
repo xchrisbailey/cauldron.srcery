@@ -282,6 +282,7 @@ enum CopyReference {
     .init(path: "recipeView.duplicate", tone: .plain, text: "Duplicate"),
     .init(path: "recipeView.duplicated", tone: .plain, text: "Copy made. You're editing it now."),
     .init(path: "recipeView.print", tone: .plain, text: "Print"),
+    .init(path: "recipeView.moreActions", tone: .plain, text: "More actions"),
     .init(
       path: "recipeView.markBrewed", tone: .voice,
       text: "Cooked it today",

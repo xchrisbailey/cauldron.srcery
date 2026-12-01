@@ -57,7 +57,6 @@ struct SettingsView: View {
       .scrollContentBackground(.hidden)
       .readingColumn(maxWidth: ReadingColumn.form)
       .background(Brand.Colors.bg)
-      .brandWindowToolbar()
       .navigationTitle(Copy.settings.title.text)
     }
   }

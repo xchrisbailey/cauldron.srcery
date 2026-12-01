@@ -146,6 +146,8 @@ extension Copy {
     public let duplicate = plain("Duplicate")
     public let duplicated = plain("Copy made. You're editing it now.")
     public let print = plain("Print")
+    /// The recipe page's menu in the top bar: Duplicate, Print, Delete and the rest.
+    public let moreActions = plain("More actions")
     public let markBrewed = voice("Cooked it today", magic: "Brewed it today")
     public let brewedToday = voice(
       "Marked as cooked today.", magic: "Brewed. Marked as cooked today.")

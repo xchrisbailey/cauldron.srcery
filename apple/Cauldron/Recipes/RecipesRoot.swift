@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronImports
 import CauldronKit
 import SwiftData
@@ -7,6 +8,9 @@ import SwiftUI
 /// beside it. Where there is room (a Mac, an iPad) the two sit side by side; on iPhone a recipe
 /// opens over the list. The shell already has a sidebar, so this doesn't nest a split view in it.
 struct RecipesRoot: View {
+  /// Whether this is the iPhone's search tab: the library under the system's bottom search
+  /// field. The Recipes tab beside it then has no field of its own.
+  var searchTab = false
   @Environment(\.wording) private var wording
   @Query(filter: #Predicate<RecipeRecord> { $0.deletedAt == nil })
   private var recipes: [RecipeRecord]
@@ -27,6 +31,8 @@ struct RecipesRoot: View {
   @State private var banishing: RecipeRecord?
   /// Whether the editor is open on a new recipe.
   @State private var conjuring = false
+  /// Whether +'s choice between a new recipe and an import is open.
+  @State private var choosingNew = false
   private struct ImportPresentation: Identifiable {
     let id = UUID()
     let model: ImportModel
@@ -215,8 +221,8 @@ struct RecipesRoot: View {
   private var stack: some View {
     NavigationStack(path: $path) {
       library(opening: .over)
-        .searchable(
-          text: $search, placement: searchPlacement,
+        .searchableIf(
+          searchTab, text: $search,
           prompt: Text(verbatim: Copy.library.searchPlaceholder.text)
         )
         .toolbar { libraryTools }
@@ -228,33 +234,11 @@ struct RecipesRoot: View {
     }
   }
 
-  private var searchPlacement: SearchFieldPlacement {
-    #if os(iOS)
-      .navigationBarDrawer(displayMode: .always)
-    #else
-      .automatic
-    #endif
-  }
-
+  /// Sort, then the one primary action: +, tinted glass at the top right, which offers a new
+  /// recipe or Import from a link.
+  @ToolbarContentBuilder
   private var libraryTools: some ToolbarContent {
-    ToolbarItemGroup {
-      Button {
-        conjuring = true
-      } label: {
-        Label {
-          Text(verbatim: Copy.recipes.conjure.text(wording))
-        } icon: {
-          Image(systemName: "plus")
-        }
-      }
-      Button(action: startDistilling) {
-        Label {
-          Text(verbatim: Copy.recipes.distillFromLink.text(wording))
-        } icon: {
-          Image(systemName: "square.and.arrow.down")
-        }
-      }
-      if !tagOptions.isEmpty || tagFilter != nil { tagMenu }
+    ToolbarItem {
       Menu {
         Picker(selection: $sort) {
           ForEach(RecipeSort.allCases) { choice in
@@ -271,39 +255,40 @@ struct RecipesRoot: View {
         }
       }
     }
+    if !searchTab {
+      ToolbarSpacer(.fixed)
+      ToolbarItem {
+        Button {
+          choosingNew = true
+        } label: {
+          Label {
+            Text(verbatim: Copy.recipes.conjure.text(wording))
+          } icon: {
+            Image(systemName: "plus")
+          }
+        }
+        .brandProminentGlass()
+        .accessibilityIdentifier("newRecipe")
+        // Anchored to the button, so it opens as a popover from it where there's room.
+        .confirmationDialog(
+          Text(verbatim: Copy.recipes.conjure.text(wording)), isPresented: $choosingNew,
+          titleVisibility: .hidden
+        ) {
+          Button {
+            conjuring = true
+          } label: {
+            Text(verbatim: Copy.recipes.conjure.text(wording))
+          }
+          Button(action: startDistilling) {
+            Text(verbatim: Copy.recipes.distillFromLink.text(wording))
+          }
+        }
+      }
+    }
   }
 
   private var tagOptions: [TagOption] {
     RecipeLibrary.tagOptions(recipes, selected: tagFilter)
-  }
-
-  /// Narrows the library to one tag, with the number of recipes beside each; when one is
-  /// chosen it can be renamed from here.
-  private var tagMenu: some View {
-    Menu {
-      Picker(selection: $tagFilter) {
-        Text(verbatim: Copy.library.allTags.text).tag(String?.none)
-        ForEach(tagOptions) { option in
-          Text(verbatim: option.label).tag(Optional(option.key))
-        }
-      } label: {
-        Text(verbatim: Copy.library.tag.text)
-      }
-      if tagFilter != nil {
-        Divider()
-        Button {
-          renamingTag = true
-        } label: {
-          Text(verbatim: Copy.libraryNative.renameTag.text)
-        }
-      }
-    } label: {
-      Label {
-        Text(verbatim: Copy.library.tag.text)
-      } icon: {
-        Image(systemName: tagFilter == nil ? "tag" : "tag.fill")
-      }
-    }
   }
 
   // MARK: Library
@@ -345,6 +330,14 @@ struct RecipesRoot: View {
   /// The exact matches, then any close ones under their own heading.
   @ViewBuilder
   private func rows(_ visible: [RecipeMatch], opening: Opening) -> some View {
+    if !tagOptions.isEmpty || tagFilter != nil {
+      TagFilterBar(
+        options: tagOptions, selection: $tagFilter, onRename: { renamingTag = true }
+      )
+      .listRowBackground(Color.clear)
+      .listRowSeparator(.hidden)
+      .listRowInsets(EdgeInsets(top: Space.s1, leading: 0, bottom: Space.s2, trailing: 0))
+    }
     Section {
       ForEach(visible.exact) { match in
         row(match, opening: opening)
@@ -392,6 +385,17 @@ struct RecipesRoot: View {
 }
 
 extension View {
+  /// The system search field, only where `on`: the search tab on iPhone. Elsewhere on iPhone
+  /// the library has no field of its own, since the search tab is beside the tab bar.
+  @ViewBuilder
+  fileprivate func searchableIf(_ on: Bool, text: Binding<String>, prompt: Text) -> some View {
+    if on {
+      searchable(text: text, prompt: prompt)
+    } else {
+      self
+    }
+  }
+
   /// A library card as a list row: no fill of its own, no separator, a little air, and the
   /// actions for banishing it.
   fileprivate func libraryRow<Banish: View>(

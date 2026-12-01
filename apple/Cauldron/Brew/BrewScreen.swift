@@ -3,7 +3,7 @@ import CauldronKit
 import SwiftData
 import SwiftUI
 
-/// Brew mode: one step at a time in large type, with the step's ingredients and timer, and
+/// Cook mode: one step at a time in large type, with the step's ingredients and timer, and
 /// Previous and Next. Timers keep running across steps, and the screen stays on. Shared by the
 /// iPhone's full-screen cover and the Mac's brew window.
 struct BrewScreen: View {
@@ -17,7 +17,7 @@ struct BrewScreen: View {
   @State private var couldntSave = false
   /// The editor, offered when there are no steps.
   @State private var editing = false
-  @ScaledMetric(relativeTo: .title) private var stepSize: CGFloat = 24
+  @ScaledMetric(relativeTo: .title) private var stepSize: CGFloat = TypeStyle.title1.size
   /// Whether the screen is wide enough for the step and what it needs side by side.
   @State private var wide = false
 
@@ -44,6 +44,7 @@ struct BrewScreen: View {
           }
         }
         otherTimers
+        notes
         controls
       } else {
         EmptyState(systemImage: "timer", message: Copy.brewing.noSteps)
@@ -59,8 +60,8 @@ struct BrewScreen: View {
         .buttonStyle(RecipeActionButtonStyle())
       }
     }
-    .padding(.horizontal, 20)
-    .padding(.vertical, 18)
+    .padding(.horizontal, Space.s5)
+    .padding(.vertical, Space.s4)
     .frame(maxWidth: wide ? 1200 : 680, maxHeight: .infinity, alignment: .top)
     .frame(maxWidth: .infinity)
     .onGeometryChange(for: Bool.self) { proxy in
@@ -91,15 +92,12 @@ struct BrewScreen: View {
   private var header: some View {
     HStack(alignment: .firstTextBaseline) {
       Button(action: onClose) {
-        HStack(spacing: 4) {
-          Image(systemName: "chevron.left").accessibilityHidden(true)
-          Text(verbatim: model.plan.recipe.title).lineLimit(1)
-        }
-        .bedrockType(.callout)
-        .foregroundStyle(Brand.Colors.textMuted)
-        .frame(minHeight: 44)
+        Image(systemName: "xmark")
+          .frame(width: 32, height: 32)
+          .accessibilityHidden(true)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.glass)
+      .buttonBorderShape(.circle)
       .accessibilityLabel(
         Text(
           verbatim: Copy.display.leaveRecipe(
@@ -115,13 +113,16 @@ struct BrewScreen: View {
           .bedrockType(.code)
           .foregroundStyle(Brand.Colors.textMuted)
       }
+      Spacer()
+      // Balances the close button, so the step count sits in the middle.
+      Color.clear.frame(width: 44, height: 1)
     }
   }
 
   private var progressBar: some View {
     GeometryReader { proxy in
       ZStack(alignment: .leading) {
-        Capsule().fill(Brand.Colors.bgSubtle)
+        Capsule().fill(Brand.Colors.bgMuted)
         Capsule().fill(Brand.Colors.primary)
           .frame(width: proxy.size.width * model.progress)
       }
@@ -176,19 +177,21 @@ struct BrewScreen: View {
     if model.step != nil {
       let ingredients = model.plan.ingredients(for: model.index)
       if !ingredients.isEmpty {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.s2) {
           Text(verbatim: Copy.brewing.forThisStep.text)
-            .bedrockType(.callout)
+            .bedrockType(.caption)
             .foregroundStyle(Brand.Colors.textMuted)
             .accessibilityAddTraits(.isHeader)
           ForEach(Array(ingredients.enumerated()), id: \.offset) { _, line in
             IngredientLineView(line: line)
           }
         }
+        .brandCard()
       }
       if let seconds = model.timerSeconds {
         BrewTimerRing(model: model, seconds: seconds)
           .frame(maxWidth: .infinity)
+          .brandCard()
       }
     }
   }
@@ -233,19 +236,29 @@ struct BrewScreen: View {
 
   // MARK: Controls
 
+  /// Previous and Next in one Liquid Glass bar at the bottom, blending as one shape. The way
+  /// forward is the tinted one unless the timer's Start or Resume leads.
   private var controls: some View {
-    VStack(spacing: 10) {
+    GlassEffectContainer(spacing: Space.s2) {
       // Side by side where they fit; stacked, with the way forward first, where they don't.
       ViewThatFits(in: .horizontal) {
-        HStack(spacing: 8) {
+        HStack(spacing: Space.s2) {
           previousButton
           forwardButtons
         }
-        VStack(spacing: 8) {
+        VStack(spacing: Space.s2) {
           forwardButtons
           previousButton
         }
       }
+    }
+    .controlSize(.large)
+  }
+
+  /// What the screen has to say under the step: a save that failed, refused notifications, and
+  /// the reminder that the screen stays on (or, on the Mac, the keys).
+  private var notes: some View {
+    VStack(spacing: Space.s2) {
       if couldntSave {
         Text(verbatim: Copy.errors.internal.text)
           .bedrockType(.callout)
@@ -272,9 +285,9 @@ struct BrewScreen: View {
     Button {
       model.previous()
     } label: {
-      Text(verbatim: Copy.brewing.previousStep.text)
+      Text(verbatim: Copy.brewing.previousStep.text).frame(maxWidth: .infinity)
     }
-    .buttonStyle(RecipeActionButtonStyle())
+    .buttonStyle(.glass)
     .disabled(!model.canGoBack)
     .keyboardShortcut(.leftArrow, modifiers: [])
   }
@@ -283,26 +296,32 @@ struct BrewScreen: View {
   @ViewBuilder
   private var forwardButtons: some View {
     if model.isLast {
-      Button {
-        Task { await finish() }
-      } label: {
-        Text(verbatim: Copy.brewing.brewed.text(wording))
-      }
-      .buttonStyle(RecipeActionButtonStyle(forwardKind))
+      forwardStyle(
+        Button {
+          Task { await finish() }
+        } label: {
+          Text(verbatim: Copy.brewing.brewed.text(wording)).frame(maxWidth: .infinity)
+        })
     } else {
-      Button {
-        model.next()
-      } label: {
-        Text(verbatim: Copy.brewing.nextStep.text)
-      }
-      .buttonStyle(RecipeActionButtonStyle(forwardKind))
+      forwardStyle(
+        Button {
+          model.next()
+        } label: {
+          Text(verbatim: Copy.brewing.nextStep.text).frame(maxWidth: .infinity)
+        }
+      )
       .keyboardShortcut(.rightArrow, modifiers: [])
     }
   }
 
-  /// Next step or Brewed is filled unless the timer's Start or Resume is the one.
-  private var forwardKind: RecipeActionButtonStyle.Kind {
-    model.leadingButton == .step ? .primary : .secondary
+  /// Next step or Done cooking is tinted glass unless the timer's Start or Resume is the one.
+  @ViewBuilder
+  private func forwardStyle(_ button: some View) -> some View {
+    if model.leadingButton == .step {
+      button.brandProminentGlass()
+    } else {
+      button.buttonStyle(.glass)
+    }
   }
 
   private func finish() async {
@@ -400,7 +419,10 @@ extension RecipeCooking {
 enum BrewStepText {
   static func attributed(_ text: String, size: CGFloat) -> AttributedString {
     var result = AttributedString(text)
-    result.font = .brand(.body, size: size)
+    // title1's size at title2's semibold weight, so a long step stays readable.
+    result.font = Font(
+      Brand.Fonts.ctFont(
+        .ui, size: size, weight: Brand.Fonts.weightValue(TypeStyle.title2.weight)))
     for range in StepMeasures.ranges(in: text) {
       if let lower = AttributedString.Index(range.lowerBound, within: result),
         let upper = AttributedString.Index(range.upperBound, within: result)

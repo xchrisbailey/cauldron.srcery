@@ -190,3 +190,52 @@ struct TagRenameSheet: View {
     }
   }
 }
+
+/// The tag filters above the library: All tags, then each tag, as chips that scroll sideways.
+/// The chosen one is `primarySubtle` with `primaryText`; the rest are outlined in
+/// `borderStrong`. A chosen tag can be renamed from its menu.
+struct TagFilterBar: View {
+  let options: [TagOption]
+  @Binding var selection: String?
+  let onRename: () -> Void
+
+  var body: some View {
+    ScrollView(.horizontal) {
+      HStack(spacing: Space.s2) {
+        chip(Copy.library.allTags.text, key: nil)
+        ForEach(options) { option in
+          chip(option.name, key: option.key)
+            .accessibilityLabel(Text(verbatim: option.label))
+        }
+      }
+      .padding(.horizontal, Space.s4)
+    }
+    .scrollIndicators(.hidden)
+  }
+
+  private func chip(_ title: String, key: String?) -> some View {
+    let chosen = selection == key
+    return Button {
+      selection = key
+    } label: {
+      Text(verbatim: title)
+        .bedrockType(.callout)
+        .lineLimit(1)
+        .padding(.horizontal, Space.s3)
+        .frame(minHeight: 32)
+        .foregroundStyle(chosen ? Brand.Colors.primaryText : Brand.Colors.text)
+        .background(chosen ? Brand.Colors.primarySubtle : Color.clear, in: Capsule())
+        .overlay(Capsule().stroke(chosen ? Color.clear : Brand.Colors.borderStrong))
+        .contentShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(chosen ? .isSelected : [])
+    .contextMenu {
+      if chosen, key != nil {
+        Button(action: onRename) {
+          Text(verbatim: Copy.libraryNative.renameTag.text)
+        }
+      }
+    }
+  }
+}

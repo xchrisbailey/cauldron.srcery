@@ -1,9 +1,9 @@
 import Bedrock
 import SwiftUI
 
-/// The look of a button in a recipe's action bar: `primary` is the one filled in `magic`,
-/// `secondary` sits on a `surface0` plate, and `quiet` is bare text for the actions that should
-/// stay reachable without competing.
+/// The look of a button inside a page's content: `primary` is the one filled in `primary`,
+/// `secondary` sits on a `bgSubtle` plate, and `quiet` is bare text for the actions that should
+/// stay reachable without competing. Floating buttons use the glass styles instead.
 struct RecipeActionButtonStyle: ButtonStyle {
   enum Kind { case primary, secondary, quiet }
 
@@ -20,19 +20,19 @@ struct RecipeActionButtonStyle: ButtonStyle {
       .lineLimit(1)
       // Asks for the whole label, so a row of buttons that can't fit stacks instead.
       .fixedSize(horizontal: true, vertical: false)
-      .padding(.horizontal, kind == .quiet ? 8 : 14)
+      .padding(.horizontal, kind == .quiet ? Space.s2 : Space.s4)
       .frame(minHeight: 44)
       // Plates share a row's width; quiet text keeps its own and wraps on to the next line.
       .frame(maxWidth: kind == .quiet ? nil : .infinity)
       .foregroundStyle(foreground)
-      .background(fill, in: RoundedRectangle(cornerRadius: 10))
+      .background(fill, in: RoundedRectangle(cornerRadius: Radius.md))
       .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
-      .contentShape(RoundedRectangle(cornerRadius: 10))
+      .contentShape(RoundedRectangle(cornerRadius: Radius.md))
   }
 
   private var foreground: Color {
     switch kind {
-    case .primary: Brand.Colors.bg
+    case .primary: Brand.Colors.onPrimary
     case .secondary, .quiet: Brand.Colors.text
     }
   }

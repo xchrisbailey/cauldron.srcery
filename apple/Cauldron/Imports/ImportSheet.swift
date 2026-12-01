@@ -5,7 +5,7 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Distill: a link or pasted text in, and the draft opens in the editor to review. One sheet
+/// Import: a link or pasted text in, and the draft opens in the editor to review. One sheet
 /// holds all of it, so the editor replaces the form in the same sheet; Cancel in the editor
 /// closes the lot and nothing has been stored.
 struct ImportSheet: View {
@@ -17,6 +17,15 @@ struct ImportSheet: View {
   var onSaved: (RecipeRecord) -> Void = { _ in }
   /// Opens the recipe the draft duplicates; the sheet is closed by the caller.
   var onOpenDuplicate: (UUID) -> Void = { _ in }
+  /// The form opens at a partial height, in the system's Liquid Glass, so the recipe box shows
+  /// behind it. The draft's editor needs the room, so it takes the whole height.
+  @State private var detent = ImportSheet.partial
+
+  static let partial = PresentationDetent.fraction(0.85)
+
+  private var isReady: Bool {
+    if case .ready = model.phase { true } else { false }
+  }
 
   var body: some View {
     Group {
@@ -32,6 +41,10 @@ struct ImportSheet: View {
       if waiting > 0 {
         if case .ready = model.phase {} else { SharedWaitingBadge(count: waiting) }
       }
+    }
+    .presentationDetents(isReady ? [.large] : [Self.partial, .large], selection: $detent)
+    .onChange(of: isReady) { _, ready in
+      if ready { detent = .large }
     }
     // Closed any way at all, such as by a swipe: stop what is running.
     .onDisappear { model.discard() }
@@ -294,7 +307,11 @@ struct ImportStartSheet: View {
         Button {
           model.start()
         } label: {
-          Text(verbatim: Copy.imports.distill.text(wording))
+          Label {
+            Text(verbatim: Copy.imports.distill.text(wording))
+          } icon: {
+            Image(systemName: "sparkles")
+          }
         }
         .buttonStyle(RecipeActionButtonStyle(.primary))
         .disabled(!model.canStart)
@@ -313,7 +330,7 @@ struct ImportStartSheet: View {
       .listStyle(.inset)
     #endif
     .scrollContentBackground(.hidden)
-    .background(Brand.Colors.bg)
+    .sheetCanvas()
     .foregroundStyle(Brand.Colors.text)
     .defaultFocus($focus, model.pastingFor == nil && !model.prefersPaste ? .link : .paste)
   }
@@ -343,9 +360,9 @@ struct ImportStartSheet: View {
       .buttonStyle(RecipeActionButtonStyle())
       .frame(maxWidth: 240)
     }
-    .padding(24)
+    .padding(Space.s6)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Brand.Colors.bg)
+    .sheetCanvas()
     .accessibilityElement(children: .contain)
   }
 
@@ -395,8 +412,20 @@ struct ImportStartSheet: View {
       .frame(maxWidth: 320)
       Spacer(minLength: 0)
     }
-    .padding(24)
+    .padding(Space.s6)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(Brand.Colors.bg)
+    .sheetCanvas()
+  }
+}
+
+extension View {
+  /// The page under a sheet's content. On iPhone the sheet's own Liquid Glass shows through at a
+  /// partial height, so nothing is drawn; the Mac's sheet is a window, which sits on `bg`.
+  fileprivate func sheetCanvas() -> some View {
+    #if os(iOS)
+      self
+    #else
+      background(Brand.Colors.bg)
+    #endif
   }
 }

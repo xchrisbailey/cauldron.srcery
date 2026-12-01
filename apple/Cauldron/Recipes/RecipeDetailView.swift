@@ -3,9 +3,10 @@ import CauldronKit
 import SwiftData
 import SwiftUI
 
-/// One recipe: photo, facts, a servings stepper that scales the ingredients, the method, and
-/// the actions. Brew, Mark brewed and Edit are views of their own (`Recipe*Action`), so
-/// filling one in doesn't touch this file.
+/// One recipe: photo, facts, a servings stepper that scales the ingredients, and the method.
+/// Start cooking is the page's one primary action: tinted glass floating over the page on
+/// iPhone, and in the toolbar on the Mac. Edit sits in the top bar, with Cooked it today,
+/// Duplicate, Print and Delete in its menu.
 struct RecipeDetailView: View {
   @Environment(\.wording) private var wording
   let recipe: RecipeRecord
@@ -32,6 +33,9 @@ struct RecipeDetailView: View {
   /// The copy just made, whose editor is open.
   @State private var copy: RecipeRecord?
   @State private var couldntCopy = false
+  /// What the page says after Cooked it today, for a moment.
+  @State private var cookedNote: String?
+  @State private var cookedNoteCount = 0
   /// Where the page's own title ends in the scrolled content, and whether it has scrolled out of
   /// sight. Until it has, the page's title is the only one; the navigation bar's takes over then.
   @State private var titleBottom: CGFloat = .infinity
@@ -62,9 +66,7 @@ struct RecipeDetailView: View {
         header
         facts
         meta
-        actions
         columns
-        footer
       }
       .padding(20)
       .coordinateSpace(.named(Self.contentSpace))
@@ -72,6 +74,24 @@ struct RecipeDetailView: View {
       .frame(maxWidth: .infinity)
     }
     .background(Brand.Colors.bg)
+    #if os(iOS)
+      // Start cooking floats over the page in tinted glass; the page scrolls under it.
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        RecipeBrewAction(recipe: recipe, scale: scale, fullWidth: true)
+        .brandProminentGlass()
+        .controlSize(.large)
+        .padding(.horizontal, Space.s5)
+        .padding(.bottom, Space.s2)
+        .frame(maxWidth: 640)
+      }
+    #endif
+    .toolbar { recipeTools }
+    .sheet(isPresented: $editing) { RecipeEditorSheet(recipe: recipe) }
+    .task(id: cookedNoteCount) {
+      guard cookedNote != nil else { return }
+      try? await Task.sleep(for: .seconds(4))
+      if !Task.isCancelled { cookedNote = nil }
+    }
     .onScrollGeometryChange(for: Bool.self) { [titleBottom] geometry in
       geometry.contentOffset.y + geometry.contentInsets.top >= titleBottom
     } action: { _, scrolledOut in
@@ -200,6 +220,16 @@ struct RecipeDetailView: View {
   private var meta: some View {
     let source = recipe.sourceURL.flatMap { $0.isEmpty ? nil : $0 }
     let author = recipe.sourceAuthor.flatMap { $0.isEmpty ? nil : $0 }
+    if let cookedNote {
+      Text(verbatim: cookedNote)
+        .bedrockType(.callout)
+        .foregroundStyle(Brand.Colors.successText)
+    }
+    if couldntCopy {
+      Text(verbatim: Copy.errors.internal.text)
+        .bedrockType(.callout)
+        .foregroundStyle(Brand.Colors.dangerText)
+    }
     if source != nil || recipe.lastCookedOn != nil {
       FlowLayout {
         if let source {
@@ -226,20 +256,112 @@ struct RecipeDetailView: View {
     }
   }
 
-  /// Start brewing is the one filled button. The rest are bare text under it: no weight of
-  /// their own, but each still a 44pt target.
-  private var actions: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      RecipeBrewAction(recipe: recipe, scale: scale)
-      FlowLayout(spacing: 0) {
-        RecipeMarkBrewedAction(recipe: recipe)
-        RecipeEditAction(recipe: recipe, isEditing: $editing)
+  // MARK: Actions
+
+  @ToolbarContentBuilder
+  private var recipeTools: some ToolbarContent {
+    ToolbarItem {
+      Button {
+        editing = true
+      } label: {
+        Text(verbatim: Copy.recipeView.edit.text)
       }
-      // The quiet buttons pad their text; take it back so the words line up with the plates.
-      .padding(.leading, -8)
+      .disabled(recipe.isBanished)
     }
-    // Buttons that each fill their share would stretch across a wide window.
-    .frame(maxWidth: 640, alignment: .leading)
+    ToolbarItem {
+      Menu {
+        Button(action: markCooked) {
+          Label {
+            Text(verbatim: Copy.recipeView.markBrewed.text(wording))
+          } icon: {
+            Image(systemName: "checkmark.circle")
+          }
+        }
+        .disabled(recipe.isBanished)
+        Button(action: makeCopy) {
+          Label {
+            Text(verbatim: Copy.recipeView.duplicate.text)
+          } icon: {
+            Image(systemName: "plus.square.on.square")
+          }
+        }
+        .disabled(recipe.isBanished)
+        printItem
+        #if os(macOS)
+          if !inOwnWindow {
+            Button {
+              openWindow(value: RecipeWindowRequest(recipeID: recipe.id))
+            } label: {
+              Label {
+                Text(verbatim: Copy.macMenu.openInNewWindow.text)
+              } icon: {
+                Image(systemName: "macwindow")
+              }
+            }
+          }
+        #endif
+        Divider()
+        Button(role: .destructive, action: onBanish) {
+          Label {
+            Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text(wording))
+          } icon: {
+            Image(systemName: "trash")
+          }
+        }
+      } label: {
+        Label {
+          Text(verbatim: Copy.recipeView.moreActions.text)
+        } icon: {
+          Image(systemName: "ellipsis")
+        }
+      }
+    }
+    #if os(macOS)
+      ToolbarItem {
+        RecipeBrewAction(recipe: recipe, scale: scale)
+          .brandProminentGlass()
+      }
+    #endif
+  }
+
+  /// The Mac prints straight to its print panel. The phone shares the recipe as a PDF, whose
+  /// share sheet has Print, Save to Files and the rest.
+  @ViewBuilder
+  private var printItem: some View {
+    #if os(macOS)
+      Button {
+        RecipePrinting.print(printout)
+      } label: {
+        Label {
+          Text(verbatim: Copy.recipeView.print.text)
+        } icon: {
+          Image(systemName: "printer")
+        }
+      }
+    #else
+      ShareLink(item: printout, preview: SharePreview(printout.title)) {
+        Label {
+          Text(verbatim: Copy.recipeView.print.text)
+        } icon: {
+          Image(systemName: "printer")
+        }
+      }
+    #endif
+  }
+
+  /// Marks the recipe cooked today, with the same write Cook mode makes at its last step.
+  private func markCooked() {
+    let note: String
+    do {
+      guard let today = RecipeCooking.today() else { throw RecipeCooking.NoDay() }
+      try RecipeCooking.markCooked(recipe, on: today, context: context)
+      note = Copy.recipeView.brewedToday.text(wording)
+    } catch {
+      note = Copy.errors.internal.text
+    }
+    cookedNote = note
+    cookedNoteCount += 1
+    AccessibilityNotification.Announcement(note).post()
   }
 
   // MARK: Ingredients and method
@@ -349,60 +471,6 @@ struct RecipeDetailView: View {
       .accessibilityAddTraits(.isHeader)
   }
 
-  // MARK: Bottom
-
-  private var footer: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      if couldntCopy {
-        Text(verbatim: Copy.errors.internal.text)
-          .bedrockType(.callout)
-          .foregroundStyle(Brand.Colors.dangerText)
-      }
-      FlowLayout(spacing: 20) {
-        printButton
-        footerButton(Copy.recipeView.duplicate.text, color: Brand.Colors.textMuted) { makeCopy() }
-          .disabled(recipe.isBanished)
-        Button(role: .destructive, action: onBanish) {
-          Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text(wording))
-            .bedrockType(.callout)
-            .foregroundStyle(Brand.Colors.dangerText)
-            .frame(minHeight: 44)
-        }
-        .buttonStyle(.plain)
-      }
-    }
-  }
-
-  /// The Mac prints straight to its print panel. The phone shares the recipe as a PDF, whose
-  /// share sheet has Print, Save to Files and the rest.
-  @ViewBuilder
-  private var printButton: some View {
-    #if os(macOS)
-      footerButton(Copy.recipeView.print.text, color: Brand.Colors.textMuted) {
-        RecipePrinting.print(printout)
-      }
-    #else
-      ShareLink(item: printout, preview: SharePreview(printout.title)) {
-        Text(verbatim: Copy.recipeView.print.text)
-          .bedrockType(.callout)
-          .foregroundStyle(Brand.Colors.textMuted)
-          .frame(minHeight: 44)
-      }
-    #endif
-  }
-
-  private func footerButton(
-    _ title: String, color: Color, action: @escaping () -> Void
-  ) -> some View {
-    Button(action: action) {
-      Text(verbatim: title)
-        .bedrockType(.callout)
-        .foregroundStyle(color)
-        .frame(minHeight: 44)
-    }
-    .buttonStyle(.plain)
-  }
-
   /// Makes a copy and opens its editor.
   private func makeCopy() {
     guard !recipe.isBanished else { return }
@@ -424,7 +492,8 @@ struct RecipeDetailView: View {
 
     func body(content: Content) -> some View {
       if pushed {
-        content.navigationTitle(title)
+        // A pushed recipe has the screen to itself: Start cooking floats where the tab bar was.
+        content.navigationTitle(title).toolbarVisibility(.hidden, for: .tabBar)
       } else {
         content
       }

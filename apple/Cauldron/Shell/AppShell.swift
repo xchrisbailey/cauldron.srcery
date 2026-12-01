@@ -11,6 +11,10 @@ import SwiftUI
 /// would close an open recipe, a sheet or brew mode.
 struct AppShell: View {
   @State private var destination = AppDestination.recipes
+  #if os(iOS)
+    /// The tab bar's selection: a section, or the search tab beside the bar.
+    @State private var tab = ShellTab.destination(.recipes)
+  #endif
   @Environment(\.modelContext) private var context
   @Environment(SyncStatusModel.self) private var sync
   @Environment(SharedImportQueue.self) private var sharing: SharedImportQueue?
@@ -46,6 +50,9 @@ struct AppShell: View {
     .onChange(of: sharing?.readyToOpen ?? false, initial: true) { _, ready in
       if ready { destination = .recipes }
     }
+    #if os(iOS)
+      .onChange(of: destination) { _, next in tab = .destination(next) }
+    #endif
     .onOpenURL { url in
       if let link = AppLink(url: url) { open(link) }
     }
@@ -64,17 +71,25 @@ struct AppShell: View {
   }
 
   #if os(iOS)
+    /// The system tab bar, in Liquid Glass, with the search tab as the glass button beside it.
+    /// Search opens a glass field at the bottom over the library's results.
     private var tabs: some View {
-      TabView(selection: $destination) {
+      TabView(selection: $tab) {
         ForEach(AppDestination.allCases) { destination in
-          Tab(value: destination) {
+          Tab(value: ShellTab.destination(destination)) {
             AppDestinationView(destination: destination)
           } label: {
             AppDestinationLabel(destination: destination)
           }
         }
+        Tab(value: ShellTab.search, role: .search) {
+          RecipesRoot(searchTab: true).foregroundStyle(Brand.Colors.text)
+        }
       }
       .tabViewStyle(.sidebarAdaptable)
+      .onChange(of: tab) { _, next in
+        if case .destination(let section) = next { destination = section }
+      }
     }
   #endif
 
@@ -99,9 +114,8 @@ struct AppShell: View {
             sidebarRow(.settings)
           }
         }
+        // The system's glass sidebar: no background of our own over it.
         .listStyle(.sidebar)
-        .scrollContentBackground(.hidden)
-        .background(Brand.Colors.bgSurface)
         .navigationTitle(Copy.ui.appName.text)
       } detail: {
         AppDestinationView(destination: destination)
@@ -109,6 +123,14 @@ struct AppShell: View {
     }
   #endif
 }
+
+#if os(iOS)
+  /// What the iPhone's tab bar can select: one of the sections, or the search tab.
+  enum ShellTab: Hashable {
+    case destination(AppDestination)
+    case search
+  }
+#endif
 
 /// A destination's icon and name, for a tab or a sidebar row.
 struct AppDestinationLabel: View {

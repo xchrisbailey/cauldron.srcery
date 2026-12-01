@@ -1,14 +1,17 @@
+import Bedrock
 import CauldronKit
 import SwiftData
 import SwiftUI
 
-/// "Start brewing" on a recipe's page: opens brew mode at the scale the cook chose. On iPhone
+/// "Start cooking" on a recipe's page: opens Cook mode at the scale the cook chose. On iPhone
 /// and iPad it covers the screen, from the shell's `BrewLauncher` where there is one; on the Mac
 /// it opens a window of its own.
 struct RecipeBrewAction: View {
   @Environment(\.wording) private var wording
   let recipe: RecipeRecord
   let scale: Scale
+  /// Whether the label stretches across its row, as the floating button on iPhone does.
+  var fullWidth = false
 
   @Environment(\.modelContext) private var context
   #if os(iOS)
@@ -21,9 +24,14 @@ struct RecipeBrewAction: View {
 
   var body: some View {
     Button(action: start) {
-      Text(verbatim: Copy.recipes.startBrewing.text(wording))
+      Label {
+        Text(verbatim: Copy.recipes.startBrewing.text(wording))
+      } icon: {
+        Image(systemName: "flame")
+      }
+      .frame(maxWidth: fullWidth ? .infinity : nil)
     }
-    .buttonStyle(RecipeActionButtonStyle(.primary))
+    .disabled(recipe.isBanished)
     #if os(iOS)
       .fullScreenCover(item: $session) { session in
         BrewScreen(model: session.model, recipe: session.recipe, onClose: { self.session = nil })
