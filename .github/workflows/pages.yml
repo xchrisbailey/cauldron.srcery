@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - 'site/**'
-      - 'brand/*.svg'
+      - 'apple/Cauldron/Assets.xcassets/AppIcon.appiconset/**'
       - 'apple/Cauldron/Fonts/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:

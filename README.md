@@ -15,8 +15,12 @@ A personal recipe box. Cauldron is a native app for iPhone and Mac that keeps yo
 
 - Keep recipes with structured ingredients, serving sizes, photos, and cooking steps.
 - Import recipes from a link, pasted text, or a photographed page. Send links and text from other apps through the share sheet.
-- Cook with scaled quantities and timers.
+- Find recipes by name, ingredient or tag, forgiving of typos.
+- Cook step by step in Cook mode, with scaled quantities, timers and a Live Activity on the Lock Screen.
 - Keep your collection on your devices, with sync through your private iCloud database. There is no Cauldron account or app server.
+- Choose Light (the default), Dark or Follow system in Settings, and turn on **Magic words** if you'd like the spellbook verbs: Conjure, Distill, Brew and friends. Everyday words are the default.
+
+Cauldron is only a recipe box. Meal planning, the shopping list and macro tracking were taken out in v0.4.0 (decision 35) and may come back one day in a separate app, Macro Major.
 
 AI recipe extraction uses your own Gemini, OpenAI, or Claude API key. Requests go directly from your device to the selected provider; provider charges may apply. A recipe read by the on-device fallback is marked rough and should be checked. See [how AI works](docs/native/ai.md) for data handling and fallback behaviour.
 
@@ -40,7 +44,7 @@ make project    # regenerate the project after editing project.yml; needs XcodeG
 
 [`site/`](site) is a static HTML/CSS/JavaScript page. It uses the existing brand marks and bundled Geist fonts, with no framework, dependencies, analytics, or third-party requests.
 
-[`site/assets/app`](site/assets/app) holds the app screenshots, taken from the simulator and the Mac with the sample recipes, in dark and light. The photographs and the video come from Wikimedia Commons; [`credits.json`](site/assets/credits.json) records each one's source and licence, and the footer credits them.
+[`site/assets/app`](site/assets/app) holds the app screenshots, taken from the simulator and the Mac with the sample recipes, in light and dark. The build copies the Simmer app icon from the app's asset catalog for the favicon and footer. The photographs and the video come from Wikimedia Commons; [`credits.json`](site/assets/credits.json) records each one's source and licence, and the footer credits them.
 
 ```sh
 node site/build.mjs
@@ -53,7 +57,7 @@ The [Pages workflow](.github/workflows/pages.yml) builds and deploys the site wh
 
 ## Brand and development notes
 
-The app uses Chris's Bedrock design system (Geist, Bedrock's tokens, Liquid Glass; see decision 38 in [`docs/native/decisions.md`](docs/native/decisions.md)) and the Simmer app icon. The website still uses Geist and Catppuccin Latte/Mocha. The marks live in [`brand/`](brand); to regenerate them, run `bun install && bun run build` from `brand/`.
+The app and the landing page both use Chris's Bedrock design system: Geist and Geist Mono, Bedrock's colour tokens with light as the default, and Liquid Glass on the app's floating controls (decision 38 in [`docs/native/decisions.md`](docs/native/decisions.md)). The app icon is Simmer, in [`AppIcon.appiconset`](apple/Cauldron/Assets.xcassets/AppIcon.appiconset). The older brand marks and lockups live in [`brand/`](brand); to regenerate them, run `bun install && bun run build` from `brand/`.
 
 - [Contributor conventions](CLAUDE.md)
 - [Native architecture and decisions](docs/native/decisions.md)
