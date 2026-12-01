@@ -13,6 +13,7 @@ extension Copy {
     )
     /// Opens the camera, on a device that has one.
     public let takePhoto = plain("Take a photo")
+
     public init() {}
   }
 }

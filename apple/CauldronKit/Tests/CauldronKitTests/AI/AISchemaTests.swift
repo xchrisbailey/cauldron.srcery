@@ -69,33 +69,12 @@ struct AISchemaTests {
       #expect(items["additionalProperties"] as? Bool == false, "\(name)")
       #expect((items["required"] as? [String])?.count == 3, "\(name)")
     }
-    let meal = try render(AITask.meal("x").schema)
-    let items = try #require(
-      (meal["properties"] as? [String: [String: Any]])?["items"]?["items"] as? [String: Any])
-    #expect(items["additionalProperties"] as? Bool == false)
-    #expect(
-      items["required"] as? [String]
-        == ["name", "amount", "food", "calories", "protein", "carbs", "fat"])
   }
 
   @Test func theRecipeSchemaIsRenderedInFull() throws {
     #expect(
       try text(AITask.extract(ExtractInput(text: "x", kind: .text)).schema)
         == #"{"additionalProperties":false,"properties":{"cookMinutes":{"description":"Whole minutes, or null.","type":["number","null"]},"description":{"description":"One or two sentences about the dish from the text, or null. Never invent one.","type":["string","null"]},"ingredients":{"items":{"additionalProperties":false,"properties":{"line":{"description":"The ingredient line exactly as written, quantity and unit included.","type":"string"},"section":{"description":"The heading it sits under, like \"For the sauce\", or null.","type":["string","null"]},"unsure":{"description":"True when you had to guess at this line or it may be misread.","type":"boolean"}},"required":["line","section","unsure"],"type":"object"},"type":"array"},"notes":{"description":"Tips, storage or substitutions from the text, or null.","type":["string","null"]},"prepMinutes":{"description":"Whole minutes, or null.","type":["number","null"]},"recipe":{"description":"\"found\" when the text has a recipe (ingredients and method). \"inVideo\" when it only points to a recipe shown or spoken in a video. \"missing\" otherwise.","enum":["found","missing","inVideo"],"type":"string"},"servings":{"type":["number","null"]},"steps":{"items":{"additionalProperties":false,"properties":{"section":{"type":["string","null"]},"text":{"description":"One step of the method, as written.","type":"string"},"unsure":{"type":"boolean"}},"required":["text","section","unsure"],"type":"object"},"type":"array"},"tags":{"description":"Up to five short tags already implied by the text, like a cuisine or a diet.","items":{"type":"string"},"type":"array"},"title":{"type":["string","null"]},"totalMinutes":{"description":"Whole minutes, or null.","type":["number","null"]},"unsure":{"description":"Top-level fields you guessed or aren't sure of.","items":{"enum":["title","description","servings","prepMinutes","cookMinutes","totalMinutes","macros","sourceUrl","tags","notes"],"type":"string"},"type":"array"}},"required":["recipe","title","description","servings","prepMinutes","cookMinutes","totalMinutes","ingredients","steps","tags","notes","unsure"],"type":"object"}"#
-    )
-  }
-
-  @Test func theMacrosSchemaIsRenderedInFull() throws {
-    #expect(
-      try text(AITask.macros(MacroEstimateInput(title: nil, servings: nil, ingredients: [])).schema)
-        == #"{"additionalProperties":false,"properties":{"calories":{"description":"Kilocalories per serving.","type":["number","null"]},"carbs":{"description":"Grams of carbohydrate per serving.","type":["number","null"]},"fat":{"description":"Grams of fat per serving.","type":["number","null"]},"protein":{"description":"Grams of protein per serving.","type":["number","null"]},"servings":{"description":"The servings you divided by: the given yield, or your own guess when none was given.","type":["number","null"]}},"required":["servings","calories","protein","carbs","fat"],"type":"object"}"#
-    )
-  }
-
-  @Test func theMealSchemaIsRenderedInFull() throws {
-    #expect(
-      try text(AITask.meal("x").schema)
-        == #"{"additionalProperties":false,"properties":{"items":{"items":{"additionalProperties":false,"properties":{"amount":{"description":"How much, as the cook said it or a typical portion: \"2 large\", \"1 slice\". Null if unknown.","type":["string","null"]},"calories":{"description":"Kilocalories for that amount.","type":["number","null"]},"carbs":{"description":"Grams of carbohydrate for that amount.","type":["number","null"]},"fat":{"description":"Grams of fat for that amount.","type":["number","null"]},"food":{"description":"False when this isn't something eaten or drunk; its numbers must then be null.","type":"boolean"},"name":{"description":"The food, short and plain: \"Eggs\", \"Sourdough\".","type":"string"},"protein":{"description":"Grams of protein for that amount.","type":["number","null"]}},"required":["name","amount","food","calories","protein","carbs","fat"],"type":"object"},"type":"array"}},"required":["items"],"type":"object"}"#
     )
   }
 

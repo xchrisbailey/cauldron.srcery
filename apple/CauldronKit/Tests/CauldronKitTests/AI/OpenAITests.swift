@@ -2,6 +2,9 @@ import CauldronKit
 import Foundation
 import Testing
 
+/// Any request will do where a test is about the request around the task.
+private let sampleTask = AITask.extract(ExtractInput(text: "eggs on toast", kind: .text))
+
 // The response bodies here are written by hand from OpenAI's documented Responses API shapes.
 // They have not been recorded from the live API.
 
@@ -49,7 +52,7 @@ private func failure(type: String? = nil, code: String? = nil, message: String =
 struct OpenAIRequestTests {
   @Test func theRequestGoesToAFixedURLWithTheKeyInItsHeaderOnly() throws {
     let request = try AIProvider.openai.request(
-      for: .meal("eggs on toast"), model: "gpt-test", key: secret)
+      for: sampleTask, model: "gpt-test", key: secret)
     #expect(request.url.absoluteString == "https://api.openai.com/v1/responses")
     #expect(request.url.query == nil)
     #expect(request.headers["Authorization"] == "Bearer \(secret)")
@@ -83,27 +86,17 @@ struct OpenAIRequestTests {
     #expect(properties["recipe"]?["enum"] as? [String] == ["found", "missing", "inVideo"])
   }
 
-  @Test func eachTaskNamesItsSchema() throws {
-    func name(_ task: AITask) throws -> String? {
-      let body = try object(AIProvider.openai.request(for: task, model: "m", key: secret).body)
-      return ((body["text"] as? [String: Any])?["format"] as? [String: Any])?["name"] as? String
-    }
-    #expect(
-      try name(.macros(MacroEstimateInput(title: nil, servings: nil, ingredients: []))) == "macros")
-    #expect(try name(.meal("x")) == "meal")
-  }
-
   @Test func aRequestIsTheSameEveryTime() throws {
-    let one = try AIProvider.openai.request(for: .meal("x"), model: "m", key: secret)
-    #expect(one == (try AIProvider.openai.request(for: .meal("x"), model: "m", key: secret)))
+    let one = try AIProvider.openai.request(for: sampleTask, model: "m", key: secret)
+    #expect(one == (try AIProvider.openai.request(for: sampleTask, model: "m", key: secret)))
   }
 
   @Test func anEmptyModelOrBlankKeyIsRefused() {
     #expect(throws: RecipeAIError.invalidModel) {
-      try AIProvider.openai.request(for: .meal("x"), model: "", key: secret)
+      try AIProvider.openai.request(for: sampleTask, model: "", key: secret)
     }
     #expect(throws: RecipeAIError.missingKey) {
-      try AIProvider.openai.request(for: .meal("x"), model: "m", key: "")
+      try AIProvider.openai.request(for: sampleTask, model: "m", key: "")
     }
   }
 }
@@ -123,25 +116,19 @@ struct OpenAIResponseTests {
       extraction.usage == AIUsage(model: "gpt-6-luna", inputTokens: 640, outputTokens: 97))
   }
 
-  @Test func aMacrosAnswerSplitAcrossPartsIsJoined() throws {
+  @Test func aRecipeAnswerSplitAcrossPartsIsJoined() throws {
     let body = response(parts: [
-      ["type": "output_text", "text": #"{"servings":2,"calories":300,"#],
-      ["type": "output_text", "text": #""protein":20,"carbs":10,"fat":15}"#],
+      ["type": "output_text", "text": #"{"recipe":"found","title":"Fried eggs","description":null,"#],
+      [
+        "type": "output_text",
+        "text":
+          #""servings":1,"prepMinutes":null,"cookMinutes":3,"totalMinutes":null,"ingredients":[{"line":"2 eggs","section":null,"unsure":false}],"steps":[{"text":"Fry them.","section":null,"unsure":false}],"tags":[],"notes":null,"unsure":[]}"#,
+      ],
     ])
     let answer = try AIProvider.openai.answer(status: 200, body: body)
-    #expect(try answer.macros() == Macros(calories: 300, protein: 20, carbs: 10, fat: 15))
-  }
-
-  @Test func aMealAnswerIsRead() throws {
-    let text =
-      #"{"items":[{"name":"Eggs","amount":"2 large","food":true,"calories":143,"protein":12.5,"carbs":1,"fat":9.5}]}"#
-    let items = try AIProvider.openai.answer(status: 200, body: response(text: text)).meal()
-    #expect(
-      items == [
-        DescribedItem(
-          name: "Eggs", amount: "2 large",
-          macros: Macros(calories: 143, protein: 12.5, carbs: 1, fat: 9.5))
-      ])
+    let extraction = try answer.extraction(model: "m")
+    #expect(extraction.outcome == .found)
+    #expect(extraction.recipe.title == "Fried eggs")
   }
 
   @Test func theMessageIsFoundAfterOtherItemsAndMissingUsageIsZero() throws {
@@ -198,7 +185,7 @@ struct OpenAIResponseTests {
       status: 200, body: response(text: #"{"hello":"world"}"#))
     #expect(throws: RecipeAIError.failed(detail: "bad output")) { try wrong.extraction(model: "m") }
     let prose = try AIProvider.openai.answer(status: 200, body: response(text: "Here you go!"))
-    #expect(throws: RecipeAIError.failed(detail: "bad output")) { try prose.meal() }
+    #expect(throws: RecipeAIError.failed(detail: "bad output")) { try prose.extraction(model: "m") }
   }
 
   @Test func aRefusedKeyIsAnInvalidKey() {

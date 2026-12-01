@@ -2,7 +2,7 @@ import CauldronKit
 import Foundation
 import Testing
 
-/// Pins the JSON of export format version 1. A change that fails this test changes the shipped
+/// Pins the JSON of export format version 2, and that version 1 files still read. A change that fails this test changes the shipped
 /// format: add the field in a new version (see docs/native/export-format.md) rather than
 /// editing the expectation.
 @Suite("Export format")
@@ -72,61 +72,127 @@ struct ExportFormatTests {
     cooks: [
       ExportedCook(id: id(30), recipeId: id(1), cookedOn: day("2026-10-04"), createdAt: moment())
     ],
-    planEntries: [
-      ExportedPlanEntry(
-        id: id(40), day: day("2026-10-12"), slot: "dinner", title: "Shakshuka", servings: 4,
-        position: 0, recipeId: id(1), createdAt: moment(), updatedAt: moment()),
-      ExportedPlanEntry(
-        id: id(41), day: day("2026-10-13"), slot: "lunch", title: "Leftovers", servings: nil,
-        position: 1, recipeId: nil, createdAt: moment(), updatedAt: moment()),
-    ],
-    gatherItems: [
-      ExportedGatherItem(
-        id: id(50), weekStart: day("2026-10-12"), item: "tomatoes", itemKey: "tomato",
-        quantity: ExportedQuantity(min: 1, max: nil), unit: "can", aisle: "pantry", checked: true,
-        manual: false, position: 2,
-        sources: [
-          ExportedGatherSource(
-            id: id(51), recipeId: id(1), quantity: ExportedQuantity(min: 1, max: nil), unit: "can")
-        ], createdAt: moment(), updatedAt: moment())
-    ],
-    pantry: [ExportedPantryItem(id: id(60), itemKey: "salt", createdAt: moment())],
-    diary: [
-      ExportedDiaryEntry(
-        id: id(70), day: day("2026-10-11"), slot: "snack", name: "Apple", amount: "1 medium",
-        servings: 1.5,
-        macros: ExportedMacros(calories: 95, protein: 0.5, carbs: 25, fat: 0.3),
-        source: "described", position: 0, macrosPending: false, recipeId: nil,
-        createdAt: moment(), updatedAt: moment())
-    ],
-    favourites: [
-      ExportedFavourite(
-        id: id(80), key: "apple", name: "Apple", amount: nil, servings: 1,
-        macros: ExportedMacros(calories: 95, protein: nil, carbs: nil, fat: nil),
-        source: "manual", recipeId: id(1), createdAt: moment(), updatedAt: moment())
-    ],
-    weighIns: [
-      ExportedWeighIn(
-        id: id(90), day: day("2026-10-11"), weightKg: 74.2, healthSampleID: "HK-1",
-        createdAt: moment(), updatedAt: moment())
-    ],
-    bodyProfile: ExportedBodyProfile(
-      id: id(100), sex: "female", birthDate: day("1990-05-14"), heightCm: 168, activity: "light",
-      goal: "lose", weeklyRateKg: 0.5, proteinPerKg: 1.8, fatShare: 0.25, weightUnit: "kg",
-      heightUnit: "cm", createdAt: moment(), updatedAt: moment()),
-    targets: ExportedTargets(
-      id: id(101), calories: 1800, protein: 120, carbs: 180, fat: 50,
-      overridden: ExportedTargetOverrides(calories: true, protein: false, carbs: false, fat: false),
-      checkedInOn: day("2026-10-03"), createdAt: moment(), updatedAt: moment()),
     preferences: ExportedPreferences(
-      id: id(102), weekStartsOn: 1, unitSystem: "metric", createdAt: moment(),
-      updatedAt: moment())
+      id: id(102), unitSystem: "metric", createdAt: moment(), updatedAt: moment())
   )
 
   static let empty = CauldronExport(exportedAt: moment(), app: ExportedApp(name: "Cauldron"))
 
+  /// The version 2 file: recipes, photos, tags, cooks and preferences.
   // swift-format-ignore
   static let fullJSON = """
+    {
+      "formatVersion": 2,
+      "exportedAt": "2026-10-11T09:30:00.000Z",
+      "app": { "name": "Cauldron", "version": "0.0.1" },
+      "recipes": [
+        {
+          "id": "00000000-0000-0000-0000-000000000001",
+          "title": "Shakshuka",
+          "summary": "Eggs in tomato.",
+          "notes": "Use ripe tomatoes.",
+          "servings": 4,
+          "prepMinutes": 10,
+          "cookMinutes": 25,
+          "totalMinutes": 35,
+          "source": {
+            "platform": "web",
+            "url": "https://example.com/shakshuka",
+            "author": "A. Cook",
+            "fetchedAt": "2026-10-11T09:30:00.500Z"
+          },
+          "macros": { "calories": 420, "protein": 24.5, "carbs": 30 },
+          "macrosSource": "estimated",
+          "macrosPending": false,
+          "ingredients": [
+            {
+              "section": "Sauce",
+              "quantity": { "min": 1, "max": 2 },
+              "unit": "can",
+              "item": "tomatoes",
+              "note": "crushed",
+              "optional": false,
+              "alt": { "quantity": { "min": 28 }, "unit": "oz" },
+              "original": "1-2 cans (28oz) tomatoes, crushed",
+              "itemKey": "tomato"
+            },
+            {
+              "item": "salt",
+              "optional": true,
+              "original": "salt, to taste",
+              "itemKey": "salt"
+            }
+          ],
+          "steps": [
+            { "text": "Simmer.", "timerSeconds": 480 },
+            { "section": "Finish", "text": "Add the eggs." }
+          ],
+          "tagIds": ["00000000-0000-0000-0000-000000000010"],
+          "lastCookedOn": "2026-10-04",
+          "createdAt": "2026-10-11T09:30:00.001Z",
+          "updatedAt": "2026-10-11T09:30:00.002Z"
+        },
+        {
+          "id": "00000000-0000-0000-0000-000000000002",
+          "title": "Banished stew",
+          "source": { "platform": "manual" },
+          "macros": {},
+          "macrosPending": true,
+          "ingredients": [],
+          "steps": [],
+          "tagIds": [],
+          "deletedAt": "2026-10-11T09:30:03.000Z",
+          "createdAt": "2026-10-11T09:30:00.000Z",
+          "updatedAt": "2026-10-11T09:30:00.000Z"
+        }
+      ],
+      "photos": [
+        {
+          "id": "00000000-0000-0000-0000-000000000020",
+          "recipeId": "00000000-0000-0000-0000-000000000001",
+          "file": "photos/00000000-0000-0000-0000-000000000020.jpg",
+          "width": 1600,
+          "height": 1200,
+          "createdAt": "2026-10-11T09:30:00.000Z"
+        },
+        {
+          "id": "00000000-0000-0000-0000-000000000021",
+          "width": 0,
+          "height": 0,
+          "createdAt": "2026-10-11T09:30:00.000Z"
+        }
+      ],
+      "tags": [
+        {
+          "id": "00000000-0000-0000-0000-000000000010",
+          "name": "Breakfast",
+          "kind": "meal",
+          "createdAt": "2026-10-11T09:30:00.000Z",
+          "updatedAt": "2026-10-11T09:30:00.000Z"
+        }
+      ],
+      "cooks": [
+        {
+          "id": "00000000-0000-0000-0000-000000000030",
+          "recipeId": "00000000-0000-0000-0000-000000000001",
+          "cookedOn": "2026-10-04",
+          "createdAt": "2026-10-11T09:30:00.000Z"
+        }
+      ],
+      "preferences": {
+        "id": "00000000-0000-0000-0000-000000000102",
+        "unitSystem": "metric",
+        "createdAt": "2026-10-11T09:30:00.000Z",
+        "updatedAt": "2026-10-11T09:30:00.000Z"
+      }
+    }
+    """
+
+  /// A version 1 file as the first builds wrote it, with the week plan, Gather, pantry, diary,
+  /// weigh-in and target sections that version 2 dropped. It stays so those files keep reading:
+  /// the dropped sections are ignored, not refused. Don't edit it.
+  // swift-format-ignore
+  static let versionOneFullJSON = """
     {
       "formatVersion": 1,
       "exportedAt": "2026-10-11T09:30:00.000Z",
@@ -356,19 +422,13 @@ struct ExportFormatTests {
   // swift-format-ignore
   static let emptyJSON = """
     {
-      "formatVersion": 1,
+      "formatVersion": 2,
       "exportedAt": "2026-10-11T09:30:00.000Z",
       "app": { "name": "Cauldron" },
       "recipes": [],
       "photos": [],
       "tags": [],
-      "cooks": [],
-      "planEntries": [],
-      "gatherItems": [],
-      "pantry": [],
-      "diary": [],
-      "favourites": [],
-      "weighIns": []
+      "cooks": []
     }
     """
 
@@ -377,7 +437,7 @@ struct ExportFormatTests {
     try #require(try JSONSerialization.jsonObject(with: data) as? NSDictionary)
   }
 
-  @Test func versionOneHasThisExactShape() throws {
+  @Test func versionTwoHasThisExactShape() throws {
     let encoded = try Self.full.encoded()
     #expect(try tree(encoded) == tree(Data(Self.fullJSON.utf8)))
   }
@@ -392,6 +452,35 @@ struct ExportFormatTests {
     #expect(try CauldronExport.decode(Data(Self.emptyJSON.utf8)) == Self.empty)
   }
 
+  @Test func aVersionOneFileStillDecodesAndItsDroppedSectionsAreIgnored() throws {
+    let document = try CauldronExport.decode(Data(Self.versionOneFullJSON.utf8))
+    #expect(document.formatVersion == 1)
+    #expect(document.exportedAt == Self.full.exportedAt)
+    #expect(document.recipes == Self.full.recipes)
+    #expect(document.photos == Self.full.photos)
+    #expect(document.tags == Self.full.tags)
+    #expect(document.cooks == Self.full.cooks)
+    // The preferences keep their unit system; the week's first day, dropped in version 2, is
+    // ignored.
+    #expect(document.preferences == Self.full.preferences)
+  }
+
+  @Test func anEmptyVersionOneFileStillDecodes() throws {
+    let text = """
+      {
+        "formatVersion": 1,
+        "exportedAt": "2026-10-11T09:30:00.000Z",
+        "app": { "name": "Cauldron" },
+        "recipes": [], "photos": [], "tags": [], "cooks": [],
+        "planEntries": [], "gatherItems": [], "pantry": [], "diary": [], "favourites": [],
+        "weighIns": []
+      }
+      """
+    let document = try CauldronExport.decode(Data(text.utf8))
+    #expect(document.formatVersion == 1)
+    #expect(document.recipes.isEmpty && document.cooks.isEmpty)
+  }
+
   @Test func encodedOutputRoundTrips() throws {
     #expect(try CauldronExport.decode(Self.full.encoded()) == Self.full)
   }
@@ -404,7 +493,10 @@ struct ExportFormatTests {
     let date = Date(timeIntervalSince1970: 1_791_711_006.789)
     #expect(ExportCoding.milliseconds(date) == Date(timeIntervalSince1970: 1_791_711_006.789))
     var document = Self.empty
-    document.pantry = [ExportedPantryItem(id: Self.id(1), itemKey: "salt", createdAt: date)]
+    document.cooks = [
+      ExportedCook(
+        id: Self.id(1), recipeId: Self.id(2), cookedOn: Self.day("2026-10-11"), createdAt: date)
+    ]
     let text = try String(decoding: document.encoded(), as: UTF8.self)
     #expect(text.contains(#""createdAt" : "2026-10-11T09:30:06.789Z""#))
     // Anything finer is rounded, so a value read back equals the value written.
@@ -417,8 +509,8 @@ struct ExportFormatTests {
   }
 
   @Test func refusesAFileFromANewerFormat() throws {
-    let newer = Data(#"{ "formatVersion": 2, "somethingNew": [] }"#.utf8)
-    #expect(throws: ExportFormatError.newerFormat(found: 2, supported: 1)) {
+    let newer = Data(#"{ "formatVersion": 3, "somethingNew": [] }"#.utf8)
+    #expect(throws: ExportFormatError.newerFormat(found: 3, supported: 2)) {
       try CauldronExport.decode(newer)
     }
   }
@@ -487,15 +579,16 @@ struct ExportFormatTests {
     let document = try CauldronExport.decode(Data(Self.minimalJSON.utf8))
     #expect(document.recipes.map(\.title) == ["Toast"])
     #expect(document.recipes.first?.summary == nil)
-    #expect(document.bodyProfile == nil)
+    #expect(document.preferences == nil)
   }
 
   @Test func aMomentOutOfRangeFailsToEncodeInsteadOfCrashing() {
     for seconds in [Double.nan, .infinity, 1e300] {
       var document = Self.empty
-      document.pantry = [
-        ExportedPantryItem(
-          id: Self.id(1), itemKey: "salt", createdAt: Date(timeIntervalSince1970: seconds))
+      document.cooks = [
+        ExportedCook(
+          id: Self.id(1), recipeId: Self.id(2), cookedOn: Self.day("2026-10-11"),
+          createdAt: Date(timeIntervalSince1970: seconds))
       ]
       #expect(throws: EncodingError.self) { try document.encoded() }
     }

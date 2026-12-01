@@ -78,32 +78,8 @@ struct GeminiRequestTests {
       ])
   }
 
-  @Test func theMacroAndMealRequestsUseTheirOwnPromptsAndShapes() throws {
-    let macroInput = MacroEstimateInput(title: "Dal", servings: 4, ingredients: ["1 cup lentils"])
-    let macros = try object(Gemini.requestBody(for: .macros(macroInput)))
-    let macroSchema = try #require(
-      (macros["generationConfig"] as? [String: Any])?["responseSchema"] as? [String: Any])
-    #expect(
-      macroSchema["propertyOrdering"] as? [String]
-        == ["servings", "calories", "protein", "carbs", "fat"])
-    let macroText = try #require(
-      ((macros["contents"] as? [[String: Any]])?.first?["parts"] as? [[String: Any]])?.first?[
-        "text"]
-        as? String)
-    #expect(macroText == AIPrompts.macros(macroInput).user)
-
-    let meal = try object(Gemini.requestBody(for: .meal("eggs on toast")))
-    let mealSchema = try #require(
-      (meal["generationConfig"] as? [String: Any])?["responseSchema"] as? [String: Any])
-    let items = try #require(
-      (mealSchema["properties"] as? [String: [String: Any]])?["items"]?["items"] as? [String: Any])
-    #expect(
-      items["propertyOrdering"] as? [String]
-        == ["name", "amount", "food", "calories", "protein", "carbs", "fat"])
-  }
-
   @Test func aRequestBodyIsTheSameEveryTime() throws {
-    let task = AITask.meal("eggs on toast")
+    let task = AITask.extract(ExtractInput(text: "eggs on toast", kind: .text))
     #expect(try Gemini.requestBody(for: task) == Gemini.requestBody(for: task))
   }
 }
@@ -133,8 +109,11 @@ struct GeminiResponseTests {
         [
           "content": [
             "parts": [
-              ["text": #"{"servings":2,"calories":300,"#],
-              ["text": #""protein":20,"carbs":10,"fat":15}"#],
+              ["text": #"{"recipe":"found","title":"Fried eggs","description":null,"#],
+              [
+                "text":
+                  #""servings":1,"prepMinutes":null,"cookMinutes":3,"totalMinutes":null,"ingredients":[{"line":"2 eggs","section":null,"unsure":false}],"steps":[{"text":"Fry them.","section":null,"unsure":false}],"tags":[],"notes":null,"unsure":[]}"#
+              ],
             ]
           ],
           "finishReason": "STOP",
@@ -142,21 +121,10 @@ struct GeminiResponseTests {
       ]
     ])
     let answer = try Gemini.answer(status: 200, body: body)
-    #expect(
-      try answer.macros() == Macros(calories: 300, protein: 20, carbs: 10, fat: 15))
+    let extraction = try answer.extraction(model: "m")
+    #expect(extraction.outcome == .found)
+    #expect(extraction.recipe.title == "Fried eggs")
     #expect(answer.inputTokens == 0 && answer.outputTokens == 0)
-  }
-
-  @Test func aMealAnswerIsRead() throws {
-    let json =
-      #"{"items":[{"name":"Eggs","amount":"2 large","food":true,"calories":143,"protein":12.5,"carbs":1,"fat":9.5}]}"#
-    let items = try Gemini.answer(status: 200, body: response(text: json)).meal()
-    #expect(
-      items == [
-        DescribedItem(
-          name: "Eggs", amount: "2 large",
-          macros: Macros(calories: 143, protein: 12.5, carbs: 1, fat: 9.5))
-      ])
   }
 
   @Test func outputThatIsntTheShapeAskedForIsAFailure() throws {
@@ -165,7 +133,7 @@ struct GeminiResponseTests {
       try answer.extraction(model: "m")
     }
     let prose = try Gemini.answer(status: 200, body: response(text: "Here is your recipe!"))
-    #expect(throws: RecipeAIError.failed(detail: "bad output")) { try prose.meal() }
+    #expect(throws: RecipeAIError.failed(detail: "bad output")) { try prose.extraction(model: "m") }
   }
 
   @Test func aCutOffOrBlockedAnswerIsAFailure() throws {

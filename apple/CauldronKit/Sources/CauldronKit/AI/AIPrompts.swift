@@ -22,7 +22,6 @@ public struct ExtractInput: Sendable, Hashable {
   }
 }
 
-
 /// A system instruction and the text it is applied to.
 public struct AIPrompt: Sendable, Hashable {
   public var system: String

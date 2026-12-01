@@ -28,8 +28,9 @@ public enum RecipeAIError: Error, Sendable, Hashable {
   }
 }
 
-/// What Cauldron asks a model for: reading a recipe out of text. Gemini, OpenAI and Claude answer it today (see
-/// `AIProvider`); a Private Cloud Compute provider can join them without touching callers.
+/// What Cauldron asks a model for: reading a recipe out of text. Gemini, OpenAI and Claude
+/// answer it today (see `AIProvider`); a Private Cloud Compute provider can join them without
+/// touching callers.
 public protocol RecipeAI: Sendable {
   /// Reads a recipe out of text.
   func extract(_ input: ExtractInput) async throws(RecipeAIError) -> Extraction

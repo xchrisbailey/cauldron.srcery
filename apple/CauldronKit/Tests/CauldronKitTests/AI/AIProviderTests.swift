@@ -2,6 +2,9 @@ import CauldronKit
 import Foundation
 import Testing
 
+/// Any request will do where a test is about the request around the task.
+private let sampleTask = AITask.extract(ExtractInput(text: "eggs on toast", kind: .text))
+
 @Suite("AI providers")
 struct AIProviderTests {
   @Test func eachProviderHasANameAndADefaultModel() {
@@ -35,7 +38,7 @@ struct AIProviderTests {
     let key = "KEY-12345"
     for provider in AIProvider.allCases {
       let request = try provider.request(
-        for: .meal("eggs"), model: provider.defaultModel, key: key)
+        for: sampleTask, model: provider.defaultModel, key: key)
       #expect(request.url.scheme == "https", "\(provider)")
       #expect(request.url.host == hosts[provider], "\(provider)")
       #expect(request.url.query == nil, "\(provider)")
@@ -49,24 +52,24 @@ struct AIProviderTests {
     // The name goes in the body for OpenAI and Anthropic, so it can't steer the request.
     let odd = "x/../y?key=1"
     for provider in [AIProvider.openai, .anthropic] {
-      let request = try provider.request(for: .meal("eggs"), model: odd, key: "k")
+      let request = try provider.request(for: sampleTask, model: odd, key: "k")
       #expect(!request.url.absoluteString.contains("y"), "\(provider)")
       let body = try #require(
         try JSONSerialization.jsonObject(with: request.body) as? [String: Any])
       #expect(body["model"] as? String == odd)
     }
     #expect(throws: RecipeAIError.invalidModel) {
-      try AIProvider.gemini.request(for: .meal("eggs"), model: odd, key: "k")
+      try AIProvider.gemini.request(for: sampleTask, model: odd, key: "k")
     }
   }
 
   @Test func everyProviderRefusesAnEmptyModelAndABlankKey() {
     for provider in AIProvider.allCases {
       #expect(throws: RecipeAIError.invalidModel) {
-        try provider.request(for: .meal("x"), model: "", key: "k")
+        try provider.request(for: sampleTask, model: "", key: "k")
       }
       #expect(throws: RecipeAIError.missingKey) {
-        try provider.request(for: .meal("x"), model: "m", key: "")
+        try provider.request(for: sampleTask, model: "m", key: "")
       }
     }
   }

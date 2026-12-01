@@ -2,6 +2,9 @@ import CauldronKit
 import Foundation
 import Testing
 
+/// Any request will do where a test is about the request around the task.
+private let sampleTask = AITask.extract(ExtractInput(text: "eggs on toast", kind: .text))
+
 // The response bodies here are written by hand from Anthropic's documented Messages API shapes.
 // They have not been recorded from the live API.
 
@@ -35,7 +38,7 @@ private func failure(type: String, message: String = "nope") -> Data {
 struct AnthropicRequestTests {
   @Test func theRequestGoesToAFixedURLWithTheKeyInItsHeaderOnly() throws {
     let request = try AIProvider.anthropic.request(
-      for: .meal("eggs on toast"), model: "claude-opus-5-5", key: secret)
+      for: sampleTask, model: "claude-opus-5-5", key: secret)
     #expect(request.url.absoluteString == "https://api.anthropic.com/v1/messages")
     #expect(request.url.query == nil)
     #expect(
@@ -49,12 +52,12 @@ struct AnthropicRequestTests {
 
   @Test func onlyModelsWithAServerSideFallbackAskForIt() throws {
     for model in ["claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"] {
-      let request = try AIProvider.anthropic.request(for: .meal("x"), model: model, key: secret)
+      let request = try AIProvider.anthropic.request(for: sampleTask, model: model, key: secret)
       #expect(try object(request.body)["fallbacks"] as? String == "default", "\(model)")
       #expect(request.headers["anthropic-beta"] == "server-side-fallback-2026-07-01")
     }
     for model in ["claude-haiku-5-5", "claude-sonnet-5", "claude-test"] {
-      let request = try AIProvider.anthropic.request(for: .meal("x"), model: model, key: secret)
+      let request = try AIProvider.anthropic.request(for: sampleTask, model: model, key: secret)
       #expect(try object(request.body)["fallbacks"] == nil, "\(model)")
       #expect(request.headers["anthropic-beta"] == nil)
     }
@@ -93,16 +96,16 @@ struct AnthropicRequestTests {
   }
 
   @Test func aRequestIsTheSameEveryTime() throws {
-    let one = try AIProvider.anthropic.request(for: .meal("x"), model: "m", key: secret)
-    #expect(one == (try AIProvider.anthropic.request(for: .meal("x"), model: "m", key: secret)))
+    let one = try AIProvider.anthropic.request(for: sampleTask, model: "m", key: secret)
+    #expect(one == (try AIProvider.anthropic.request(for: sampleTask, model: "m", key: secret)))
   }
 
   @Test func anEmptyModelOrBlankKeyIsRefused() {
     #expect(throws: RecipeAIError.invalidModel) {
-      try AIProvider.anthropic.request(for: .meal("x"), model: "", key: secret)
+      try AIProvider.anthropic.request(for: sampleTask, model: "", key: secret)
     }
     #expect(throws: RecipeAIError.missingKey) {
-      try AIProvider.anthropic.request(for: .meal("x"), model: "m", key: "")
+      try AIProvider.anthropic.request(for: sampleTask, model: "m", key: "")
     }
   }
 }
@@ -124,25 +127,26 @@ struct AnthropicResponseTests {
   @Test func theAnswerIsEveryTextBlockNotJustTheFirstContentBlock() throws {
     let body = response(blocks: [
       ["type": "thinking", "thinking": "Let me work it out.", "signature": "abc"],
-      ["type": "text", "text": #"{"servings":2,"calories":300,"#],
-      ["type": "text", "text": #""protein":20,"carbs":10,"fat":15}"#],
+      ["type": "text", "text": #"{"recipe":"found","title":"Fried eggs","description":null,"#],
+      [
+        "type": "text",
+        "text":
+          #""servings":1,"prepMinutes":null,"cookMinutes":3,"totalMinutes":null,"ingredients":[{"line":"2 eggs","section":null,"unsure":false}],"steps":[{"text":"Fry them.","section":null,"unsure":false}],"tags":[],"notes":null,"unsure":[]}"#,
+      ],
     ])
     let answer = try AIProvider.anthropic.answer(status: 200, body: body)
-    #expect(try answer.macros() == Macros(calories: 300, protein: 20, carbs: 10, fat: 15))
+    let extraction = try answer.extraction(model: "m")
+    #expect(extraction.outcome == .found)
+    #expect(extraction.recipe.title == "Fried eggs")
   }
 
-  @Test func aMealAnswerIsReadAndMissingUsageIsZero() throws {
+  @Test func missingUsageIsZero() throws {
     let text =
-      #"{"items":[{"name":"Eggs","amount":"2 large","food":true,"calories":143,"protein":12.5,"carbs":1,"fat":9.5}]}"#
+      #"{"recipe":"missing","title":null,"description":null,"servings":null,"prepMinutes":null,"cookMinutes":null,"totalMinutes":null,"ingredients":[],"steps":[],"tags":[],"notes":null,"unsure":[]}"#
     let body = json(["content": [["type": "text", "text": text]], "stop_reason": "end_turn"])
     let answer = try AIProvider.anthropic.answer(status: 200, body: body)
     #expect(answer.inputTokens == 0 && answer.outputTokens == 0)
-    #expect(
-      try answer.meal() == [
-        DescribedItem(
-          name: "Eggs", amount: "2 large",
-          macros: Macros(calories: 143, protein: 12.5, carbs: 1, fat: 9.5))
-      ])
+    #expect(try answer.extraction(model: "m").outcome == .missing)
   }
 
   @Test func aRefusalIsAFailureEvenWithTextInIt() {
@@ -180,7 +184,7 @@ struct AnthropicResponseTests {
       status: 200, body: response(text: #"{"hello":"world"}"#))
     #expect(throws: RecipeAIError.failed(detail: "bad output")) { try wrong.extraction(model: "m") }
     let prose = try AIProvider.anthropic.answer(status: 200, body: response(text: "Here you go!"))
-    #expect(throws: RecipeAIError.failed(detail: "bad output")) { try prose.meal() }
+    #expect(throws: RecipeAIError.failed(detail: "bad output")) { try prose.extraction(model: "m") }
   }
 
   @Test func aRefusedKeyIsAnInvalidKey() {

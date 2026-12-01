@@ -17,8 +17,6 @@ extension Copy {
 
     public init() {}
 
-    public func stirInto(_ day: String) -> CopyString { voice("Stir into \(day)") }
-
     /// "Banish" is the voice; the rest is the literal, plain confirmation.
     public func banishConfirm(_ title: String) -> BanishConfirmation {
       BanishConfirmation(
