@@ -118,7 +118,10 @@ struct OpenAIResponseTests {
 
   @Test func aRecipeAnswerSplitAcrossPartsIsJoined() throws {
     let body = response(parts: [
-      ["type": "output_text", "text": #"{"recipe":"found","title":"Fried eggs","description":null,"#],
+      [
+        "type": "output_text",
+        "text": #"{"recipe":"found","title":"Fried eggs","description":null,"#,
+      ],
       [
         "type": "output_text",
         "text":

@@ -327,7 +327,9 @@ struct SearchKeywordBackfillTests {
     // A job that gives up leaves the count, too.
     writer.outcome = .failed
     let stubborn = try legacy("Stubborn")
-    for _ in 0..<SearchKeywordRunner.maxAttempts { _ = await runner.process(stubborn.id, in: context) }
+    for _ in 0..<SearchKeywordRunner.maxAttempts {
+      _ = await runner.process(stubborn.id, in: context)
+    }
     #expect(runner.pending == 0)
     #expect(runner.scans == 1)
   }

@@ -23,7 +23,6 @@ struct RecipeEditorForm: View {
   var duplicate: ImportReview.Duplicate?
   var onOpenDuplicate: () -> Void = {}
 
-
   var body: some View {
     List {
       if keptNote != nil || onStartOver != nil {
