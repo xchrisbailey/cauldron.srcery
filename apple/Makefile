@@ -2,7 +2,7 @@
 # (.github/workflows/ci.yml) runs the same checks on every PR and on main.
 
 SWIFT_SOURCES := Cauldron CauldronImports CauldronShare CauldronWidgets Shared ShareSheet CauldronTests CauldronUITests CauldronKit/Package.swift CauldronKit/Sources CauldronKit/Tests
-## extra xcodebuild arguments; CI sets these to build unsigned and fetch Bedrock over SSH
+## extra xcodebuild arguments; CI sets these to build unsigned
 XCODEBUILD_FLAGS ?=
 XCODEBUILD := xcodebuild -project Cauldron.xcodeproj -scheme Cauldron -skipPackagePluginValidation $(XCODEBUILD_FLAGS)
 IOS_SIMULATOR ?= platform=iOS Simulator,name=iPhone 17,OS=27.0

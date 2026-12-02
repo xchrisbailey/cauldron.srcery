@@ -21,7 +21,7 @@ A personal recipe box, by srcery. It is a native iOS 27 / macOS 27 SwiftUI app w
 - **AI**: Gemini, OpenAI or Claude, called straight from the device behind the `RecipeAI` service, with the user's own key from the Keychain (decision 27; see `docs/native/ai.md`). Recipe parsing falls back to Apple's on-device model when the chosen provider can't be reached and is then marked rough.
 - **Tests**: Swift Testing (`import Testing`, `@Test`, `#expect`) for domain and app tests. The UI automation target uses XCTest solely for Apple's `XCUIApplication` API.
 - **Lint and format**: Apple `swift-format`, configured in `apple/.swift-format`.
-- **CI/CD**: GitHub Actions (`.github/workflows/ci.yml`, Xcode 27 runners) runs lint, the CauldronKit, tooling and app tests (Mac and iOS simulator, unsigned) on every PR and push to main. Its checks aren't required, and `make ready` on the Mac stays the gate. The app job reads the private Bedrock package through a read-only deploy key in the `BEDROCK_DEPLOY_KEY` secret. Xcode Cloud ships TestFlight builds on `v*` tags and does nothing else.
+- **CI/CD**: GitHub Actions (`.github/workflows/ci.yml`, Xcode 27 runners) runs lint, the CauldronKit, tooling and app tests (Mac and iOS simulator, unsigned) on every PR and push to main. Its checks aren't required, and `make ready` on the Mac stays the gate. Xcode Cloud ships TestFlight builds on `v*` tags and does nothing else.
 
 ## Commands
 

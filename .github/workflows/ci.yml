@@ -22,7 +22,6 @@ env:
   # CI has no signing identity, and the tests run on an in-memory store, so the app is
   # built unsigned for both the Mac and the simulator.
   XCODEBUILD_FLAGS: >-
-    -scmProvider system
     -clonedSourcePackagesDirPath ${{ github.workspace }}/.spm
     CODE_SIGNING_ALLOWED=NO
     CODE_SIGNING_REQUIRED=NO
@@ -64,22 +63,6 @@ jobs:
         platform: [mac, ios]
     steps:
       - uses: actions/checkout@v4
-      # Bedrock is a private repository. A read-only deploy key on it, stored here as
-      # BEDROCK_DEPLOY_KEY, lets SwiftPM clone it over SSH.
-      - name: Bedrock access
-        env:
-          BEDROCK_DEPLOY_KEY: ${{ secrets.BEDROCK_DEPLOY_KEY }}
-        run: |
-          if [ -z "$BEDROCK_DEPLOY_KEY" ]; then
-            echo "::error::The BEDROCK_DEPLOY_KEY secret is missing, so the private Bedrock package can't be fetched."
-            exit 1
-          fi
-          mkdir -p ~/.ssh
-          printf '%s\n' "$BEDROCK_DEPLOY_KEY" > ~/.ssh/bedrock
-          chmod 600 ~/.ssh/bedrock
-          ssh-keyscan github.com >> ~/.ssh/known_hosts 2>/dev/null
-          git config --global core.sshCommand "ssh -i ~/.ssh/bedrock -o IdentitiesOnly=yes"
-          git config --global url."git@github.com:xchrisbailey/bedrock".insteadOf "https://github.com/xchrisbailey/bedrock"
       - uses: actions/cache@v4
         with:
           path: .spm
@@ -88,6 +71,3 @@ jobs:
       - name: Tests
         working-directory: apple
         run: make test-${{ matrix.platform }}
-      - name: Remove the deploy key
-        if: always()
-        run: rm -f ~/.ssh/bedrock
