@@ -74,8 +74,15 @@ jobs:
               PROVISIONING_PROFILE_SPECIFIER=
               ENABLE_HARDENED_RUNTIME=NO
               CODE_SIGN_ENTITLEMENTS=$GITHUB_WORKSPACE/apple/Config/CI-macOS.entitlements
+            # GitHub's Mac runners are virtual machines that can't load Apple's on-device
+            # text recognition model, so these two tests can't pass here. Chris chose to
+            # leave them out on CI only; `make ready` on the Mac still runs them.
+            skip: >-
+              '-skip-testing:CauldronTests/VisionTextReaderTests/readsALaidOutPageInReadingOrder()'
+              '-skip-testing:CauldronTests/VisionTextReaderTests/aPictureWithNoTextReadsAsEmpty()'
           - platform: ios
             signing: ""
+            skip: ""
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -85,4 +92,4 @@ jobs:
           restore-keys: spm-
       - name: Tests
         working-directory: apple
-        run: make test-${{ matrix.platform }} XCODEBUILD_FLAGS="$XCODEBUILD_FLAGS ${{ matrix.signing }}"
+        run: make test-${{ matrix.platform }} XCODEBUILD_FLAGS="$XCODEBUILD_FLAGS ${{ matrix.signing }} ${{ matrix.skip }}"
