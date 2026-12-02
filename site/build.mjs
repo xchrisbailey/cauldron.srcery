@@ -12,7 +12,7 @@ for (const name of ['index.html', 'style.css', 'main.js']) {
 // Screenshots, found pictures and their credits.
 await cp(new URL('site/assets/', root), new URL('assets/', output), { recursive: true });
 
-// Publish the app's own Simmer icon rather than keeping a second copy.
+// Publish the app's own icon rather than keeping a second copy.
 const icons = new URL('apple/Cauldron/Assets.xcassets/AppIcon.appiconset/', root);
 await cp(new URL('mac-32@2x.png', icons), new URL('assets/icon-64.png', output));
 await cp(new URL('mac-256@2x.png', icons), new URL('assets/icon-512.png', output));
