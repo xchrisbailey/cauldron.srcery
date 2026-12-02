@@ -1,0 +1,95 @@
+name: CI
+
+# The same checks as `make ready`, on GitHub's Xcode 27 runners, so a PR doesn't
+# wait for the Mac. Mac UI automation stays opt-in and local (docs/native/ui-evidence.md).
+# Xcode Cloud still owns TestFlight builds on `v*` tags.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+  # CI has no signing identity, and the tests run on an in-memory store, so the app is
+  # built unsigned for both the Mac and the simulator.
+  XCODEBUILD_FLAGS: >-
+    -clonedSourcePackagesDirPath ${{ github.workspace }}/.spm
+    CODE_SIGNING_ALLOWED=NO
+    CODE_SIGNING_REQUIRED=NO
+
+jobs:
+  checks:
+    name: Lint, CauldronKit and tooling
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint
+        working-directory: apple
+        run: make lint
+      # The runner has three cores and is slower than the Mac, so two changes keep the
+      # wall-clock timing budgets meaningful. The suite runs one test at a time, because
+      # the rest of it running beside the Durations tests pushed them over. And the search
+      # budgets (RecipeSearchIndex at 1,000 recipes) are measured in a release build, as
+      # the app ships, since an unoptimised build there overshoots by about half.
+      - name: CauldronKit tests
+        working-directory: apple
+        run: swift test --package-path CauldronKit --no-parallel --skip RecipeSearchIndexPerformanceTests
+      - name: CauldronKit search timings (release build)
+        working-directory: apple
+        run: >-
+          swift test --package-path CauldronKit -c release -Xswiftc -enable-testing
+          --no-parallel --filter RecipeSearchIndexPerformanceTests
+      - name: Tooling tests
+        working-directory: apple
+        run: make tooling-test
+
+  app:
+    name: App tests (${{ matrix.platform }})
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: mac
+            # The Mac tests check that the app runs sandboxed, so it is signed ad hoc with
+            # only the sandbox entitlements (Config/CI-macOS.entitlements). Ad hoc code has
+            # no team, so the hardened runtime's library validation would refuse the test
+            # bundle; it stays on in real builds.
+            signing: >-
+              CODE_SIGNING_ALLOWED=YES
+              CODE_SIGN_STYLE=Manual
+              CODE_SIGN_IDENTITY=-
+              DEVELOPMENT_TEAM=
+              PROVISIONING_PROFILE_SPECIFIER=
+              ENABLE_HARDENED_RUNTIME=NO
+              CODE_SIGN_ENTITLEMENTS=$GITHUB_WORKSPACE/apple/Config/CI-macOS.entitlements
+            # GitHub's Mac runners are virtual machines that can't load Apple's on-device
+            # text recognition model, so these two tests can't pass here. Chris chose to
+            # leave them out on CI only; `make ready` on the Mac still runs them.
+            skip: >-
+              '-skip-testing:CauldronTests/VisionTextReaderTests/readsALaidOutPageInReadingOrder()'
+              '-skip-testing:CauldronTests/VisionTextReaderTests/aPictureWithNoTextReadsAsEmpty()'
+          - platform: ios
+            signing: ""
+            skip: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .spm
+          key: spm-${{ hashFiles('apple/Cauldron.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: spm-
+      - name: Tests
+        working-directory: apple
+        run: make test-${{ matrix.platform }} XCODEBUILD_FLAGS="$XCODEBUILD_FLAGS ${{ matrix.signing }} ${{ matrix.skip }}"

@@ -1,7 +1,10 @@
-# All local checks for the native app. There is no CI: run `make ready` before opening a PR.
+# All checks for the native app. Run `make ready` before opening a PR; GitHub Actions
+# (.github/workflows/ci.yml) runs the same checks on every PR and on main.
 
 SWIFT_SOURCES := Cauldron CauldronImports CauldronShare CauldronWidgets Shared ShareSheet CauldronTests CauldronUITests CauldronKit/Package.swift CauldronKit/Sources CauldronKit/Tests
-XCODEBUILD := xcodebuild -project Cauldron.xcodeproj -scheme Cauldron -skipPackagePluginValidation
+## extra xcodebuild arguments; CI sets these to build unsigned
+XCODEBUILD_FLAGS ?=
+XCODEBUILD := xcodebuild -project Cauldron.xcodeproj -scheme Cauldron -skipPackagePluginValidation $(XCODEBUILD_FLAGS)
 IOS_SIMULATOR ?= platform=iOS Simulator,name=iPhone 17,OS=27.0
 PLATFORM ?= macos
 CONFIGURATION ?= Debug
