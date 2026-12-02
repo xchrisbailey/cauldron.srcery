@@ -73,8 +73,7 @@ jobs:
               DEVELOPMENT_TEAM=
               PROVISIONING_PROFILE_SPECIFIER=
               ENABLE_HARDENED_RUNTIME=NO
-              CODE_SIGN_ENTITLEMENTS=Config/CI-macOS.entitlements
-              CODE_SIGN_ENTITLEMENTS[sdk=macosx*]=Config/CI-macOS.entitlements
+              CODE_SIGN_ENTITLEMENTS=${{ github.workspace }}/apple/Config/CI-macOS.entitlements
           - platform: ios
             signing: ""
     steps:
