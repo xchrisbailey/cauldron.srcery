@@ -37,9 +37,12 @@ jobs:
       - name: Lint
         working-directory: apple
         run: make lint
+      # One test at a time: the search and parser timing budgets (RecipeSearchIndex at
+      # 1,000 recipes, Durations) are measured on the wall clock, and on the runner's three
+      # cores the rest of the suite running beside them pushed them over.
       - name: CauldronKit tests
         working-directory: apple
-        run: make test-kit
+        run: swift test --package-path CauldronKit --no-parallel
       - name: Tooling tests
         working-directory: apple
         run: make tooling-test
