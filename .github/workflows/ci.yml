@@ -60,7 +60,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [mac, ios]
+        include:
+          - platform: mac
+            # The Mac tests check that the app runs sandboxed, so it is signed ad hoc with
+            # only the sandbox entitlements (Config/CI-macOS.entitlements). Ad hoc code has
+            # no team, so the hardened runtime's library validation would refuse the test
+            # bundle; it stays on in real builds.
+            signing: >-
+              CODE_SIGNING_ALLOWED=YES
+              CODE_SIGN_STYLE=Manual
+              CODE_SIGN_IDENTITY=-
+              DEVELOPMENT_TEAM=
+              PROVISIONING_PROFILE_SPECIFIER=
+              ENABLE_HARDENED_RUNTIME=NO
+              CODE_SIGN_ENTITLEMENTS=Config/CI-macOS.entitlements
+              CODE_SIGN_ENTITLEMENTS[sdk=macosx*]=Config/CI-macOS.entitlements
+          - platform: ios
+            signing: ""
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -70,4 +86,4 @@ jobs:
           restore-keys: spm-
       - name: Tests
         working-directory: apple
-        run: make test-${{ matrix.platform }}
+        run: make test-${{ matrix.platform }} XCODEBUILD_FLAGS="$XCODEBUILD_FLAGS ${{ matrix.signing }}"
