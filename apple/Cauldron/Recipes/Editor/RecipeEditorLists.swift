@@ -21,7 +21,7 @@ struct RecipeIngredientsSection: View {
         Text(verbatim: Copy.recipeEditor.ingredientsReadOnly.text)
           .bedrockType(.callout)
           .foregroundStyle(Brand.Colors.textMuted)
-        ForEach(Array(readOnlyRows.enumerated()), id: \.offset) { _, row in
+        ForEach(readOnlyRows) { row in
           IngredientRowView(row: row)
         }
       } else {
@@ -67,7 +67,7 @@ struct RecipeIngredientsSection: View {
         if let error = errors?[.ingredientList] {
           Text(verbatim: error.text).bedrockType(.callout).foregroundStyle(Brand.Colors.dangerText)
         }
-        HStack {
+        FlowLayout(spacing: Space.s4) {
           Button {
             draft.addIngredient()
             focus = draft.ingredients.last?.id
@@ -77,6 +77,8 @@ struct RecipeIngredientsSection: View {
             } icon: {
               Image(systemName: "plus")
             }
+            .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+            .contentShape(.rect)
           }
           Button {
             draft.addHeading()
@@ -87,6 +89,8 @@ struct RecipeIngredientsSection: View {
             } icon: {
               Image(systemName: "text.badge.plus")
             }
+            .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+            .contentShape(.rect)
           }
         }
         .buttonStyle(.borderless)
@@ -116,7 +120,9 @@ struct RecipeIngredientsSection: View {
   }
 
   /// The lines a newer build wrote that this one can read, grouped as the recipe shows them.
-  private var readOnlyRows: [IngredientRowDraft] { draft.ingredients.filter { !$0.isBlank } }
+  private var readOnlyRows: [IngredientRowDraft] {
+    draft.ingredients.filter { !$0.isBlank && ($0.isHeading || $0.reading != nil) }
+  }
 }
 
 /// A line of the ingredient list as plain text, for a list that can't be edited.
@@ -124,10 +130,12 @@ private struct IngredientRowView: View {
   let row: IngredientRowDraft
 
   var body: some View {
-    if row.isHeading {
-      Text(verbatim: row.text).bedrockType(.title2)
-    } else if let reading = row.reading {
-      ReadingView(reading: reading)
+    VStack(alignment: .leading) {
+      if row.isHeading {
+        Text(verbatim: row.text).bedrockType(.title2)
+      } else if let reading = row.reading {
+        ReadingView(reading: reading)
+      }
     }
   }
 }
@@ -230,6 +238,8 @@ struct RecipeStepsSection: View {
           } icon: {
             Image(systemName: "plus")
           }
+          .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+          .contentShape(.rect)
         }
         .buttonStyle(.borderless)
         .bedrockType(.callout)

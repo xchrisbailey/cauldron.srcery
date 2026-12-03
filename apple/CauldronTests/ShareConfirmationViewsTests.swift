@@ -145,7 +145,7 @@ struct ShareConfirmationViewsTests {
   @Test func geistMonoLoadsFromTheAppTheTestsRunIn() {
     // Run inside the app, the app is the bundle, as it is for the extension that sits in it.
     #expect(ShareFonts.isMonoAvailable)
-    _ = ShareFonts.mono(size: 17, weight: 500)
+    #expect(ShareFonts.fontSet == .geist)
   }
 
   @Test func theWaitingLineRendersInBothAppearances() {

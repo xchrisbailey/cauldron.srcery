@@ -119,7 +119,11 @@ struct ImportStartSheet: View {
               model.discard()
               dismiss()
             } label: {
-              Text(verbatim: Copy.recipeView.cancel.text)
+              Label {
+                Text(verbatim: Copy.recipeView.cancel.text)
+              } icon: {
+                Image(systemName: "xmark")
+              }
             }
           }
           if shared != nil {
@@ -127,25 +131,29 @@ struct ImportStartSheet: View {
               Button(role: .destructive) {
                 confirmingDiscard = true
               } label: {
-                Text(verbatim: Copy.sharedDrafts.discard.text)
+                Label {
+                  Text(verbatim: Copy.sharedDrafts.discard.text)
+                } icon: {
+                  Image(systemName: "trash")
+                }
+              }
+              .confirmationDialog(
+                Copy.sharedDrafts.discardConfirm.text, isPresented: $confirmingDiscard,
+                titleVisibility: .visible
+              ) {
+                Button(role: .destructive) {
+                  do {
+                    try shared?.discard()
+                    model.discard()
+                    dismiss()
+                  } catch { discardFailed = true }
+                } label: {
+                  Text(verbatim: Copy.sharedDrafts.discard.text)
+                }
               }
             }
           }
         }
-    }
-    .confirmationDialog(
-      Copy.sharedDrafts.discardConfirm.text, isPresented: $confirmingDiscard,
-      titleVisibility: .visible
-    ) {
-      Button(role: .destructive) {
-        do {
-          try shared?.discard()
-          model.discard()
-          dismiss()
-        } catch { discardFailed = true }
-      } label: {
-        Text(verbatim: Copy.sharedDrafts.discard.text)
-      }
     }
     .safeAreaInset(edge: .top) {
       if discardFailed {
@@ -287,25 +295,17 @@ struct ImportStartSheet: View {
       .listRowBackground(Brand.Colors.bgSurface)
 
       Section {
-        ZStack(alignment: .topLeading) {
-          TextEditor(text: $model.text)
-            .scrollContentBackground(.hidden)
-            .bedrockType(.body)
-            .focused($focus, equals: .paste)
-            .frame(minHeight: 180)
-            .disabled(model.pasteIsOff || model.pagesAreOn)
-            .accessibilityLabel(Text(verbatim: Copy.imports.orPaste.text))
-          if model.text.isEmpty {
-            Text(verbatim: Copy.imports.pastePlaceholder.text)
-              .bedrockType(.body)
-              .foregroundStyle(Brand.Colors.textMuted)
-              .padding(.top, Space.s2)
-              .padding(.leading, Space.s1)
-              .allowsHitTesting(false)
-              .accessibilityHidden(true)
-          }
-        }
+        TextField(
+          "", text: $model.text, prompt: Text(verbatim: Copy.imports.pastePlaceholder.text),
+          axis: .vertical
+        )
+        .lineLimit(6...)
+        .textFieldStyle(.plain)
+        .bedrockType(.body)
+        .focused($focus, equals: .paste)
+        .disabled(model.pasteIsOff || model.pagesAreOn)
         .opacity(model.pasteIsOff || model.pagesAreOn ? 0.4 : 1)
+        .accessibilityLabel(Text(verbatim: Copy.imports.orPaste.text))
       } header: {
         Text(verbatim: Copy.imports.orPaste.text)
       } footer: {
@@ -356,82 +356,87 @@ struct ImportStartSheet: View {
   // MARK: Working and failed
 
   private var working: some View {
-    VStack(spacing: Space.s5) {
-      ProgressView()
-      if let reading = model.reading {
-        Text(verbatim: Copy.importNative.readingPages.text)
-          .bedrockType(.body)
-          .foregroundStyle(Brand.Colors.textMuted)
-        Text(verbatim: Copy.importNative.pageOf(reading.page, reading.of).text)
-          .bedrockType(.code)
-          .foregroundStyle(Brand.Colors.textMuted)
-      } else {
-        Text(verbatim: Copy.imports.distilling.text(wording))
-          .bedrockType(.body)
-          .foregroundStyle(Brand.Colors.textMuted)
+    ScrollView {
+      VStack(spacing: Space.s5) {
+        ProgressView()
+        if let reading = model.reading {
+          Text(verbatim: Copy.importNative.readingPages.text)
+            .bedrockType(.body)
+            .foregroundStyle(Brand.Colors.textMuted)
+          Text(verbatim: Copy.importNative.pageOf(reading.page, reading.of).text)
+            .bedrockType(.code)
+            .foregroundStyle(Brand.Colors.textMuted)
+        } else {
+          Text(verbatim: Copy.imports.distilling.text(wording))
+            .bedrockType(.body)
+            .foregroundStyle(Brand.Colors.textMuted)
+        }
+        Button {
+          model.stop()
+        } label: {
+          Text(verbatim: Copy.imports.stop.text)
+        }
+        .buttonStyle(RecipeActionButtonStyle())
+        .frame(maxWidth: 240)
       }
-      Button {
-        model.stop()
-      } label: {
-        Text(verbatim: Copy.imports.stop.text)
-      }
-      .buttonStyle(RecipeActionButtonStyle())
-      .frame(maxWidth: 240)
+      .padding(Space.s6)
+      .frame(maxWidth: .infinity)
     }
-    .padding(Space.s6)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .scrollBounceBehavior(.basedOnSize)
     .sheetCanvas()
     .accessibilityElement(children: .contain)
   }
 
   private func failed(_ notice: ImportFailureNotice) -> some View {
-    VStack(alignment: .leading, spacing: Space.s4) {
-      if let ai, ai.status.needsAttention {
-        AIStatusLine(status: ai.status)
-          .bedrockType(.callout)
-          .foregroundStyle(Brand.Colors.textMuted)
+    ScrollView {
+      VStack(alignment: .leading, spacing: Space.s4) {
+        if let ai, ai.status.needsAttention {
+          AIStatusLine(status: ai.status)
+            .bedrockType(.callout)
+            .foregroundStyle(Brand.Colors.textMuted)
+        }
+        Text(verbatim: notice.message.text)
+          .bedrockType(.body)
+          .foregroundStyle(Brand.Colors.dangerText)
+          .fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: Space.s2) {
+          if notice.canRetry {
+            Button {
+              model.retry()
+            } label: {
+              Text(verbatim: Copy.imports.tryAgain.text)
+            }
+            .buttonStyle(RecipeActionButtonStyle(notice.canPaste ? .secondary : .primary))
+          }
+          if notice.canChangePhotos {
+            Button {
+              model.changePhotos()
+            } label: {
+              Text(verbatim: Copy.imports.tryAgain.text)
+            }
+            .buttonStyle(RecipeActionButtonStyle(.secondary))
+          }
+          if notice.canPaste {
+            Button {
+              model.pasteInstead()
+            } label: {
+              Text(verbatim: Copy.imports.pasteInstead.text)
+            }
+            .buttonStyle(RecipeActionButtonStyle(.primary))
+          }
+          Button {
+            model.another()
+          } label: {
+            Text(verbatim: Copy.imports.another.text(wording))
+          }
+          .buttonStyle(RecipeActionButtonStyle())
+        }
+        .frame(maxWidth: 320)
       }
-      Text(verbatim: notice.message.text)
-        .bedrockType(.body)
-        .foregroundStyle(Brand.Colors.dangerText)
-        .fixedSize(horizontal: false, vertical: true)
-      VStack(spacing: Space.s2) {
-        if notice.canRetry {
-          Button {
-            model.retry()
-          } label: {
-            Text(verbatim: Copy.imports.tryAgain.text)
-          }
-          .buttonStyle(RecipeActionButtonStyle(notice.canPaste ? .secondary : .primary))
-        }
-        if notice.canChangePhotos {
-          Button {
-            model.changePhotos()
-          } label: {
-            Text(verbatim: Copy.imports.tryAgain.text)
-          }
-          .buttonStyle(RecipeActionButtonStyle(.secondary))
-        }
-        if notice.canPaste {
-          Button {
-            model.pasteInstead()
-          } label: {
-            Text(verbatim: Copy.imports.pasteInstead.text)
-          }
-          .buttonStyle(RecipeActionButtonStyle(.primary))
-        }
-        Button {
-          model.another()
-        } label: {
-          Text(verbatim: Copy.imports.another.text(wording))
-        }
-        .buttonStyle(RecipeActionButtonStyle())
-      }
-      .frame(maxWidth: 320)
-      Spacer(minLength: 0)
+      .padding(Space.s6)
+      .frame(maxWidth: .infinity, alignment: .topLeading)
     }
-    .padding(Space.s6)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .scrollBounceBehavior(.basedOnSize)
     .sheetCanvas()
   }
 }

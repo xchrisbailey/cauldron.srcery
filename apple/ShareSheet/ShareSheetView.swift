@@ -22,7 +22,10 @@ struct ShareSheetView: View {
       case .ready(let review):
         VStack(spacing: 0) {
           if let failure = model.retainedFailure {
-            Text(verbatim: failure.message.text).foregroundStyle(Brand.Colors.dangerText).padding()
+            Text(verbatim: failure.message.text)
+              .bedrockType(.callout)
+              .foregroundStyle(Brand.Colors.dangerText)
+              .padding(Space.s4)
           }
           ReadySummary(review: review, model: model, unfolded: unfolded)
         }
@@ -32,25 +35,31 @@ struct ShareSheetView: View {
             title: Copy.importNative.savedToRecipes.text,
             detail: Copy.importNative.savedDetail.text))
       case .sent:
-        VStack(spacing: 0) {
-          ShareConfirmation(
-            outcome: .sent(
-              title: Copy.sharedOpening.kept.text,
-              detail: model.continuationDetail.text))
-          #if os(macOS)
-            if model.isOpening { ProgressView().padding(.bottom, Space.s6) }
-          #endif
-          if model.openingResult == .failed {
-            Button(Copy.editor.done.text) { model.finishManualContinuation() }
-              .buttonStyle(ShareButtonStyle(kind: .prominent))
-              .padding(.bottom, Space.s6)
+        ScrollView {
+          VStack(spacing: 0) {
+            ShareConfirmation.content(
+              outcome: .sent(
+                title: Copy.sharedOpening.kept.text,
+                detail: model.continuationDetail.text))
+            #if os(macOS)
+              if model.isOpening { ProgressView().padding(.bottom, Space.s6) }
+            #endif
+            if model.openingResult == .failed {
+              Button(Copy.editor.done.text) { model.finishManualContinuation() }
+                .buttonStyle(ShareButtonStyle(kind: .prominent))
+                .padding(.horizontal, Space.s6)
+                .padding(.bottom, Space.s6)
+            }
           }
+          .frame(maxWidth: 360)
+          .frame(maxWidth: .infinity)
         }
+        .scrollBounceBehavior(.basedOnSize)
       case .failed(let notice): failed(notice)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Brand.Colors.bg.ignoresSafeArea())
+    .background(Brand.Colors.bg)
     .tint(Brand.Colors.primary)
     .task { model.start() }
   }
@@ -85,31 +94,35 @@ struct ShareSheetView: View {
   }
 
   private func failed(_ notice: ShareSheetModel.Notice) -> some View {
-    VStack(spacing: Space.s4) {
-      Image(systemName: notice.kind == .noKey ? "key" : "exclamationmark.circle")
-        .font(.largeTitle.weight(.light)).imageScale(.large)
-        .foregroundStyle(notice.kind == .noKey ? Brand.Colors.warning : Brand.Colors.danger)
-        .accessibilityHidden(true)
-      Text(verbatim: notice.message.text)
-        .bedrockType(.body)
-        .foregroundStyle(Brand.Colors.text)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-      VStack(spacing: Space.s2) {
-        if notice.canSend {
-          Button(continuationLabel.text) { model.sendToCauldron() }
-            .buttonStyle(ShareButtonStyle(kind: .prominent))
-          Text(verbatim: continuationGuidance.text)
-            .bedrockType(.caption)
-            .foregroundStyle(Brand.Colors.textMuted)
-            .multilineTextAlignment(.center)
+    ScrollView {
+      VStack(spacing: Space.s4) {
+        Image(systemName: notice.kind == .noKey ? "key" : "exclamationmark.circle")
+          .font(.largeTitle.weight(.light)).imageScale(.large)
+          .foregroundStyle(notice.kind == .noKey ? Brand.Colors.warning : Brand.Colors.danger)
+          .accessibilityHidden(true)
+        Text(verbatim: notice.message.text)
+          .bedrockType(.body)
+          .foregroundStyle(Brand.Colors.text)
+          .multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: Space.s2) {
+          if notice.canSend {
+            Button(continuationLabel.text) { model.sendToCauldron() }
+              .buttonStyle(ShareButtonStyle(kind: .prominent))
+            Text(verbatim: continuationGuidance.text)
+              .bedrockType(.caption)
+              .foregroundStyle(Brand.Colors.textMuted)
+              .multilineTextAlignment(.center)
+          }
+          Button(Copy.recipeView.cancel.text) { model.cancel() }
+            .buttonStyle(ShareButtonStyle(kind: notice.canSend ? .plain : .prominent))
         }
-        Button(Copy.recipeView.cancel.text) { model.cancel() }
-          .buttonStyle(ShareButtonStyle(kind: notice.canSend ? .plain : .prominent))
       }
+      .frame(maxWidth: 360)
+      .padding(Space.s6)
+      .frame(maxWidth: .infinity)
     }
-    .frame(maxWidth: 360)
-    .padding(Space.s6)
+    .scrollBounceBehavior(.basedOnSize)
   }
 }
 
@@ -118,13 +131,20 @@ struct ShareSheetView: View {
 /// What was found, in the order the cook reads it: the recipe, its numbers, anything to check,
 /// the folded lists; and Save with the ways out pinned under them so they stay in reach.
 private struct ReadySummary: View {
+  private struct ProblemRow: Identifiable {
+    let id: String
+    let copy: CopyString
+  }
+
   let review: ShareSheetModel.Review
   let model: ShareSheetModel
   @State private var ingredientsOpen: Bool
   @State private var stepsOpen: Bool
   @State private var validationRequest = 0
+  @State private var coverImage: CGImage?
   @FocusState private var focus: RecipeDraft.Field?
   @AccessibilityFocusState private var accessibilityFocus: RecipeDraft.Field?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   init(review: ShareSheetModel.Review, model: ShareSheetModel, unfolded: Bool) {
     self.review = review
@@ -134,69 +154,94 @@ private struct ReadySummary: View {
   }
 
   var body: some View {
-    VStack(spacing: 0) {
-      ScrollViewReader { proxy in
-        ScrollView {
-          VStack(alignment: .leading, spacing: Space.s4) {
-            header
-            ShareSheetFields(model: model, focus: $focus, accessibilityFocus: $accessibilityFocus)
-            ForEach(Array(readOnlyProblems.enumerated()), id: \.offset) { _, problem in
-              note(problem.text, "exclamationmark.circle")
-            }
-            StatsStrip(review: review)
-            duplicateBannerSlot
-            if review.linesToCheck > 0 {
-              note(
-                Copy.importNative.linesToCheck(review.linesToCheck).text, "exclamationmark.circle")
-            }
-            if review.rough {
-              note(Copy.importNative.rough.text, "wand.and.stars")
-            }
-            Text(verbatim: Copy.shareSheetFields.readOnlyLists.text)
-              .bedrockType(.caption)
-              .foregroundStyle(Brand.Colors.textMuted)
-            DisclosureGroup(isExpanded: $ingredientsOpen) {
-              IngredientList(draft: review.draft).padding(.top, Space.s2)
-            } label: {
-              sectionTitle(Copy.importNative.ingredientsSection.text)
-            }
-            DisclosureGroup(isExpanded: $stepsOpen) {
-              StepList(draft: review.draft).padding(.top, Space.s2)
-            } label: {
-              sectionTitle(Copy.importNative.stepsSection.text)
-            }
+    ScrollViewReader { proxy in
+      ScrollView {
+        VStack(alignment: .leading, spacing: Space.s4) {
+          header
+          ShareSheetFields(model: model, focus: $focus, accessibilityFocus: $accessibilityFocus)
+          ForEach(readOnlyProblems) { problem in
+            note(problem.copy.text, "exclamationmark.circle")
           }
-          .padding(Space.s4)
-          .frame(maxWidth: 520, alignment: .leading)
-          .frame(maxWidth: .infinity)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .onChange(of: focus) { old, new in
-          if let old {
-            model.blurred(old)
-            if let error = model.error(for: old) {
-              AccessibilityNotification.Announcement(error.text).post()
-            }
+          StatsStrip(review: review)
+          duplicateBannerSlot
+          if review.linesToCheck > 0 {
+            note(
+              Copy.importNative.linesToCheck(review.linesToCheck).text, "exclamationmark.circle")
           }
-          if let new { withAnimation { proxy.scrollTo(new, anchor: .center) } }
-        }
-        .onChange(of: validationRequest) {
-          if let field = model.firstInvalidField {
-            withAnimation { proxy.scrollTo(field, anchor: .center) }
+          if review.rough {
+            note(Copy.importNative.rough.text, "wand.and.stars")
+          }
+          Text(verbatim: Copy.shareSheetFields.readOnlyLists.text)
+            .bedrockType(.caption)
+            .foregroundStyle(Brand.Colors.textMuted)
+          DisclosureGroup(isExpanded: $ingredientsOpen) {
+            IngredientList(draft: review.draft).padding(.top, Space.s2)
+          } label: {
+            sectionTitle(Copy.importNative.ingredientsSection.text)
+          }
+          DisclosureGroup(isExpanded: $stepsOpen) {
+            StepList(draft: review.draft).padding(.top, Space.s2)
+          } label: {
+            sectionTitle(Copy.importNative.stepsSection.text)
           }
         }
-        .onAppear {
-          if model.currentDraft?.trimmed(review.draft.title).isEmpty == true { focus = .title }
+        .padding(Space.s4)
+        .frame(maxWidth: 520, alignment: .leading)
+        .frame(maxWidth: .infinity)
+      }
+      .scrollDismissesKeyboard(.interactively)
+      .safeAreaBar(edge: .bottom) {
+        actions
+      }
+      .onChange(of: focus) { old, new in
+        if let old {
+          model.blurred(old)
+          if let error = model.error(for: old) {
+            AccessibilityNotification.Announcement(error.text).post()
+          }
+        }
+        if let new { scroll(to: new, with: proxy) }
+      }
+      .onChange(of: validationRequest) {
+        if let field = model.firstInvalidField {
+          scroll(to: field, with: proxy)
         }
       }
-      actions
+      .onAppear {
+        if model.currentDraft?.trimmed(review.draft.title).isEmpty == true { focus = .title }
+      }
+    }
+    .task(id: review.thumbnail?.data) {
+      let bytes = review.thumbnail?.data
+      guard let bytes else {
+        coverImage = nil
+        return
+      }
+      let decoded = await Task.detached {
+        PhotoProcessing.thumbnail(of: bytes, maxPixel: 240)
+      }.value
+      guard !Task.isCancelled else { return }
+      coverImage = decoded
+    }
+  }
+
+  private func scroll(to field: RecipeDraft.Field, with proxy: ScrollViewProxy) {
+    if reduceMotion {
+      proxy.scrollTo(field, anchor: .center)
+    } else {
+      withAnimation { proxy.scrollTo(field, anchor: .center) }
     }
   }
 
   /// Read-only problems use the same messages as the full editor, with the affected section.
-  private var readOnlyProblems: [CopyString] {
+  private var readOnlyProblems: [ProblemRow] {
     guard model.saveAttempted else { return [] }
-    return model.readOnlyProblems
+    var counts: [CopyString: Int] = [:]
+    return model.readOnlyProblems.map { problem in
+      let count = counts[problem, default: 0]
+      counts[problem] = count + 1
+      return ProblemRow(id: "\(problem.text)#\(count)", copy: problem)
+    }
   }
 
   private var header: some View {
@@ -216,7 +261,7 @@ private struct ReadySummary: View {
 
   /// The imported cover stays with the source context above the corrections.
   @ViewBuilder private var thumbnailSlot: some View {
-    if let cover = PhotoProcessing.thumbnail(of: review.thumbnail?.data, maxPixel: 240) {
+    if let cover = coverImage {
       Image(decorative: cover, scale: 1)
         .resizable()
         .scaledToFill()
@@ -238,7 +283,7 @@ private struct ReadySummary: View {
       .foregroundStyle(Brand.Colors.warningText)
       .padding(Space.s2)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(Brand.Colors.bgSubtle, in: .rect(cornerRadius: Radius.md))
+      .background(Brand.Colors.warningSubtle, in: .rect(cornerRadius: Radius.md))
     }
   }
 
@@ -302,7 +347,6 @@ private struct ReadySummary: View {
     .padding(.horizontal, Space.s4)
     .padding(.vertical, Space.s2)
     .frame(maxWidth: .infinity)
-    .background(Brand.Colors.bgSurface)
   }
 }
 
@@ -392,13 +436,11 @@ private struct IngredientList: View {
           .foregroundStyle(colour)
       }
       if row.flagged {
-        // Not by colour alone.
-        Image(systemName: "exclamationmark.circle")
-          .imageScale(.small)
-          .foregroundStyle(Brand.Colors.warningText)
-          .accessibilityHidden(true)
+        FlaggedIndicator()
       }
     }
+    .accessibilityElement(children: .combine)
+    .modifier(FlaggedAccessibility(flagged: row.flagged))
   }
 }
 
@@ -409,20 +451,55 @@ private struct StepList: View {
   var body: some View {
     let steps = draft.steps.filter { !$0.isBlank }
     VStack(alignment: .leading, spacing: Space.s3) {
-      ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+      ForEach(steps.enumerated(), id: \.element.id) { index, step in
         HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
           Text(verbatim: Copy.display.number(index + 1).text)
             .bedrockType(.code)
-            .foregroundStyle(Brand.Colors.primary)
+            .foregroundStyle(Brand.Colors.primaryText)
             .frame(minWidth: 18, alignment: .trailing)
+            .accessibilityHidden(true)
           Text(verbatim: step.text)
             .bedrockType(.body)
             .foregroundStyle(step.flagged ? Brand.Colors.warningText : Brand.Colors.text)
             .fixedSize(horizontal: false, vertical: true)
+          if step.flagged {
+            FlaggedIndicator()
+          }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(
+          Text(
+            verbatim: Copy.display.accessibleStep(
+              Copy.editor.step(index + 1).text, text: step.text
+            ).text)
+        )
+        .modifier(FlaggedAccessibility(flagged: step.flagged))
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+/// Visual indicator for an imported line or step that needs a second look, not by colour alone.
+private struct FlaggedIndicator: View {
+  var body: some View {
+    Image(systemName: "exclamationmark.circle")
+      .imageScale(.small)
+      .foregroundStyle(Brand.Colors.warningText)
+      .accessibilityHidden(true)
+  }
+}
+
+/// Exposes flagged state to VoiceOver on read-only summary rows.
+private struct FlaggedAccessibility: ViewModifier {
+  let flagged: Bool
+
+  func body(content: Content) -> some View {
+    if flagged {
+      content.accessibilityValue(Text(verbatim: Copy.editor.needsALook.text))
+    } else {
+      content
+    }
   }
 }
 
@@ -436,12 +513,16 @@ private struct ShareButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .bedrockType(.callout)
+      .fontWeight(kind == .prominent ? .semibold : .regular)
       .multilineTextAlignment(.center)
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, minHeight: 44)
-      .foregroundStyle(kind == .prominent ? Brand.Colors.onPrimary : Brand.Colors.primaryText)
-      .background(kind == .prominent ? Brand.Colors.primary : .clear, in: Capsule())
+      .foregroundStyle(kind == .prominent ? Brand.Colors.onPrimary : Brand.Colors.text)
+      .background(
+        kind == .prominent ? Brand.Colors.primary : .clear,
+        in: .rect(cornerRadius: Radius.md)
+      )
       .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
-      .contentShape(Capsule())
+      .contentShape(.rect(cornerRadius: Radius.md))
   }
 }

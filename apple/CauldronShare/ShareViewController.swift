@@ -23,6 +23,8 @@ import SwiftUI
 /// `SharedItemReader`; what the sheet does is `ShareSheetModel`, and how it looks is
 /// `ShareSheetView`.
 final class ShareViewController: PlatformViewController {
+  private var loadTask: Task<Void, Never>?
+
   #if os(macOS)
     override func loadView() {
       let size = ShareSheetView.popoverSize
@@ -34,12 +36,14 @@ final class ShareViewController: PlatformViewController {
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    Task { @MainActor in
-      let item = await SharedItemReader.read(
-        extensionContext?.inputItems as? [NSExtensionItem] ?? [])
+    loadTask = Task { @MainActor [weak self] in
+      let items = self?.extensionContext?.inputItems as? [NSExtensionItem] ?? []
+      let item = await SharedItemReader.read(items)
+      guard !Task.isCancelled, let self else { return }
       guard let item else {
         show(ShareConfirmation(outcome: .failed(Copy.importNative.nothingToSend.text)))
         try? await Task.sleep(for: .seconds(1.6))
+        guard !Task.isCancelled else { return }
         extensionContext?.completeRequest(returningItems: nil)
         return
       }
@@ -49,6 +53,22 @@ final class ShareViewController: PlatformViewController {
             self?.close(closing)
           }))
     }
+  }
+
+  #if os(iOS)
+    override func viewWillDisappear(_ animated: Bool) {
+      super.viewWillDisappear(animated)
+      loadTask?.cancel()
+    }
+  #else
+    override func viewWillDisappear() {
+      super.viewWillDisappear()
+      loadTask?.cancel()
+    }
+  #endif
+
+  isolated deinit {
+    loadTask?.cancel()
   }
 
   private func close(_ closing: ShareSheetModel.Closing) {
@@ -71,5 +91,8 @@ final class ShareViewController: PlatformViewController {
       host.view.autoresizingMask = [.width, .height]
     #endif
     view.addSubview(host.view)
+    #if os(iOS)
+      host.didMove(toParent: self)
+    #endif
   }
 }

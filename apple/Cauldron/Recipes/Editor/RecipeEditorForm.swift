@@ -23,6 +23,7 @@ struct RecipeEditorForm: View {
   /// For a draft from Distill: the recipe already saved from the same link, and opening it.
   var duplicate: ImportReview.Duplicate?
   var onOpenDuplicate: () -> Void = {}
+  @State private var confirmingStartOver = false
 
   var body: some View {
     List {
@@ -34,14 +35,33 @@ struct RecipeEditorForm: View {
                 .bedrockType(.callout)
                 .foregroundStyle(Brand.Colors.textMuted)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: Space.s2)
             if let onStartOver {
-              Button(action: onStartOver) {
+              Button {
+                confirmingStartOver = true
+              } label: {
                 Text(verbatim: Copy.editor.startOver.text)
+                  .frame(minWidth: 44, minHeight: 44)
+                  .contentShape(.rect)
               }
               .buttonStyle(.borderless)
               .bedrockType(.callout)
               .tint(Brand.Colors.primary)
+              .confirmationDialog(
+                Text(verbatim: Copy.editor.startOver.text),
+                isPresented: $confirmingStartOver,
+                titleVisibility: .visible
+              ) {
+                Button(role: .destructive, action: onStartOver) {
+                  Text(verbatim: Copy.editor.startOver.text)
+                }
+                Button(role: .cancel) {
+                } label: {
+                  Text(verbatim: Copy.editor.stay.text)
+                }
+              } message: {
+                Text(verbatim: Copy.editor.startOverConfirm.text)
+              }
             }
           }
         }
@@ -229,12 +249,10 @@ extension View {
   /// The warning wash around a field an importer wasn't sure of (`flagged` in the web editor).
   func flagged(_ on: Bool) -> some View {
     padding(on ? Space.s2 : 0)
-      .background(
-        on ? Brand.Colors.warningSubtle : .clear, in: RoundedRectangle(cornerRadius: Radius.md)
-      )
-      .overlay(
-        RoundedRectangle(cornerRadius: Radius.md).stroke(
-          on ? Brand.Colors.warning : .clear, lineWidth: 1)
-      )
+      .background {
+        RoundedRectangle(cornerRadius: Radius.md)
+          .fill(on ? Brand.Colors.warningSubtle : .clear)
+          .stroke(on ? Brand.Colors.warning : .clear, lineWidth: 1)
+      }
   }
 }
