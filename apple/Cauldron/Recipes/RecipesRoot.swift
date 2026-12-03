@@ -22,15 +22,16 @@ struct RecipesRoot: View {
   @State private var tagFilter: String?
   /// Whether the tag rename sheet is open (on the tag in `tagFilter`).
   @State private var renamingTag = false
-  /// Whether ⌘K's search of the recipes is open.
-  @State private var summoning = false
+  /// Whether ⌘K's search of the recipes is open, and whether New Recipe is open.
+  @State private var libraryCommands = LibraryCommands()
+  /// Transient detail state kept above `sideBySide` so folding/unfolding preserves open sheets
+  /// and checked ingredients.
+  @State private var detailStore = RecipeDetailStore()
   /// The recipe open beside the list.
   @State private var selection: UUID?
   /// The recipes open over the list, on iPhone.
   @State private var path: [UUID] = []
   @State private var banishing: RecipeRecord?
-  /// Whether the editor is open on a new recipe.
-  @State private var conjuring = false
   /// Whether +'s choice between a new recipe and an import is open.
   @State private var choosingNew = false
   private struct ImportPresentation: Identifiable {
@@ -46,6 +47,7 @@ struct RecipesRoot: View {
   @Environment(\.modelContext) private var context
   @Environment(\.pageFetcher) private var fetcher
   @Environment(\.recipeTextReader) private var reader
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(RecipeAIService.self) private var ai: RecipeAIService?
   /// What was shared to Cauldron and waits to be imported; nil under test and in previews.
   @Environment(SharedImportQueue.self) private var sharing: SharedImportQueue?
@@ -61,7 +63,7 @@ struct RecipesRoot: View {
 
   private var sideBySide: Bool {
     #if os(iOS)
-      horizontalSizeClass != .compact
+      horizontalSizeClass == .regular
     #else
       true
     #endif
@@ -75,12 +77,12 @@ struct RecipesRoot: View {
         stack
       }
     }
-    .sheet(isPresented: $conjuring) {
+    .sheet(isPresented: $libraryCommands.conjuring) {
       RecipeEditorSheet(recipe: nil) { open($0) }
     }
-    .sheet(isPresented: $summoning) {
+    .sheet(isPresented: $libraryCommands.summoning) {
       RecipeSummonSheet(recipes: recipes, searchCache: searchCache) { recipe in
-        summoning = false
+        libraryCommands.summoning = false
         open(recipe)
       }
     }
@@ -139,27 +141,31 @@ struct RecipesRoot: View {
         path = selection.map { [$0] } ?? []
       }
     }
+    .onChange(of: selection) { _, next in
+      if sideBySide { detailStore.keepOnly(next) }
+    }
+    .onChange(of: path) { _, next in
+      if !sideBySide { detailStore.keepOnly(next.last) }
+    }
     #if os(macOS)
-      .focusedSceneValue(
-        \.libraryCommands,
-        LibraryCommands(
-          newRecipe: { conjuring = true }, find: { searchFocused = true },
-          importRecipe: startDistilling, summon: { summoning = true }))
+      .focusedSceneValue(libraryCommands)
+      .onChange(of: libraryCommands.findCount) { searchFocused = true }
+      .onChange(of: libraryCommands.importCount) { startDistilling() }
     #else
       // ⌘K on an iPad or iPhone with a keyboard, as the Mac's menu has it.
       .background {
-        Button(Copy.recipes.summon.text(wording)) { summoning = true }
+        Button(Copy.recipes.summon.text(wording)) { libraryCommands.summon() }
         .keyboardShortcut("k", modifiers: .command)
         .frame(width: 0, height: 0)
         .opacity(0)
         .accessibilityHidden(true)
       }
     #endif
-    .overlay(alignment: .bottom) {
+    .safeAreaInset(edge: .bottom, spacing: 0) {
       if let notice {
         RecipeNoticeBanner(notice: notice, onUndo: undo)
           .padding(Space.s4)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
+          .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
       }
     }
     // Something shared waits for its turn: once nothing else is open, its import opens here.
@@ -180,8 +186,7 @@ struct RecipesRoot: View {
       // copylint:ignore -- preserve empty title while this dialog is hidden
       Text(
         verbatim: banishing.map { Copy.recipes.banishConfirm($0.title).verb.text(wording) } ?? ""),
-      isPresented: Binding(get: { banishing != nil }, set: { if !$0 { banishing = nil } }),
-      titleVisibility: .visible, presenting: banishing
+      item: $banishing, titleVisibility: .visible
     ) { recipe in
       Button(role: .destructive) {
         banish(recipe)
@@ -200,9 +205,19 @@ struct RecipesRoot: View {
   // MARK: Layouts
 
   private var split: some View {
+    #if os(iOS)
+      NavigationStack {
+        splitContent
+      }
+    #else
+      splitContent
+    #endif
+  }
+
+  private var splitContent: some View {
     HStack(spacing: 0) {
       library(opening: .beside)
-        .frame(width: 380)
+        .frame(minWidth: 280, idealWidth: 340, maxWidth: 380)
       Divider()
       detail(of: selection)
     }
@@ -274,7 +289,7 @@ struct RecipesRoot: View {
       } label: {
         newRecipeLabel
       } primaryAction: {
-        conjuring = true
+        libraryCommands.newRecipe()
       }
       .accessibilityIdentifier("newRecipe")
     #else
@@ -305,7 +320,7 @@ struct RecipesRoot: View {
   @ViewBuilder
   private var newRecipeChoices: some View {
     Button {
-      conjuring = true
+      libraryCommands.newRecipe()
     } label: {
       Text(verbatim: Copy.recipes.conjure.text(wording))
     }
@@ -379,7 +394,8 @@ struct RecipesRoot: View {
       SearchReadingFooter(count: reading)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
-        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+        .listRowInsets(
+          EdgeInsets(top: Space.s2, leading: Space.s4, bottom: Space.s2, trailing: Space.s4))
     }
   }
 
@@ -431,7 +447,9 @@ extension View {
     self
       .listRowBackground(Color.clear)
       .listRowSeparator(.hidden)
-      .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
+      .listRowInsets(
+        EdgeInsets(top: Space.s1, leading: Space.s3, bottom: Space.s1, trailing: Space.s3)
+      )
       .swipeActions(edge: .trailing) { banish(recipe) }
       #if os(iOS)
         .contextMenu { banish(recipe) }
@@ -486,15 +504,26 @@ extension RecipesRoot {
   @ViewBuilder
   private func detail(of id: UUID?, pushed: Bool = false) -> some View {
     if let id, let recipe = recipes.first(where: { $0.id == id }) {
-      RecipeDetailView(recipe: recipe, pushed: pushed) { banishing = recipe }
-        .id(recipe.id)
+      RecipeDetailView(recipe: recipe, pushed: pushed, detailState: detailStore.state(for: recipe))
+      {
+        banishing = recipe
+      }
+      .id(recipe.id)
     } else {
-      Image(systemName: AppDestination.recipes.systemImage)
-        .font(.largeTitle.weight(.light)).imageScale(.large)
-        .foregroundStyle(Brand.Colors.accent)
-        .accessibilityHidden(true)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Brand.Colors.bg)
+      ContentUnavailableView {
+        Label {
+          Text(verbatim: AppDestination.recipes.title.text)
+        } icon: {
+          Image(systemName: AppDestination.recipes.systemImage)
+            .foregroundStyle(Brand.Colors.accent)
+        }
+      } description: {
+        Text(verbatim: Copy.libraryNative.selectRecipe.text)
+          .bedrockType(.body)
+          .foregroundStyle(Brand.Colors.textMuted)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(Brand.Colors.bg)
     }
   }
 
@@ -506,7 +535,7 @@ extension RecipesRoot {
 
   /// Opens Distill running the next thing that was shared, if it may open now.
   private func startShared() {
-    guard distilling == nil, sharedSession == nil, !conjuring else { return }
+    guard distilling == nil, sharedSession == nil, !libraryCommands.conjuring else { return }
     if let session = sharing?.nextSession() {
       presentedSharedID = session.id
       if !session.isParsed {
@@ -597,6 +626,28 @@ extension RecipesRoot {
     withAnimation { notice = next }
     noticeCount += 1
     AccessibilityNotification.Announcement(next.text(wording)).post()
+  }
+}
+
+/// Caches transient `RecipeDetailState` per open recipe above the `sideBySide` layout branch
+/// so folding/unfolding iPhone Duo preserves open sheets, scale, and ticked ingredients.
+@MainActor
+private final class RecipeDetailStore {
+  private var states: [UUID: RecipeDetailState] = [:]
+
+  func state(for recipe: RecipeRecord) -> RecipeDetailState {
+    if let existing = states[recipe.id] { return existing }
+    let created = RecipeDetailState(servings: recipe.servings)
+    states[recipe.id] = created
+    return created
+  }
+
+  func keepOnly(_ id: UUID?) {
+    guard let id else {
+      states.removeAll()
+      return
+    }
+    states = states.filter { $0.key == id }
   }
 }
 

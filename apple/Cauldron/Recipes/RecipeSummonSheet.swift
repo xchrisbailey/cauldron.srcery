@@ -10,6 +10,7 @@ import SwiftUI
 /// short line saying what it matched.
 struct RecipeSummonSheet: View {
   @Environment(\.wording) private var wording
+  @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
   /// The recipes that can be found; the sheet leaves out any that were banished.
   let recipes: [RecipeRecord]
   let onOpen: (RecipeRecord) -> Void
@@ -44,9 +45,9 @@ struct RecipeSummonSheet: View {
         .textFieldStyle(.plain)
         .padding(Space.s3)
         .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: Radius.md))
-        .overlay(
+        .overlay {
           RoundedRectangle(cornerRadius: Radius.md).stroke(Brand.Colors.border, lineWidth: 1)
-        )
+        }
         .focused($focused)
         .autocorrectionDisabled()
         #if os(iOS)
@@ -104,6 +105,7 @@ struct RecipeSummonSheet: View {
         VStack(alignment: .leading, spacing: Space.s1) {
           Text(verbatim: recipe.title)
             .bedrockType(.body)
+            .foregroundStyle(lit ? Brand.Colors.primaryText : Brand.Colors.text)
             .lineLimit(1)
           if let reason = match.shortReasonLine {
             MatchReasonLine(text: reason, lines: 1)
@@ -115,14 +117,23 @@ struct RecipeSummonSheet: View {
             .bedrockType(.code)
             .foregroundStyle(Brand.Colors.textMuted)
         }
+        if lit, differentiateWithoutColor {
+          Image(systemName: "arrow.turn.down.left")
+            .bedrockType(.callout)
+            .foregroundStyle(Brand.Colors.primaryText)
+            .accessibilityHidden(true)
+        }
       }
       .padding(.horizontal, Space.s2)
       .padding(.vertical, Space.s2)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background(
-        lit ? Brand.Colors.primarySubtle : Color.clear,
-        in: RoundedRectangle(cornerRadius: Radius.sm)
-      )
+      .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+      .background {
+        RoundedRectangle(cornerRadius: Radius.sm)
+          .fill(lit ? Brand.Colors.primarySubtle : Color.clear)
+          .stroke(
+            lit ? Brand.Colors.primary : Color.clear,
+            lineWidth: differentiateWithoutColor ? 2 : 1)
+      }
       .contentShape(RoundedRectangle(cornerRadius: Radius.sm))
     }
     .buttonStyle(.plain)

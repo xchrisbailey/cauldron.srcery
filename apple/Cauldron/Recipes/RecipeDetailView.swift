@@ -3,11 +3,49 @@ import CauldronKit
 import SwiftData
 import SwiftUI
 
+/// Transient UI state for an active `RecipeDetailView`, kept above layout-switching branches
+/// so folding/unfolding (e.g. iPhone Duo) preserves scale, ticked ingredients, and open sheets.
+@MainActor
+@Observable
+final class RecipeDetailState {
+  var scale: Scale
+  /// The ingredients ticked off while cooking. Not kept: it starts empty each time the page
+  /// opens, as on the web.
+  var checked: Set<Int> = []
+  /// The editor, held here so the Recipe menu can open it.
+  var editing = false
+  /// The copy just made, whose editor is open.
+  var copy: RecipeRecord?
+  var couldntCopy = false
+
+  init(servings: Int?) {
+    self.scale = .initial(servings: servings)
+  }
+}
+
 /// One recipe: photo, facts, a servings stepper that scales the ingredients, and the method.
 /// Start cooking is the page's one primary action: tinted glass floating over the page on
 /// iPhone, and in the toolbar on the Mac. Edit sits in the top bar, with Cooked it today,
 /// Duplicate, Print and Delete in its menu.
 struct RecipeDetailView: View {
+  private enum CookedNote {
+    case success(String)
+    case failure(String)
+
+    var text: String {
+      switch self {
+      case .success(let text), .failure(let text): text
+      }
+    }
+
+    var color: Color {
+      switch self {
+      case .success: Brand.Colors.successText
+      case .failure: Brand.Colors.dangerText
+      }
+    }
+  }
+
   @Environment(\.wording) private var wording
   let recipe: RecipeRecord
   /// Whether this is the recipe's own window on the Mac, where there is no other window to open.
@@ -17,24 +55,18 @@ struct RecipeDetailView: View {
   let pushed: Bool
   /// Asked to banish this recipe. The library confirms it and does the deleting.
   let onBanish: () -> Void
+  private let externalState: RecipeDetailState?
 
   @Environment(\.modelContext) private var context
   #if os(macOS)
     @Environment(\.openWindow) private var openWindow
+    @State private var commands: RecipeCommands
   #endif
   /// The unit system is the cook's one choice, kept for every page and for brew mode.
   @Query private var preferences: [PreferencesRecord]
-  @State private var scale: Scale
-  /// The ingredients ticked off while cooking. Not kept: it starts empty each time the page
-  /// opens, as on the web.
-  @State private var checked: Set<Int> = []
-  /// The editor, held here so the Recipe menu can open it.
-  @State private var editing = false
-  /// The copy just made, whose editor is open.
-  @State private var copy: RecipeRecord?
-  @State private var couldntCopy = false
+  @State private var ownState: RecipeDetailState
   /// What the page says after Cooked it today, for a moment.
-  @State private var cookedNote: String?
+  @State private var cookedNote: CookedNote?
   @State private var cookedNoteCount = 0
   /// Where the page's own title ends in the scrolled content, and whether it has scrolled out of
   /// sight. Until it has, the page's title is the only one; the navigation bar's takes over then.
@@ -43,23 +75,34 @@ struct RecipeDetailView: View {
 
   init(
     recipe: RecipeRecord, inOwnWindow: Bool = false, pushed: Bool = false,
-    onBanish: @escaping () -> Void
+    detailState: RecipeDetailState? = nil, onBanish: @escaping () -> Void
   ) {
     self.recipe = recipe
     self.inOwnWindow = inOwnWindow
     self.pushed = pushed
+    self.externalState = detailState
     self.onBanish = onBanish
-    _scale = State(initialValue: .initial(servings: recipe.servings))
+    _ownState = State(initialValue: RecipeDetailState(servings: recipe.servings))
+    #if os(macOS)
+      _commands = State(
+        initialValue: RecipeCommands(
+          isBanished: recipe.isBanished, canOpenInWindow: !inOwnWindow))
+    #endif
   }
 
-  private static let contentSpace = "recipeContent"
+  private nonisolated static let contentSpace = "recipeContent"
+
+  private var detailState: RecipeDetailState { externalState ?? ownState }
 
   private var units: UnitSystemChoice { UnitPreference.current(preferences) }
 
   /// What this page prints, at the scale and in the units on screen.
-  private var printout: RecipePrintout { RecipePrintout(recipe, scale: scale, units: units) }
+  private var printout: RecipePrintout {
+    RecipePrintout(recipe, scale: detailState.scale, units: units)
+  }
 
   var body: some View {
+    @Bindable var detailState = detailState
     ScrollView {
       VStack(alignment: .leading, spacing: Space.s5) {
         if recipe.photo?.imageData != nil { hero }
@@ -76,8 +119,8 @@ struct RecipeDetailView: View {
     .background(Brand.Colors.bg)
     #if os(iOS)
       // Start cooking floats over the page in tinted glass; the page scrolls under it.
-      .safeAreaInset(edge: .bottom, spacing: 0) {
-        RecipeBrewAction(recipe: recipe, scale: scale, fullWidth: true)
+      .safeAreaBar(edge: .bottom) {
+        RecipeBrewAction(recipe: recipe, scale: detailState.scale, fullWidth: true)
         .brandProminentGlass()
         .controlSize(.large)
         .padding(.horizontal, Space.s5)
@@ -86,7 +129,7 @@ struct RecipeDetailView: View {
       }
     #endif
     .toolbar { recipeTools }
-    .sheet(isPresented: $editing) { RecipeEditorSheet(recipe: recipe) }
+    .sheet(isPresented: $detailState.editing) { RecipeEditorSheet(recipe: recipe) }
     .task(id: cookedNoteCount) {
       guard cookedNote != nil else { return }
       try? await Task.sleep(for: .seconds(4))
@@ -101,28 +144,21 @@ struct RecipeDetailView: View {
       .navigationBarTitleDisplayMode(.inline)
       .modifier(PushedTitle(pushed: pushed, title: titleScrolledOut ? recipe.title : ""))
     #endif
-    .sheet(item: $copy) { RecipeCopySheet(copy: $0) }
+    .sheet(item: $detailState.copy) { RecipeCopySheet(copy: $0) }
     #if os(macOS)
-      .focusedSceneValue(\.recipeCommands, menuCommands)
+      .focusedSceneValue(commands)
+      .onChange(of: recipe.isBanished) { _, banished in commands.isBanished = banished }
+      .onChange(of: commands.editCount) { detailState.editing = true }
+      .onChange(of: commands.brewCount) {
+        openWindow(value: BrewRequest(recipeID: recipe.id, scale: detailState.scale))
+      }
+      .onChange(of: commands.openInWindowCount) {
+        openWindow(value: RecipeWindowRequest(recipeID: recipe.id))
+      }
+      .onChange(of: commands.duplicateCount) { makeCopy() }
+      .onChange(of: commands.printCount) { RecipePrinting.print(printout) }
     #endif
   }
-
-  #if os(macOS)
-    /// What the Recipe menu does to this recipe, at the scale the cook has chosen.
-    private var menuCommands: RecipeCommands {
-      let recipeID = recipe.id
-      let scale = scale
-      let openInWindow: (() -> Void)? =
-        inOwnWindow ? nil : { openWindow(value: RecipeWindowRequest(recipeID: recipeID)) }
-      return RecipeCommands(
-        isBanished: recipe.isBanished,
-        edit: { editing = true },
-        brew: { openWindow(value: BrewRequest(recipeID: recipeID, scale: scale)) },
-        openInWindow: openInWindow,
-        duplicate: { makeCopy() },
-        printRecipe: { RecipePrinting.print(printout) })
-    }
-  #endif
 
   // MARK: Top
 
@@ -189,32 +225,32 @@ struct RecipeDetailView: View {
   private var stepper: some View {
     HStack(spacing: 0) {
       stepButton(.down, symbol: "minus", label: Copy.recipeView.fewer)
-      Text(verbatim: RecipeScale.label(scale))
+      Text(verbatim: RecipeScale.label(detailState.scale))
         .bedrockType(.code)
         .padding(.horizontal, Space.s2)
         .monospacedDigit()
         .accessibilityLabel(Text(verbatim: Copy.recipeView.servingsFor.text))
-        .accessibilityValue(Text(verbatim: RecipeScale.label(scale)))
+        .accessibilityValue(Text(verbatim: RecipeScale.label(detailState.scale)))
       stepButton(.up, symbol: "plus", label: Copy.recipeView.more)
     }
-    .overlay(
+    .overlay {
       RoundedRectangle(cornerRadius: Radius.sm).stroke(Brand.Colors.borderStrong, lineWidth: 1)
-    )
+    }
     .accessibilityElement(children: .contain)
   }
 
   private func stepButton(_ step: ScaleStep, symbol: String, label: CopyString) -> some View {
     Button {
-      scale = scale.stepped(step)
+      detailState.scale = detailState.scale.stepped(step)
     } label: {
       Image(systemName: symbol)
-        .font(.footnote.weight(.semibold))
-        .frame(width: 44, height: 36)
-        .contentShape(Rectangle())
+        .bedrockType(.callout)
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(.rect)
     }
     .buttonStyle(.plain)
-    .disabled(!scale.canStep(step))
-    .opacity(scale.canStep(step) ? 1 : 0.4)
+    .disabled(!detailState.scale.canStep(step))
+    .opacity(detailState.scale.canStep(step) ? 1 : 0.4)
     .accessibilityLabel(Text(verbatim: label.text))
   }
 
@@ -223,16 +259,16 @@ struct RecipeDetailView: View {
     let source = recipe.sourceURL.flatMap { $0.isEmpty ? nil : $0 }
     let author = recipe.sourceAuthor.flatMap { $0.isEmpty ? nil : $0 }
     if let cookedNote {
-      Text(verbatim: cookedNote)
+      Text(verbatim: cookedNote.text)
         .bedrockType(.callout)
-        .foregroundStyle(Brand.Colors.successText)
+        .foregroundStyle(cookedNote.color)
     }
-    if couldntCopy {
+    if detailState.couldntCopy {
       Text(verbatim: Copy.errors.internal.text)
         .bedrockType(.callout)
         .foregroundStyle(Brand.Colors.dangerText)
     }
-    if source != nil || recipe.lastCookedOn != nil {
+    if source != nil || author != nil || recipe.lastCookedOn != nil {
       FlowLayout {
         if let source {
           if let link = RecipeSource.link(source) {
@@ -264,67 +300,81 @@ struct RecipeDetailView: View {
   private var recipeTools: some ToolbarContent {
     ToolbarItem {
       Button {
-        editing = true
+        detailState.editing = true
       } label: {
-        Text(verbatim: Copy.recipeView.edit.text)
+        Label {
+          Text(verbatim: Copy.recipeView.edit.text)
+        } icon: {
+          Image(systemName: "pencil")
+        }
       }
       .disabled(recipe.isBanished)
     }
-    ToolbarItem {
-      Menu {
-        Button(action: markCooked) {
+    .visibilityPriority(.high)
+    #if os(iOS)
+      ToolbarOverflowMenu {
+        overflowActions
+      }
+    #else
+      ToolbarItem {
+        Menu {
+          overflowActions
+        } label: {
           Label {
-            Text(verbatim: Copy.recipeView.markBrewed.text(wording))
+            Text(verbatim: Copy.recipeView.moreActions.text)
           } icon: {
-            Image(systemName: "checkmark.circle")
+            Image(systemName: "ellipsis")
           }
-        }
-        .disabled(recipe.isBanished)
-        Button(action: makeCopy) {
-          Label {
-            Text(verbatim: Copy.recipeView.duplicate.text)
-          } icon: {
-            Image(systemName: "plus.square.on.square")
-          }
-        }
-        .disabled(recipe.isBanished)
-        printItem
-        #if os(macOS)
-          if !inOwnWindow {
-            Button {
-              openWindow(value: RecipeWindowRequest(recipeID: recipe.id))
-            } label: {
-              Label {
-                Text(verbatim: Copy.macMenu.openInNewWindow.text)
-              } icon: {
-                Image(systemName: "macwindow")
-              }
-            }
-          }
-        #endif
-        Divider()
-        Button(role: .destructive, action: onBanish) {
-          Label {
-            Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text(wording))
-          } icon: {
-            Image(systemName: "trash")
-          }
-        }
-      } label: {
-        Label {
-          Text(verbatim: Copy.recipeView.moreActions.text)
-        } icon: {
-          Image(systemName: "ellipsis")
         }
       }
-    }
-    #if os(macOS)
       ToolbarItem(placement: .primaryAction) {
-        RecipeBrewAction(recipe: recipe, scale: scale)
+        RecipeBrewAction(recipe: recipe, scale: detailState.scale)
           .brandProminentGlass()
       }
       .visibilityPriority(.high)
     #endif
+  }
+
+  @ViewBuilder
+  private var overflowActions: some View {
+    Button(action: markCooked) {
+      Label {
+        Text(verbatim: Copy.recipeView.markBrewed.text(wording))
+      } icon: {
+        Image(systemName: "checkmark.circle")
+      }
+    }
+    .disabled(recipe.isBanished)
+    Button(action: makeCopy) {
+      Label {
+        Text(verbatim: Copy.recipeView.duplicate.text)
+      } icon: {
+        Image(systemName: "plus.square.on.square")
+      }
+    }
+    .disabled(recipe.isBanished)
+    printItem
+    #if os(macOS)
+      if !inOwnWindow {
+        Button {
+          openWindow(value: RecipeWindowRequest(recipeID: recipe.id))
+        } label: {
+          Label {
+            Text(verbatim: Copy.macMenu.openInNewWindow.text)
+          } icon: {
+            Image(systemName: "macwindow")
+          }
+        }
+      }
+    #endif
+    Divider()
+    Button(role: .destructive, action: onBanish) {
+      Label {
+        Text(verbatim: Copy.recipes.banishConfirm(recipe.title).verb.text(wording))
+      } icon: {
+        Image(systemName: "trash")
+      }
+    }
   }
 
   /// The Mac prints straight to its print panel. The phone shares the recipe as a PDF, whose
@@ -354,17 +404,17 @@ struct RecipeDetailView: View {
 
   /// Marks the recipe cooked today, with the same write Cook mode makes at its last step.
   private func markCooked() {
-    let note: String
+    let note: CookedNote
     do {
       guard let today = RecipeCooking.today() else { throw RecipeCooking.NoDay() }
       try RecipeCooking.markCooked(recipe, on: today, context: context)
-      note = Copy.recipeView.brewedToday.text(wording)
+      note = .success(Copy.recipeView.brewedToday.text(wording))
     } catch {
-      note = Copy.errors.internal.text
+      note = .failure(Copy.errors.internal.text)
     }
     cookedNote = note
     cookedNoteCount += 1
-    AccessibilityNotification.Announcement(note).post()
+    AccessibilityNotification.Announcement(note.text).post()
   }
 
   // MARK: Ingredients and method
@@ -384,14 +434,15 @@ struct RecipeDetailView: View {
 
   private var ingredients: some View {
     let rows = IngredientRow.rows(
-      recipe.ingredients, factor: scale.factor(recipeServings: recipe.servings), system: units)
+      recipe.ingredients, factor: detailState.scale.factor(recipeServings: recipe.servings),
+      system: units)
     let lineCount = rows.filter { if case .line = $0 { true } else { false } }.count
     return VStack(alignment: .leading, spacing: Space.s2) {
       HStack(alignment: .firstTextBaseline) {
         sectionTitle(Copy.recipeView.ingredients)
-        Spacer(minLength: 8)
+        Spacer(minLength: Space.s2)
         if lineCount > 0 {
-          Text(verbatim: Copy.recipeView.checked(checked.count, lineCount).text)
+          Text(verbatim: Copy.recipeView.checked(detailState.checked.count, lineCount).text)
             .bedrockType(.code)
             .foregroundStyle(Brand.Colors.textMuted)
         }
@@ -409,7 +460,7 @@ struct RecipeDetailView: View {
       }
       .pickerStyle(.segmented)
       .labelsHidden()
-      ForEach(Array(rows.enumerated()), id: \.offset) { offset, row in
+      ForEach(rows.enumerated(), id: \.offset) { offset, row in
         switch row {
         case .heading(let name):
           Text(verbatim: name)
@@ -419,7 +470,7 @@ struct RecipeDetailView: View {
             .accessibilityAddTraits(.isHeader)
         case .line(let line):
           Toggle(isOn: tick(offset)) {
-            IngredientLineView(line: line, done: checked.contains(offset))
+            IngredientLineView(line: line, done: detailState.checked.contains(offset))
           }
           .toggleStyle(IngredientTickStyle())
         }
@@ -431,14 +482,16 @@ struct RecipeDetailView: View {
   /// stay put when the scale or the units change.
   private func tick(_ offset: Int) -> Binding<Bool> {
     Binding(
-      get: { checked.contains(offset) },
-      set: { if $0 { checked.insert(offset) } else { checked.remove(offset) } })
+      get: { detailState.checked.contains(offset) },
+      set: {
+        if $0 { detailState.checked.insert(offset) } else { detailState.checked.remove(offset) }
+      })
   }
 
   private var method: some View {
     VStack(alignment: .leading, spacing: Space.s3) {
       sectionTitle(Copy.recipeView.method)
-      ForEach(Array(StepRow.rows(recipe.steps).enumerated()), id: \.offset) { _, row in
+      ForEach(StepRow.rows(recipe.steps).enumerated(), id: \.offset) { _, row in
         switch row {
         case .heading(let name):
           Text(verbatim: name)
@@ -461,9 +514,10 @@ struct RecipeDetailView: View {
         .padding(.vertical, Space.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: Radius.md))
-        .overlay(
+        .overlay {
           RoundedRectangle(cornerRadius: Radius.md)
-            .strokeBorder(Brand.Colors.border, lineWidth: 1))
+            .strokeBorder(Brand.Colors.border, lineWidth: 1)
+        }
       }
     }
   }
@@ -477,11 +531,11 @@ struct RecipeDetailView: View {
   /// Makes a copy and opens its editor.
   private func makeCopy() {
     guard !recipe.isBanished else { return }
-    couldntCopy = false
+    detailState.couldntCopy = false
     do {
-      copy = try RecipeDuplication.duplicate(recipe, context: context)
+      detailState.copy = try RecipeDuplication.duplicate(recipe, context: context)
     } catch {
-      couldntCopy = true
+      detailState.couldntCopy = true
     }
   }
 }
@@ -509,7 +563,8 @@ struct IngredientLineView: View {
   let line: IngredientRow.Line
   /// Ticked off: struck through and quieter.
   var done = false
-  @ScaledMetric(relativeTo: .footnote) private var quantitySize: CGFloat = 13
+  @ScaledMetric(relativeTo: TypeStyle.code.textStyle) private var quantitySize: CGFloat = TypeStyle
+    .code.size
 
   var body: some View {
     Text(attributed)
@@ -560,14 +615,16 @@ struct StepView: View {
   let number: Int
   let text: String
   let timer: String?
+  @ScaledMetric(relativeTo: .footnote) private var badgeSize: CGFloat = 24
 
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
       Text(verbatim: Copy.display.number(number).text)
         .bedrockType(.code)
         .foregroundStyle(Brand.Colors.onPrimary)
-        .frame(width: 24, height: 24)
-        .background(Brand.Colors.primary, in: Circle())
+        .padding(.horizontal, Space.s1)
+        .frame(minWidth: badgeSize, minHeight: badgeSize)
+        .background(Brand.Colors.primary, in: Capsule())
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: Space.s1) {
         Text(verbatim: text).bedrockType(.body)
@@ -609,7 +666,7 @@ struct IngredientTickStyle: ToggleStyle {
           .accessibilityHidden(true)
         configuration.label
       }
-      .frame(minHeight: 36)
+      .frame(minHeight: 44)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

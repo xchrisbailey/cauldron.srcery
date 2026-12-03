@@ -1,4 +1,5 @@
 import Bedrock
+import CauldronKit
 import SwiftUI
 
 /// A short-lived line at the bottom of the library: what just happened, and Undo when it can
@@ -18,14 +19,15 @@ struct RecipeNoticeBanner: View {
           Text(verbatim: undo)
             .bedrockType(.callout)
             .foregroundStyle(Brand.Colors.primaryText)
-            .frame(minHeight: 44)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
       }
     }
     .padding(.horizontal, Space.s4)
     .padding(.vertical, Space.s1)
-    .brandFloatingGlass(in: BrandGlassShape.notice, interactive: true)
+    .brandFloatingGlass(in: BrandGlassShape.notice, interactive: notice.undoLabel != nil)
     .accessibilityElement(children: .contain)
   }
 }
