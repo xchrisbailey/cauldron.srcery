@@ -426,6 +426,8 @@ struct BrewTimerRing: View {
       ViewThatFits(in: .horizontal) {
         HStack(spacing: Space.s2) {
           timerButtons
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
         }
         VStack(spacing: Space.s2) {
           timerButtons

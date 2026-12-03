@@ -513,7 +513,6 @@ private struct ShareButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .bedrockType(.callout)
-      .fontWeight(kind == .prominent ? .semibold : .regular)
       .multilineTextAlignment(.center)
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, minHeight: 44)
