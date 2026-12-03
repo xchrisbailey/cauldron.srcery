@@ -23,10 +23,13 @@ struct AIQuotaSection: View {
           })
       ) {
         ForEach(AIProvider.allCases, id: \.self) { provider in
-          Text(verbatim: provider.displayName).tag(provider)
+          Text(verbatim: provider.displayName)
+            .bedrockType(.body)
+            .tag(provider)
         }
       } label: {
         Text(verbatim: Copy.settings.ai.providerLabel.text)
+          .bedrockType(.body)
       }
       .listRowBackground(Brand.Colors.bgSurface)
       AIStatusLine(status: ai.status)
@@ -47,7 +50,9 @@ struct AIQuotaSection: View {
             ? Copy.settings.ai.keySaved.text : Copy.settings.ai.keyPlaceholder.text)
       ) {
         Text(verbatim: Copy.settings.ai.keyLabel(ai.provider).text)
+          .bedrockType(.body)
       }
+      .bedrockType(.body)
       .autocorrectionDisabled()
       .listRowBackground(Brand.Colors.bgSurface)
       Button {
@@ -72,6 +77,7 @@ struct AIQuotaSection: View {
         draft = ""
       } label: {
         Text(verbatim: Copy.settings.ai.saveKey.text)
+          .bedrockType(.body)
       }
       .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
       .listRowBackground(Brand.Colors.bgSurface)
@@ -80,6 +86,7 @@ struct AIQuotaSection: View {
           ai.removeKey()
         } label: {
           Text(verbatim: Copy.settings.ai.removeKey.text)
+            .bedrockType(.body)
         }
         .listRowBackground(Brand.Colors.bgSurface)
       }
@@ -88,11 +95,13 @@ struct AIQuotaSection: View {
         .listRowBackground(Brand.Colors.bgSurface)
     } header: {
       Text(verbatim: Copy.settings.ai.title.text)
+        .bedrockType(.caption)
     } footer: {
       VStack(alignment: .leading, spacing: Space.s1) {
         Text(verbatim: Copy.settings.ai.modelHint(ai.provider.defaultModel).text)
         Text(verbatim: Copy.settings.ai.hint(ai.provider).text)
       }
+      .bedrockType(.caption)
     }
     .sheet(item: $helping) { provider in
       AIKeyHelpSheet(provider: provider)
@@ -114,7 +123,9 @@ private struct AIModelField: View {
   var body: some View {
     TextField(text: $model, prompt: Text(verbatim: provider.defaultModel)) {
       Text(verbatim: Copy.settings.ai.modelLabel.text)
+        .bedrockType(.body)
     }
+    .bedrockType(.body)
     .autocorrectionDisabled()
     #if os(iOS)
       .textInputAutocapitalization(.never)

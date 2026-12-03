@@ -30,7 +30,7 @@ struct ImportPhotoSection: View {
         }
         .tint(Brand.Colors.primary)
       }
-      HStack(spacing: Space.s4) {
+      FlowLayout(spacing: Space.s4) {
         #if os(iOS)
           Button {
             if let message = ScannerAvailability.current.message {
@@ -45,6 +45,8 @@ struct ImportPhotoSection: View {
             } icon: {
               Image(systemName: "doc.viewfinder")
             }
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
           }
           .disabled(room == 0)
         #endif
@@ -54,6 +56,8 @@ struct ImportPhotoSection: View {
           } icon: {
             Image(systemName: "photo.on.rectangle")
           }
+          .frame(minWidth: 44, minHeight: 44)
+          .contentShape(.rect)
         }
         .disabled(room == 0)
         #if os(macOS)
@@ -65,6 +69,8 @@ struct ImportPhotoSection: View {
             } icon: {
               Image(systemName: "folder")
             }
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
           }
           .disabled(room == 0)
         #endif
@@ -97,7 +103,7 @@ struct ImportPhotoSection: View {
         .foregroundStyle(Brand.Colors.textMuted)
       ScrollView(.horizontal) {
         HStack(spacing: Space.s2) {
-          ForEach(Array(model.pages.enumerated()), id: \.element.id) { index, page in
+          ForEach(model.pages.enumerated(), id: \.element.id) { index, page in
             PageThumbnail(page: page, number: index + 1) { model.removePage(page.id) }
           }
         }
@@ -133,7 +139,7 @@ private struct PageThumbnail: View {
           .foregroundStyle(Brand.Colors.text)
           .padding(.horizontal, Space.s1)
           .padding(.vertical, Space.s1)
-          .background(Brand.Colors.bgSurface.opacity(0.85), in: Capsule())
+          .background(Brand.Colors.bgSurface, in: Capsule())
           .padding(Space.s1)
           .accessibilityHidden(true)
       }
@@ -141,14 +147,20 @@ private struct PageThumbnail: View {
       .accessibilityLabel(Text(verbatim: Copy.importNative.page(number).text))
 
       Button(action: remove) {
-        Image(systemName: "xmark.circle.fill")
-          .symbolRenderingMode(.palette)
-          .foregroundStyle(Brand.Colors.text, Brand.Colors.bgSurface)
-          .font(.title3)
+        Label {
+          Text(verbatim: Copy.importNative.removePage(number).text)
+        } icon: {
+          Image(systemName: "xmark.circle.fill")
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(Brand.Colors.text, Brand.Colors.bgSurface)
+            .bedrockType(.title3)
+        }
+        .labelStyle(.iconOnly)
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(.rect)
       }
       .buttonStyle(.borderless)
-      .offset(x: 6, y: -6)
-      .accessibilityLabel(Text(verbatim: Copy.importNative.removePage(number).text))
+      .offset(x: Space.s2, y: -Space.s2)
     }
     .padding(.top, Space.s2)
     .padding(.trailing, Space.s2)

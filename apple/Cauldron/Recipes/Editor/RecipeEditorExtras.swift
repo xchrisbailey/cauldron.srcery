@@ -27,11 +27,15 @@ struct RecipeTagsSection: View {
             } label: {
               HStack(spacing: Space.s1) {
                 Text(verbatim: name).bedrockType(.callout)
-                Image(systemName: "xmark").font(.caption2.weight(.semibold))
+                Image(systemName: "xmark")
+                  .bedrockType(.caption)
+                  .imageScale(.small)
               }
               .padding(.horizontal, Space.s2)
               .padding(.vertical, Space.s1)
               .background(Brand.Colors.bgSubtle, in: Capsule())
+              .frame(minWidth: 44, minHeight: 44)
+              .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: Copy.editor.removeTag(name).text))
@@ -64,7 +68,9 @@ struct RecipeTagsSection: View {
                 .bedrockType(.callout)
                 .padding(.horizontal, Space.s2)
                 .padding(.vertical, Space.s1)
-                .overlay(Capsule().stroke(Brand.Colors.borderStrong, lineWidth: 1))
+                .overlay { Capsule().stroke(Brand.Colors.borderStrong, lineWidth: 1) }
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
             }
             .buttonStyle(.plain)
           }
@@ -130,7 +136,7 @@ struct RecipePhotoSection: View {
             Image(decorative: preview, scale: 1).resizable().scaledToFill()
           } else {
             Image(systemName: AppDestination.recipes.systemImage)
-              .font(.title.weight(.light))
+              .bedrockType(.title1)
               .foregroundStyle(Brand.Colors.primary)
               .accessibilityHidden(true)
           }
@@ -148,21 +154,27 @@ struct RecipePhotoSection: View {
 
       // Worked out here: the picker builds its label off the main actor.
       let pickLabel = (shownData == nil ? Copy.photos.add : Copy.photos.replace).text
-      HStack {
+      FlowLayout(spacing: Space.s4) {
         PhotosPicker(selection: $picked, matching: .images) {
           Label {
             Text(verbatim: pickLabel)
           } icon: {
             Image(systemName: "photo")
           }
+          .frame(minWidth: 44, minHeight: 44)
+          .contentShape(.rect)
         }
         RecipeCameraButton { data in process(data) }
+          .frame(minWidth: 44, minHeight: 44)
+          .contentShape(.rect)
         if shownData != nil {
           Button(role: .destructive) {
             draft.photo = recipe?.photo == nil ? .keep : .remove
             message = nil
           } label: {
             Text(verbatim: Copy.photos.remove.text)
+              .frame(minWidth: 44, minHeight: 44)
+              .contentShape(.rect)
           }
         }
       }

@@ -17,29 +17,37 @@ struct SettingsView: View {
         Section {
           Picker(selection: $appearance) {
             ForEach(AppearanceChoice.allCases) { choice in
-              Text(verbatim: choice.label.text).tag(choice)
+              Text(verbatim: choice.label.text)
+                .bedrockType(.callout)
+                .tag(choice)
             }
           } label: {
             Text(verbatim: Copy.settings.appearance.title.text)
+              .bedrockType(.body)
           }
           .pickerStyle(.segmented)
           .labelsHidden()
           .listRowBackground(Brand.Colors.bgSurface)
         } header: {
           Text(verbatim: Copy.settings.appearance.title.text)
+            .bedrockType(.caption)
         } footer: {
           Text(verbatim: Copy.settings.appearance.hint.text)
+            .bedrockType(.caption)
         }
 
         Section {
           Toggle(isOn: $magicWords) {
             Text(verbatim: Copy.settings.wording.magicWords.text)
+              .bedrockType(.body)
           }
           .listRowBackground(Brand.Colors.bgSurface)
         } header: {
           Text(verbatim: Copy.settings.wording.title.text)
+            .bedrockType(.caption)
         } footer: {
           Text(verbatim: Copy.settings.wording.magicWordsNote.text)
+            .bedrockType(.caption)
         }
 
         Section {
@@ -47,6 +55,7 @@ struct SettingsView: View {
             .listRowBackground(Brand.Colors.bgSurface)
         } header: {
           Text(verbatim: Copy.settings.iCloud.title.text)
+            .bedrockType(.caption)
         }
 
         ExportSection()
