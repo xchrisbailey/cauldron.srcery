@@ -66,9 +66,9 @@ struct ShareSheetFields: View {
         .foregroundStyle(Brand.Colors.text)
         .padding(Space.s2)
         .frame(minHeight: 44)
-        .background(Brand.Colors.bgSurface, in: .rect(cornerRadius: Radius.sm))
-        .overlay {
+        .background {
           RoundedRectangle(cornerRadius: Radius.sm)
+            .fill(Brand.Colors.bgSurface)
             .stroke(error == nil ? Brand.Colors.borderStrong : Brand.Colors.danger, lineWidth: 1)
         }
         .focused(focus, equals: field)
