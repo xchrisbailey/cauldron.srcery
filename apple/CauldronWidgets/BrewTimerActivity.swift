@@ -25,38 +25,105 @@
           }
           DynamicIslandExpandedRegion(.trailing) {
             BrewTimerCountdown(state: context.state)
-              .font(.system(.title2, design: .monospaced, weight: .semibold))
+              .bedrockType(.title2.numeric)
+              .lineLimit(1)
+              .minimumScaleFactor(0.7)
           }
           DynamicIslandExpandedRegion(.bottom) {
             BrewTimerProgress(attributes: context.attributes, state: context.state)
           }
         } compactLeading: {
-          Image(systemName: "timer").foregroundStyle(Brand.Colors.primary)
+          BrewTimerStatusIcon(state: context.state)
+            .accessibilityLabel(Text(verbatim: context.attributes.label))
         } compactTrailing: {
-          BrewTimerCountdown(state: context.state)
-            .font(.system(.footnote, design: .monospaced, weight: .semibold))
-            .frame(maxWidth: 52)
+          if context.state.finished {
+            Image(systemName: "bell.fill")
+              .foregroundStyle(Brand.Colors.dangerText)
+              .accessibilityLabel(Text(verbatim: Copy.brewing.timeUp.text))
+          } else {
+            BrewTimerCountdown(state: context.state, showPauseIcon: false)
+              .bedrockType(.caption.numeric)
+              .lineLimit(1)
+              .minimumScaleFactor(0.6)
+              .frame(maxWidth: 52)
+          }
         } minimal: {
-          Image(systemName: "timer").foregroundStyle(Brand.Colors.primary)
+          BrewTimerStatusIcon(state: context.state)
+            .accessibilityLabel(
+              Text(
+                verbatim: BrewTimerAccessibility.minimalLabel(
+                  attributes: context.attributes, state: context.state)))
         }
       }
+    }
+  }
+
+  private struct BrewTimerStatusIcon: View {
+    let state: BrewTimerAttributes.ContentState
+
+    var body: some View {
+      if state.finished {
+        Image(systemName: "bell.fill")
+          .foregroundStyle(Brand.Colors.dangerText)
+      } else if state.endsAt == nil {
+        Image(systemName: "pause.fill")
+          .foregroundStyle(Brand.Colors.textMuted)
+      } else {
+        Image(systemName: "timer")
+          .foregroundStyle(Brand.Colors.primary)
+      }
+    }
+  }
+
+  private enum BrewTimerAccessibility {
+    static func minimalLabel(
+      attributes: BrewTimerAttributes, state: BrewTimerAttributes.ContentState
+    ) -> String {
+      if state.finished {
+        return Copy.brewing.timerDone(attributes.recipeTitle, attributes.stepNumber).text
+      }
+      if state.endsAt == nil {
+        return Copy.display.withLabelAndDetail(attributes.label, detail: Copy.brewMode.paused.text)
+          .text
+      }
+      return Copy.display.withLabelAndDetail(attributes.recipeTitle, detail: attributes.label).text
     }
   }
 
   private struct BrewTimerLockScreen: View {
     let attributes: BrewTimerAttributes
     let state: BrewTimerAttributes.ContentState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
       VStack(alignment: .leading, spacing: Space.s3) {
-        HStack(alignment: .firstTextBaseline) {
-          BrewTimerTitle(attributes: attributes)
-          Spacer()
-          BrewTimerCountdown(state: state)
-            .font(.system(.largeTitle, design: .monospaced, weight: .semibold))
+        if dynamicTypeSize.isAccessibilitySize {
+          VStack(alignment: .leading, spacing: Space.s2) {
+            BrewTimerTitle(attributes: attributes)
+            countdown
+          }
+        } else {
+          ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) {
+              BrewTimerTitle(attributes: attributes)
+              Spacer()
+              countdown
+            }
+            VStack(alignment: .leading, spacing: Space.s2) {
+              BrewTimerTitle(attributes: attributes)
+              countdown
+            }
+          }
         }
         BrewTimerProgress(attributes: attributes, state: state)
       }
+    }
+
+    private var countdown: some View {
+      BrewTimerCountdown(state: state)
+        .bedrockType(.display.numeric)
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
     }
   }
 
@@ -79,6 +146,7 @@
   /// The time left: counting down while it runs, held while it's paused, and "Time's up" at the end.
   struct BrewTimerCountdown: View {
     let state: BrewTimerAttributes.ContentState
+    var showPauseIcon = true
 
     var body: some View {
       if state.finished {
@@ -88,9 +156,21 @@
         Text(timerInterval: Date.now...max(endsAt, Date.now), countsDown: true)
           .monospacedDigit()
       } else {
-        Text(Duration.seconds(state.remainingSeconds), format: .time(pattern: .minuteSecond))
+        HStack(spacing: Space.s1) {
+          if showPauseIcon {
+            Image(systemName: "pause.fill")
+              .accessibilityHidden(true)
+          }
+          Text(
+            Duration.seconds(state.remainingSeconds),
+            format: .time(
+              pattern: state.remainingSeconds >= 3600 ? .hourMinuteSecond : .minuteSecond)
+          )
           .monospacedDigit()
-          .foregroundStyle(Brand.Colors.textMuted)
+        }
+        .foregroundStyle(Brand.Colors.textMuted)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(verbatim: Copy.brewMode.paused.text))
       }
     }
   }
@@ -108,15 +188,18 @@
           EmptyView()
         }
         .tint(Brand.Colors.primary)
+        .accessibilityHidden(true)
       } else if state.finished {
         // Time up is a state, so it takes `danger`.
         ProgressView(value: 1).tint(Brand.Colors.danger)
+          .accessibilityHidden(true)
       } else {
         HStack {
           ProgressView(
             value: Double(state.remainingSeconds), total: Double(max(1, attributes.totalSeconds))
           )
           .tint(Brand.Colors.textMuted)
+          .accessibilityHidden(true)
           Text(verbatim: Copy.brewMode.paused.text)
             .bedrockType(.caption)
             .foregroundStyle(Brand.Colors.textMuted)
