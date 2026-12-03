@@ -8,23 +8,36 @@ struct SyncBanner: View {
 
   var body: some View {
     if status.needsAttention {
-      HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
-        Image(systemName: status.systemImage)
-          .foregroundStyle(Brand.Colors.warning)
-          .accessibilityHidden(true)
+      Label {
         Text(verbatim: status.message.text)
           .bedrockType(.callout)
           .foregroundStyle(Brand.Colors.text)
-          .frame(maxWidth: .infinity, alignment: .leading)
+      } icon: {
+        Image(systemName: status.systemImage)
+          .foregroundStyle(Brand.Colors.warningText)
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, Space.s4)
       .padding(.vertical, Space.s2)
       .background(Brand.Colors.bgSurface)
       .overlay(alignment: .bottom) { Brand.Colors.border.frame(height: 1) }
-      .accessibilityElement(children: .combine)
     }
   }
 }
 
-#Preview("Signed out") { SyncBanner(status: .signedOut) }
-#Preview("Full") { SyncBanner(status: .full) }
+#Preview("Signed out") {
+  SyncBanner(status: .signedOut)
+    .bedrockFontSet(.geist)
+    .preferredColorScheme(.light)
+}
+
+#Preview("Signed out (Dark)") {
+  SyncBanner(status: .signedOut)
+    .bedrockFontSet(.geist)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Full") {
+  SyncBanner(status: .full)
+    .bedrockFontSet(.geist)
+}

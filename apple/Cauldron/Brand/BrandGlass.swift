@@ -35,5 +35,5 @@ private struct BrandProminentGlassStyle: PrimitiveButtonStyle {
 
 /// The shape every floating notice takes.
 enum BrandGlassShape {
-  static let notice = RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
+  static let notice = RoundedRectangle(cornerRadius: Radius.lg)
 }
