@@ -13,8 +13,8 @@
   /// window can't do it. What each one does and when it applies is `FrontWindow`; this only lays
   /// the menus out.
   struct CauldronCommands: Commands {
-    @FocusedValue(\.libraryCommands) private var library
-    @FocusedValue(\.recipeCommands) private var recipe
+    @FocusedValue(LibraryCommands.self) private var library
+    @FocusedValue(RecipeCommands.self) private var recipe
     @Environment(\.openWindow) private var openWindow
     @AppStorage(MagicWords.storageKey) private var magicWords = false
 

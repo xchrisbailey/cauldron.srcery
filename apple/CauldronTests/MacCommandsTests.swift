@@ -10,18 +10,10 @@ import Testing
 @MainActor
 @Suite("Mac menu commands")
 struct MacCommandsTests {
-  /// Counts how often a command's closure ran.
-  private final class Calls {
-    var count = 0
-    func tick() { count += 1 }
-  }
-
   private func recipeCommands(
-    banished: Bool = false, inOwnWindow: Bool = false, calls: Calls = Calls()
+    banished: Bool = false, inOwnWindow: Bool = false
   ) -> RecipeCommands {
-    RecipeCommands(
-      isBanished: banished, edit: calls.tick, brew: calls.tick,
-      openInWindow: inOwnWindow ? nil : calls.tick)
+    RecipeCommands(isBanished: banished, canOpenInWindow: !inOwnWindow)
   }
 
   // MARK: Shortcuts and titles
@@ -61,8 +53,7 @@ struct MacCommandsTests {
   }
 
   @Test func theLibraryEnablesNewRecipeImportAndFind() {
-    let front = FrontWindow(
-      library: LibraryCommands(newRecipe: {}, find: {}, importRecipe: {}, summon: {}))
+    let front = FrontWindow(library: LibraryCommands())
     #expect(
       MenuCommand.allCases.filter(front.isEnabled)
         == [.newRecipe, .importRecipe, .findRecipes, .summonRecipe])
@@ -99,39 +90,37 @@ struct MacCommandsTests {
 
   // MARK: What a command does
 
-  @Test func eachCommandRunsItsOwnClosureOnce() {
-    let new = Calls()
-    let importing = Calls()
-    let find = Calls()
-    let summon = Calls()
-    let edit = Calls()
-    let brew = Calls()
-    let window = Calls()
-    let front = FrontWindow(
-      library: LibraryCommands(
-        newRecipe: new.tick, find: find.tick, importRecipe: importing.tick,
-        summon: summon.tick),
-      recipe: RecipeCommands(
-        isBanished: false, edit: edit.tick, brew: brew.tick, openInWindow: window.tick))
+  @Test func eachCommandRunsItsOwnActionOnce() {
+    let library = LibraryCommands()
+    let recipe = RecipeCommands()
+    let front = FrontWindow(library: library, recipe: recipe)
     for command in [
       MenuCommand.newRecipe, .importRecipe, .findRecipes, .summonRecipe, .editRecipe,
       .brewRecipe, .openRecipeInWindow,
     ] {
       front.perform(command)
     }
-    #expect(
-      [new, importing, find, summon, edit, brew, window].map(\.count)
-        == [1, 1, 1, 1, 1, 1, 1])
+    #expect(library.conjuring)
+    #expect(library.summoning)
+    #expect(library.importCount == 1)
+    #expect(library.findCount == 1)
+    #expect(recipe.editCount == 1)
+    #expect(recipe.brewCount == 1)
+    #expect(recipe.openInWindowCount == 1)
   }
 
   @Test func aCommandTheWindowCantAnswerDoesNothing() {
-    let calls = Calls()
-    let front = FrontWindow(recipe: recipeCommands(banished: true, calls: calls))
+    let recipe = RecipeCommands(isBanished: true, canDuplicate: false, canPrint: false)
+    let front = FrontWindow(recipe: recipe)
     front.perform(.newRecipe)
     front.perform(.findRecipes)
     // A banished recipe can't be copied, and this one has no way to be.
     front.perform(.duplicateRecipe)
     front.perform(.printRecipe)
-    #expect(calls.count == 0)
+    #expect(recipe.editCount == 0)
+    #expect(recipe.brewCount == 0)
+    #expect(recipe.duplicateCount == 0)
+    #expect(recipe.printCount == 0)
+    #expect(recipe.openInWindowCount == 0)
   }
 }

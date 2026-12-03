@@ -54,6 +54,36 @@ import UniformTypeIdentifiers
       #expect(ImageRenderer(content: view).cgImage != nil)
     }
 
+    @Test func aRecipeWithOnlyAnAuthorStillRendersItsByline() throws {
+      let container = try CauldronStore.container(.inMemory)
+      let recipe = RecipeRecord(title: "Soup")
+      recipe.sourceAuthor = "Ada"
+      ModelContext(container).insert(recipe)
+      let view = RecipeDetailView(recipe: recipe) {}.modelContainer(container)
+        .frame(width: 390, height: 800)
+      #expect(ImageRenderer(content: view).cgImage != nil)
+    }
+
+    @Test func liftedDetailStatePreservesScaleCheckedAndSheets() throws {
+      let container = try CauldronStore.container(.inMemory)
+      let recipe = RecipeRecord(title: "Soup")
+      recipe.servings = 4
+      ModelContext(container).insert(recipe)
+
+      let state = RecipeDetailState(servings: recipe.servings)
+      state.scale = state.scale.stepped(.up)
+      state.checked = [0, 2]
+      state.editing = true
+
+      let detail = RecipeDetailView(recipe: recipe, detailState: state) {}
+        .modelContainer(container)
+        .frame(width: 390, height: 800)
+      #expect(ImageRenderer(content: detail).cgImage != nil)
+      #expect(state.scale == .servings(5))
+      #expect(state.checked == [0, 2])
+      #expect(state.editing)
+    }
+
     @Test func theNoticeBannerRendersWithAndWithoutUndo() throws {
       let (_, recipes) = try seeded()
       for notice in [RecipeNotice.banished(recipes[0]), .restored] {

@@ -7,18 +7,10 @@ import Testing
 @MainActor
 @Suite("Recipe menu: duplicate and print")
 struct RecipeMenuCommandTests {
-  private final class Calls {
-    var count = 0
-    func tick() { count += 1 }
-  }
-
   private func commands(
-    banished: Bool = false, calls: Calls = Calls(), withDuplicate: Bool = true
+    banished: Bool = false, withDuplicate: Bool = true
   ) -> RecipeCommands {
-    RecipeCommands(
-      isBanished: banished, edit: calls.tick, brew: calls.tick,
-      openInWindow: calls.tick, duplicate: withDuplicate ? calls.tick : nil,
-      printRecipe: calls.tick)
+    RecipeCommands(isBanished: banished, canDuplicate: withDuplicate)
   }
 
   @Test func duplicateIsCommandDAndPrintIsCommandP() {
@@ -46,18 +38,20 @@ struct RecipeMenuCommandTests {
     #expect(!front.isEnabled(.duplicateRecipe) && !front.isEnabled(.printRecipe))
   }
 
-  @Test func eachRunsItsOwnClosureOnce() {
-    let calls = Calls()
-    let front = FrontWindow(recipe: commands(calls: calls))
+  @Test func eachRunsItsOwnActionOnce() {
+    let recipe = commands()
+    let front = FrontWindow(recipe: recipe)
     front.perform(.duplicateRecipe)
-    #expect(calls.count == 1)
+    #expect(recipe.duplicateCount == 1)
+    #expect(recipe.printCount == 0)
     front.perform(.printRecipe)
-    #expect(calls.count == 2)
+    #expect(recipe.duplicateCount == 1)
+    #expect(recipe.printCount == 1)
   }
 
   @Test func aBanishedRecipeIsNotCopiedByTheMenu() {
-    let calls = Calls()
-    FrontWindow(recipe: commands(banished: true, calls: calls)).perform(.duplicateRecipe)
-    #expect(calls.count == 0)
+    let recipe = commands(banished: true)
+    FrontWindow(recipe: recipe).perform(.duplicateRecipe)
+    #expect(recipe.duplicateCount == 0)
   }
 }

@@ -39,12 +39,12 @@ struct RecipeCardView: View {
     }
     .padding(Space.s2)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: Radius.lg))
-    .overlay(
-      RoundedRectangle(cornerRadius: Radius.lg).stroke(
-        selected ? Brand.Colors.primary : Brand.Colors.border, lineWidth: selected ? 2 : 1)
-    )
-    .contentShape(RoundedRectangle(cornerRadius: Radius.lg))
+    .background {
+      RoundedRectangle(cornerRadius: Radius.md)
+        .fill(Brand.Colors.bgSurface)
+        .stroke(selected ? Brand.Colors.primary : Brand.Colors.border, lineWidth: selected ? 2 : 1)
+    }
+    .contentShape(RoundedRectangle(cornerRadius: Radius.md))
   }
 }
 
