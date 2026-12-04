@@ -10,26 +10,33 @@ struct EmptyState: View {
   @Environment(\.wording) private var wording
 
   var body: some View {
-    VStack(spacing: Space.s3) {
-      Image(systemName: systemImage)
-        .font(.largeTitle.weight(.light)).imageScale(.large)
-        // Bedrock keeps coral `accent` for highlights and empty states.
-        .foregroundStyle(Brand.Colors.accent)
-        .accessibilityHidden(true)
-      Text(verbatim: message.text(wording))
-        .bedrockType(.body)
-        .foregroundStyle(Brand.Colors.textMuted)
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: 360)
+    ContentUnavailableView {
+      Label {
+        Text(verbatim: message.text(wording))
+          .bedrockType(.body)
+          .foregroundStyle(Brand.Colors.textMuted)
+      } icon: {
+        Image(systemName: systemImage)
+          // Bedrock keeps coral `accent` for highlights and empty states.
+          .foregroundStyle(Brand.Colors.accent)
+      }
     }
-    .padding(Space.s6)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Brand.Colors.bg)
-    .accessibilityElement(children: .combine)
   }
 }
 
-#Preview {
+#Preview("Light") {
   EmptyState(
-    systemImage: AppDestination.recipes.systemImage, message: Copy.recipes.empty)
+    systemImage: AppDestination.recipes.systemImage, message: Copy.recipes.empty
+  )
+  .bedrockFontSet(.geist)
+  .preferredColorScheme(.light)
+}
+
+#Preview("Dark") {
+  EmptyState(
+    systemImage: AppDestination.recipes.systemImage, message: Copy.recipes.empty
+  )
+  .bedrockFontSet(.geist)
+  .preferredColorScheme(.dark)
 }

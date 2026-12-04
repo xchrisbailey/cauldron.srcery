@@ -11,7 +11,7 @@ struct AIKeyHelpSheet: View {
     NavigationStack {
       Form {
         Section {
-          ForEach(Array(Copy.settings.ai.keySteps(provider).enumerated()), id: \.offset) {
+          ForEach(Copy.settings.ai.keySteps(provider).enumerated(), id: \.offset) {
             index, step in
             HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
               Text(index + 1, format: .number)
@@ -21,10 +21,12 @@ struct AIKeyHelpSheet: View {
                 .bedrockType(.body)
                 .foregroundStyle(Brand.Colors.text)
             }
+            .accessibilityElement(children: .combine)
             .listRowBackground(Brand.Colors.bgSurface)
           }
         } footer: {
           Text(verbatim: Copy.settings.ai.keyPrivacy.text)
+            .bedrockType(.caption)
         }
         if let page = provider.keyPage {
           Section {
@@ -42,14 +44,18 @@ struct AIKeyHelpSheet: View {
       }
       .formStyle(.grouped)
       .scrollContentBackground(.hidden)
-      .background(Brand.Colors.bg)
+      .sheetCanvas()
       .navigationTitle(Copy.settings.ai.keyHelpTitle(provider).text)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {
           Button {
             dismiss()
           } label: {
-            Text(verbatim: Copy.settings.ai.done.text)
+            Label {
+              Text(verbatim: Copy.settings.ai.done.text)
+            } icon: {
+              Image(systemName: "checkmark")
+            }
           }
         }
       }

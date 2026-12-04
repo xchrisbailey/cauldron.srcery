@@ -1,9 +1,10 @@
+import Bedrock
 import SwiftUI
 
 /// Views side by side, wrapping onto the next line when they run out of room.
 /// Use it as `FlowLayout { chip; chip }`.
 struct FlowLayout: Layout {
-  var spacing: CGFloat = 8
+  var spacing: CGFloat = Space.s2
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     arrange(in: proposal.width ?? .infinity, subviews: subviews).size

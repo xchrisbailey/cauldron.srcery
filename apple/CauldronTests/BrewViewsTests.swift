@@ -58,12 +58,85 @@ import UserNotifications
       #expect(renders(view))
     }
 
+    @Test func aRecipeWithNoStepsRendersAtAccessibilitySize() throws {
+      let container = try CauldronStore.container(.inMemory)
+      let recipe = RecipeRecord(title: "Toast")
+      ModelContext(container).insert(recipe)
+      let session = session(recipe, container: container)
+      let view = BrewScreen(model: session.model, recipe: recipe, onClose: {})
+        .modelContainer(container)
+        .environment(\.dynamicTypeSize, .accessibility3)
+      #expect(ImageRenderer(content: view.frame(width: 390, height: 420)).cgImage != nil)
+    }
+
+    @Test func aStepWithPausedAndDoneOtherTimersRendersInBothAppearances() async throws {
+      let container = try CauldronStore.container(.inMemory)
+      let context = ModelContext(container)
+      let recipe = RecipeRecord(title: "Tea")
+      context.insert(recipe)
+      let brewRecipe = BrewRecipe(
+        id: recipe.id, title: recipe.title, servings: 2,
+        steps: [
+          Step(section: nil, text: "Boil for 1 minute.", timerSeconds: 60),
+          Step(section: nil, text: "Steep for 3 minutes.", timerSeconds: 180),
+        ],
+        ingredients: [])
+      let timers = BrewTimers(
+        recipeID: recipe.id, recipeTitle: recipe.title, store: InMemoryTimerStore(),
+        alerts: RecordingAlerts(), activities: RecordingActivities(), now: clock.now)
+      let model = BrewModel(
+        plan: BrewPlan(brewRecipe, scale: .servings(2), units: .asWritten),
+        timers: timers, screen: RecordingScreen(), now: clock.now)
+
+      await model.toggleTimer()
+      clock.advance(65)
+      await timers.refresh()
+      model.next()
+      await model.toggleTimer()
+      await model.toggleTimer()
+
+      for scheme in [ColorScheme.light, .dark] {
+        for size in [DynamicTypeSize.large, .accessibility3] {
+          let view = BrewScreen(model: model, recipe: recipe, onClose: {})
+            .modelContainer(container)
+            .environment(\.colorScheme, scheme)
+            .environment(\.dynamicTypeSize, size)
+          #expect(renders(view), "Paused + done timer in \(scheme) at \(size)")
+        }
+      }
+    }
+
+    #if os(macOS)
+      @Test func aBrewWindowRendersForLiveAndMissingRecipes() throws {
+        let container = try CauldronStore.container(.inMemory)
+        let context = ModelContext(container)
+        let recipe = RecipeRecord(title: "Soup")
+        context.insert(recipe)
+        let liveView = BrewWindow(request: BrewRequest(recipeID: recipe.id, scale: .servings(2)))
+          .modelContainer(container)
+        let missingView = BrewWindow(request: BrewRequest(recipeID: UUID(), scale: .servings(2)))
+          .modelContainer(container)
+        #expect(ImageRenderer(content: liveView.frame(width: 520, height: 600)).cgImage != nil)
+        #expect(ImageRenderer(content: missingView.frame(width: 520, height: 600)).cgImage != nil)
+      }
+    #endif
+
     @Test func aStepsTextSetsItsMeasuresApart() {
       let text = BrewStepText.attributed("Bake at 180°C for 25 minutes.", size: 20)
       let mono = Font.brand(.code, size: 20 * 0.92)
       let measures = text.runs.filter { $0.font == mono }.map { String(text[$0.range].characters) }
       #expect(measures == ["180°C", "25 minutes"])
       #expect(String(text.characters) == "Bake at 180°C for 25 minutes.")
+    }
+
+    @Test func aStepsTextStepsUpWeightWhenBold() {
+      let regular = BrewStepText.attributed("Bake at 180°C for 25 minutes.", size: 20, bold: false)
+      let bold = BrewStepText.attributed("Bake at 180°C for 25 minutes.", size: 20, bold: true)
+      #expect(String(bold.characters) == String(regular.characters))
+      let regularFonts = Array(regular.runs.map(\.font))
+      let boldFonts = Array(bold.runs.map(\.font))
+      #expect(regularFonts.count == boldFonts.count)
+      #expect(regularFonts != boldFonts)
     }
 
     @Test func theTimerButtonsAreLabelledFromTheCopyModule() {

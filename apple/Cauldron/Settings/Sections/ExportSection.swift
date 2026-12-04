@@ -1,3 +1,4 @@
+import Bedrock
 import CauldronKit
 import SwiftData
 import SwiftUI
@@ -17,26 +18,34 @@ struct ExportSection: View {
       case .working(let progress):
         ProgressView(value: progress.fraction) {
           Text(Copy.export.working.text)
+            .bedrockType(.callout)
         }
       case .ready(let result):
         exportButton
         Text(Copy.export.ready(recipes: result.recipeCount, photos: result.photoCount).text)
+          .bedrockType(.callout)
           .foregroundStyle(Brand.Colors.textMuted)
         if result.skipped > 0 {
           Text(Copy.export.skipped(result.skipped).text)
+            .bedrockType(.callout)
             .foregroundStyle(Brand.Colors.textMuted)
         }
         ShareLink(items: result.urls) {
           Label(Copy.export.share.text, systemImage: "square.and.arrow.up")
         }
+        .bedrockType(.body)
       case .failed:
         Label(Copy.export.failed.text, systemImage: "exclamationmark.triangle")
+          .bedrockType(.body)
+          .foregroundStyle(Brand.Colors.dangerText)
         exportButton
       }
     } header: {
       Text(Copy.export.title.text)
+        .bedrockType(.caption)
     } footer: {
       Text(Copy.export.explanation.text)
+        .bedrockType(.caption)
     }
     .brandFormRows()
   }
@@ -45,6 +54,7 @@ struct ExportSection: View {
     Button(Copy.export.action.text) {
       Task { await controller.start(modelContext) }
     }
+    .bedrockType(.body)
     .disabled(controller.isWorking)
   }
 }

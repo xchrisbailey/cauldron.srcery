@@ -17,17 +17,16 @@ struct RecipeActionButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .bedrockType(.callout)
-      .lineLimit(1)
-      // Asks for the whole label, so a row of buttons that can't fit stacks instead.
-      .fixedSize(horizontal: true, vertical: false)
+      .multilineTextAlignment(.center)
       .padding(.horizontal, kind == .quiet ? Space.s2 : Space.s4)
-      .frame(minHeight: 44)
+      .padding(.vertical, Space.s2)
+      .frame(minWidth: 44, minHeight: 44)
       // Plates share a row's width; quiet text keeps its own and wraps on to the next line.
       .frame(maxWidth: kind == .quiet ? nil : .infinity)
       .foregroundStyle(foreground)
-      .background(fill, in: RoundedRectangle(cornerRadius: Radius.md))
+      .background(fill, in: .rect(cornerRadius: Radius.md))
       .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
-      .contentShape(RoundedRectangle(cornerRadius: Radius.md))
+      .contentShape(.rect(cornerRadius: Radius.md))
   }
 
   private var foreground: Color {

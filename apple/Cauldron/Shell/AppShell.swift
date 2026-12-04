@@ -39,7 +39,7 @@ struct AppShell: View {
         }
       }
     }
-    .background(Brand.Colors.bg.ignoresSafeArea())
+    .background(Brand.Colors.bg)
     #if os(iOS)
       .environment(brew)
       .fullScreenCover(item: $brew.session) { session in
@@ -87,6 +87,7 @@ struct AppShell: View {
         }
       }
       .tabViewStyle(.sidebarAdaptable)
+      .defaultTabBarPlacement(.sidebar)
       .onChange(of: tab) { _, next in
         if case .destination(let section) = next { destination = section }
       }

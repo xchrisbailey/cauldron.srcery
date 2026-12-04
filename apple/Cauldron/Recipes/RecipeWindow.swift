@@ -85,20 +85,22 @@ struct RecipeWindow: View {
   }
 
   private func gone(_ message: String, @ViewBuilder action: () -> some View) -> some View {
-    VStack(spacing: Space.s3) {
-      Image(systemName: AppDestination.recipes.systemImage)
-        .font(.largeTitle.weight(.light)).imageScale(.large)
-        .foregroundStyle(Brand.Colors.accent)
-        .accessibilityHidden(true)
-      Text(verbatim: message)
-        .bedrockType(.body)
-        .foregroundStyle(Brand.Colors.textMuted)
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: 360)
+    ContentUnavailableView {
+      Label {
+        Text(verbatim: message)
+          .bedrockType(.body)
+          .foregroundStyle(Brand.Colors.textMuted)
+      } icon: {
+        Image(systemName: AppDestination.recipes.systemImage)
+          .foregroundStyle(Brand.Colors.accent)
+      }
+    } description: {
+      EmptyView()
+    } actions: {
       action()
         .bedrockType(.callout)
     }
-    .padding(Space.s6)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(Brand.Colors.bg)
   }
 }

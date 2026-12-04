@@ -1,4 +1,5 @@
 import Bedrock
+import CauldronKit
 import SwiftUI
 
 /// The filled button for a screen's one primary action in content: `onPrimary` text on
@@ -13,18 +14,42 @@ struct BrandProminentButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .bedrockType(.callout)
-      .fontWeight(.semibold)
-      .lineLimit(1)
+      .multilineTextAlignment(.center)
       .padding(.horizontal, Space.s4)
-      .frame(minHeight: 44)
+      .padding(.vertical, Space.s2)
+      .frame(minWidth: 44, minHeight: 44)
       .foregroundStyle(Brand.Colors.onPrimary)
-      .background(Brand.Colors.primary, in: Capsule())
+      .background(Brand.Colors.primary, in: .rect(cornerRadius: Radius.md))
       .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
-      .contentShape(Capsule())
+      .contentShape(.rect(cornerRadius: Radius.md))
   }
 }
 
 extension ButtonStyle where Self == BrandProminentButtonStyle {
   /// The filled button for a screen's main action.
   static var brandProminent: BrandProminentButtonStyle { BrandProminentButtonStyle() }
+}
+
+#Preview("Light") {
+  Button {
+  } label: {
+    Text(verbatim: Copy.recipes.conjure.text)
+  }
+  .buttonStyle(.brandProminent)
+  .padding(Space.s4)
+  .background(Brand.Colors.bg)
+  .bedrockFontSet(.geist)
+  .preferredColorScheme(.light)
+}
+
+#Preview("Dark") {
+  Button {
+  } label: {
+    Text(verbatim: Copy.recipes.conjure.text)
+  }
+  .buttonStyle(.brandProminent)
+  .padding(Space.s4)
+  .background(Brand.Colors.bg)
+  .bedrockFontSet(.geist)
+  .preferredColorScheme(.dark)
 }

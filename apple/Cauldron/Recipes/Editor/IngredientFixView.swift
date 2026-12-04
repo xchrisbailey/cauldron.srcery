@@ -14,11 +14,13 @@ struct IngredientFixView: View {
   var body: some View {
     if let reading = row.reading {
       VStack(alignment: .leading, spacing: Space.s2) {
-        HStack(alignment: .top, spacing: Space.s2) {
+        HStack(alignment: .center, spacing: Space.s2) {
           ReadingView(reading: reading, showsEmpty: true)
             .frame(maxWidth: .infinity, alignment: .leading)
           Button(action: toggle) {
             Text(verbatim: Copy.editor.fix.text)
+              .frame(minWidth: 44, minHeight: 44)
+              .contentShape(.rect)
           }
           .buttonStyle(.borderless)
           .bedrockType(.callout)
@@ -40,6 +42,9 @@ private struct IngredientFixFields: View {
   /// What is typed in the amount field, which can hold something that isn't an amount yet.
   @State private var quantityText: String
   @State private var quantityInvalid = false
+  @ScaledMetric(relativeTo: .body) private var quantityWidth: CGFloat = 90
+  @ScaledMetric(relativeTo: .body) private var unitWidth: CGFloat = 130
+  @ScaledMetric(relativeTo: .body) private var textWidth: CGFloat = 170
 
   init(draft: Binding<RecipeDraft>, rowID: UUID) {
     _draft = draft
@@ -62,7 +67,7 @@ private struct IngredientFixFields: View {
               .keyboardType(.numbersAndPunctuation)
             #endif
             .autocorrectionDisabled()
-            .frame(width: 90)
+            .frame(minWidth: 44, idealWidth: quantityWidth, maxWidth: quantityWidth)
         }
         field(Copy.editor.unit) {
           Picker(selection: unitBinding) {
@@ -76,17 +81,17 @@ private struct IngredientFixFields: View {
           .labelsHidden()
           .pickerStyle(.menu)
           .tint(Brand.Colors.primary)
-          .frame(width: 130, alignment: .leading)
+          .frame(minWidth: 44, idealWidth: unitWidth, maxWidth: unitWidth, alignment: .leading)
         }
         field(Copy.editor.item) {
           TextField("", text: itemBinding)
             .bedrockType(.body)
-            .frame(width: 170)
+            .frame(minWidth: 44, idealWidth: textWidth, maxWidth: textWidth)
         }
         field(Copy.editor.note) {
           TextField("", text: noteBinding)
             .bedrockType(.body)
-            .frame(width: 170)
+            .frame(minWidth: 44, idealWidth: textWidth, maxWidth: textWidth)
         }
       }
       if quantityInvalid {
@@ -94,30 +99,46 @@ private struct IngredientFixFields: View {
           .bedrockType(.callout)
           .foregroundStyle(Brand.Colors.dangerText)
       }
-      HStack {
-        Toggle(isOn: optionalBinding) {
-          Text(verbatim: Copy.editor.optional.text).bedrockType(.callout)
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: Space.s2) {
+          optionalToggle
+          Spacer(minLength: Space.s2)
+          resetButton
         }
-        .tint(Brand.Colors.primary)
-        .fixedSize()
-        Spacer(minLength: 8)
-        if row?.corrected == true {
-          Button {
-            draft.resetIngredient(rowID)
-            quantityInvalid = false
-            quantityText =
-              parsed?.quantity.map { quantityEntryText($0, unit: parsed?.unit) } ?? ""
-          } label: {
-            Text(verbatim: Copy.editor.resetLine.text)
-          }
-          .buttonStyle(.borderless)
-          .bedrockType(.callout)
-          .tint(Brand.Colors.primary)
+        VStack(alignment: .leading, spacing: Space.s2) {
+          optionalToggle
+          resetButton
         }
       }
     }
     .padding(Space.s2)
     .background(Brand.Colors.bgMuted, in: RoundedRectangle(cornerRadius: Radius.md))
+  }
+
+  private var optionalToggle: some View {
+    Toggle(isOn: optionalBinding) {
+      Text(verbatim: Copy.editor.optional.text).bedrockType(.callout)
+    }
+    .tint(Brand.Colors.primary)
+  }
+
+  @ViewBuilder
+  private var resetButton: some View {
+    if row?.corrected == true {
+      Button {
+        draft.resetIngredient(rowID)
+        quantityInvalid = false
+        quantityText =
+          parsed?.quantity.map { quantityEntryText($0, unit: parsed?.unit) } ?? ""
+      } label: {
+        Text(verbatim: Copy.editor.resetLine.text)
+          .frame(minWidth: 44, minHeight: 44)
+          .contentShape(.rect)
+      }
+      .buttonStyle(.borderless)
+      .bedrockType(.callout)
+      .tint(Brand.Colors.primary)
+    }
   }
 
   /// A labelled box for one field, drawn on `surface0`.

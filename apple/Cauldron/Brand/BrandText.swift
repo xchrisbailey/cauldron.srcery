@@ -39,26 +39,10 @@ extension Font {
 }
 
 extension View {
-  /// Times, and the countdown in Cook mode: Bedrock's `display` size in Geist Mono, scaling
-  /// with Dynamic Type. Bedrock has no large mono style, so this pairs `display`'s size and
-  /// weight with the `code` family.
+  /// Times, and the countdown in Cook mode: Bedrock's `display` (or `title3` when compact)
+  /// size in Geist Mono, scaling with Dynamic Type and Bold Text.
   func brandTimerFace(compact: Bool = false) -> some View {
-    modifier(TimerFace(style: compact ? .title3 : .display))
-  }
-}
-
-private struct TimerFace: ViewModifier {
-  let style: TypeStyle
-  @ScaledMetric private var size: CGFloat
-
-  init(style: TypeStyle) {
-    self.style = style
-    _size = ScaledMetric(wrappedValue: style.size, relativeTo: style.textStyle)
-  }
-
-  func body(content: Content) -> some View {
-    content
-      .font(Font(Brand.Fonts.ctFont(.mono, size: size, weight: Brand.Fonts.weightValue(.medium))))
+    bedrockType(compact ? .title3.numeric : .display.numeric)
       .monospacedDigit()
   }
 }
@@ -81,5 +65,6 @@ struct QuantityText: View {
         Text(verbatim: unit).bedrockType(.code).foregroundStyle(Brand.Colors.textMuted)
       }
     }
+    .accessibilityElement(children: .combine)
   }
 }

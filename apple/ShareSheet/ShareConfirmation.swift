@@ -46,36 +46,6 @@ enum ShareFonts {
     }
     return nil
   }
-
-  /// Geist at `size` and a weight from 100 to 900, or the system font.
-  static func font(size: CGFloat, weight: CGFloat) -> Font {
-    guard isAvailable else { return .system(size: size, weight: systemWeight(weight)) }
-    return variable("Geist-Regular", size: size, weight: weight)
-  }
-
-  /// Geist Mono at `size`, for every quantity, unit, time and count; or the system's monospaced
-  /// font.
-  static func mono(size: CGFloat, weight: CGFloat = 400) -> Font {
-    guard isMonoAvailable else {
-      return .system(size: size, weight: systemWeight(weight), design: .monospaced)
-    }
-    return variable("GeistMono-Regular", size: size, weight: weight)
-  }
-
-  private static func systemWeight(_ weight: CGFloat) -> Font.Weight {
-    weight >= 650 ? .semibold : weight >= 500 ? .medium : .regular
-  }
-
-  private static func variable(_ name: String, size: CGFloat, weight: CGFloat) -> Font {
-    let attributes: [CFString: Any] = [
-      kCTFontNameAttribute: name,
-      // The `wght` axis, as in the app's brand fonts.
-      kCTFontVariationAttribute: [NSNumber(value: 0x7767_6874): NSNumber(value: Double(weight))],
-    ]
-    return Font(
-      CTFontCreateWithFontDescriptor(
-        CTFontDescriptorCreateWithAttributes(attributes as CFDictionary), size, nil))
-  }
 }
 
 /// What the share extension shows before it closes: the result of leaving the item for the app.
@@ -86,6 +56,24 @@ struct ShareConfirmation: View {
   }
 
   let outcome: Outcome
+
+  var body: some View {
+    ScrollView {
+      Self.content(outcome: outcome)
+        .frame(maxWidth: .infinity)
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(Brand.Colors.bg)
+  }
+
+  static func content(outcome: Outcome) -> some View {
+    ShareConfirmationContent(outcome: outcome)
+  }
+}
+
+private struct ShareConfirmationContent: View {
+  let outcome: ShareConfirmation.Outcome
 
   var body: some View {
     VStack(spacing: Space.s3) {
@@ -111,8 +99,6 @@ struct ShareConfirmation: View {
     .fixedSize(horizontal: false, vertical: true)
     .frame(maxWidth: 360)
     .padding(Space.s6)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Brand.Colors.bg.ignoresSafeArea())
     .accessibilityElement(children: .combine)
   }
 

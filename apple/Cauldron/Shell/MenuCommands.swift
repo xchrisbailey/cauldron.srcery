@@ -9,30 +9,65 @@ import SwiftUI
 
 /// The recipe library: add a recipe, find one, summon one to open, and distill one from a link
 /// or pasted text.
-struct LibraryCommands {
-  let newRecipe: () -> Void
-  let find: () -> Void
-  let importRecipe: () -> Void
-  let summon: () -> Void
+@MainActor
+@Observable
+final class LibraryCommands {
+  var conjuring = false
+  var summoning = false
+  private(set) var findCount = 0
+  private(set) var importCount = 0
+
+  func newRecipe() { conjuring = true }
+  func find() { findCount += 1 }
+  func importRecipe() { importCount += 1 }
+  func summon() { summoning = true }
 }
 
 /// The recipe that is open, in the library or in a window of its own.
-struct RecipeCommands {
+@MainActor
+@Observable
+final class RecipeCommands {
   /// A banished recipe can't be copied.
-  let isBanished: Bool
-  let edit: () -> Void
-  let brew: () -> Void
-  /// Nil in a recipe's own window, which is already what it would open.
-  let openInWindow: (() -> Void)?
-  /// Nil where a copy can't be made.
-  var duplicate: (() -> Void)?
-  /// Nil where the recipe can't be printed.
-  var printRecipe: (() -> Void)?
-}
+  var isBanished: Bool
+  /// False in a recipe's own window, which is already what it would open.
+  var canOpenInWindow: Bool
+  /// False where a copy can't be made.
+  var canDuplicate: Bool
+  /// False where the recipe can't be printed.
+  var canPrint: Bool
 
-extension FocusedValues {
-  @Entry var libraryCommands: LibraryCommands?
-  @Entry var recipeCommands: RecipeCommands?
+  private(set) var editCount = 0
+  private(set) var brewCount = 0
+  private(set) var openInWindowCount = 0
+  private(set) var duplicateCount = 0
+  private(set) var printCount = 0
+
+  init(
+    isBanished: Bool = false,
+    canOpenInWindow: Bool = true,
+    canDuplicate: Bool = true,
+    canPrint: Bool = true
+  ) {
+    self.isBanished = isBanished
+    self.canOpenInWindow = canOpenInWindow
+    self.canDuplicate = canDuplicate
+    self.canPrint = canPrint
+  }
+
+  func edit() { editCount += 1 }
+  func brew() { brewCount += 1 }
+  func openInWindow() {
+    guard canOpenInWindow else { return }
+    openInWindowCount += 1
+  }
+  func duplicate() {
+    guard !isBanished, canDuplicate else { return }
+    duplicateCount += 1
+  }
+  func printRecipe() {
+    guard canPrint else { return }
+    printCount += 1
+  }
 }
 
 /// A menu item that acts on the front window. New Window isn't one: it needs no window.
@@ -67,6 +102,7 @@ enum MenuCommand: CaseIterable {
 }
 
 /// Everything the front window has published, and so what the menus can do right now.
+@MainActor
 struct FrontWindow {
   var library: LibraryCommands?
   var recipe: RecipeCommands?
@@ -77,9 +113,9 @@ struct FrontWindow {
     switch command {
     case .newRecipe, .importRecipe, .findRecipes, .summonRecipe: library != nil
     case .editRecipe, .brewRecipe: recipe != nil
-    case .duplicateRecipe: recipe.map { !$0.isBanished && $0.duplicate != nil } ?? false
-    case .printRecipe: recipe?.printRecipe != nil
-    case .openRecipeInWindow: recipe?.openInWindow != nil
+    case .duplicateRecipe: recipe.map { !$0.isBanished && $0.canDuplicate } ?? false
+    case .printRecipe: recipe?.canPrint ?? false
+    case .openRecipeInWindow: recipe?.canOpenInWindow ?? false
     }
   }
 
@@ -98,7 +134,6 @@ struct FrontWindow {
   }
 
   /// Runs the command, or does nothing when the window can't do it.
-  @MainActor
   func perform(_ command: MenuCommand) {
     guard isEnabled(command) else { return }
     switch command {
@@ -108,9 +143,9 @@ struct FrontWindow {
     case .summonRecipe: library?.summon()
     case .editRecipe: recipe?.edit()
     case .brewRecipe: recipe?.brew()
-    case .duplicateRecipe: recipe?.duplicate?()
-    case .printRecipe: recipe?.printRecipe?()
-    case .openRecipeInWindow: recipe?.openInWindow?()
+    case .duplicateRecipe: recipe?.duplicate()
+    case .printRecipe: recipe?.printRecipe()
+    case .openRecipeInWindow: recipe?.openInWindow()
     }
   }
 }

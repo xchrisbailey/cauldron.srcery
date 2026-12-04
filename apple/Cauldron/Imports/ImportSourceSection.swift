@@ -32,12 +32,15 @@ struct ImportSourceSection: View {
             .fixedSize(horizontal: false, vertical: true)
         } icon: {
           Image(systemName: "exclamationmark.triangle")
-            .foregroundStyle(Brand.Colors.warningText)
         }
+        .foregroundStyle(Brand.Colors.warningText)
         .padding(Space.s2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.Colors.warningSubtle, in: RoundedRectangle(cornerRadius: Radius.md))
-        .overlay(RoundedRectangle(cornerRadius: Radius.md).stroke(Brand.Colors.warning))
+        .background {
+          RoundedRectangle(cornerRadius: Radius.md)
+            .fill(Brand.Colors.warningSubtle)
+            .stroke(Brand.Colors.warning, lineWidth: 1)
+        }
       }
       if draft.needsReview {
         Text(verbatim: Copy.imports.review.text)
@@ -70,9 +73,12 @@ struct ImportSourceSection: View {
               ).text
           )
           .bedrockType(.callout)
+          .foregroundStyle(Brand.Colors.warningText)
           .fixedSize(horizontal: false, vertical: true)
           Button(action: onOpenDuplicate) {
             Text(verbatim: Copy.imports.openDuplicate.text)
+              .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+              .contentShape(.rect)
           }
           .buttonStyle(.borderless)
           .bedrockType(.callout)
@@ -80,8 +86,11 @@ struct ImportSourceSection: View {
         }
         .padding(Space.s2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.Colors.warningSubtle, in: RoundedRectangle(cornerRadius: Radius.md))
-        .overlay(RoundedRectangle(cornerRadius: Radius.md).stroke(Brand.Colors.warning))
+        .background {
+          RoundedRectangle(cornerRadius: Radius.md)
+            .fill(Brand.Colors.warningSubtle)
+            .stroke(Brand.Colors.warning, lineWidth: 1)
+        }
       }
     }
     .listRowBackground(Brand.Colors.bgSurface)

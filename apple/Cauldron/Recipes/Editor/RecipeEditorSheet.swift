@@ -33,7 +33,7 @@ struct RecipeEditorSheet: View {
   @State private var couldntSave = false
   @State private var saveLatch = SaveLatch()
   @State private var confirmingLeave = false
-  @State private var confirmingStartOver = false
+  @State private var confirmingDiscard = false
   /// The fields the cook has been to and left: a problem with one shows at once, the rest only
   /// once Save has been tried.
   @State private var touched: Set<RecipeDraft.Field> = []
@@ -88,7 +88,7 @@ struct RecipeEditorSheet: View {
           ? (keptStatus == .failed ? Copy.sharedDrafts.couldntKeep : Copy.sharedDrafts.kept)
           : keepsDraft && keptStatus == .kept ? Copy.editor.draftKept : nil,
         onStartOver: keepsDraft && (keptStatus == .kept || !draft.hasNothingToKeep)
-          ? { confirmingStartOver = true } : nil,
+          ? { startOver() } : nil,
         duplicate: importing?.duplicate,
         onOpenDuplicate: {
           if let id = importing?.duplicate?.id { onOpenDuplicate(id) }
@@ -103,34 +103,17 @@ struct RecipeEditorSheet: View {
         .navigationBarTitleDisplayMode(.inline)
       #endif
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button {
-            // A kept draft is on this device already; one that couldn't be kept asks first.
-            if keepsDraft || shared != nil { keepDraft() }
-            if isDirty { confirmingLeave = true } else { dismiss() }
-          } label: {
-            Text(verbatim: Copy.recipeView.cancel.text)
-          }
+        ToolbarItem(placement: .cancellationAction) { cancelButton }
+        if shared != nil {
+          ToolbarItem(placement: .destructiveAction) { discardButton }
         }
-        ToolbarItem(placement: .automatic) {
-          if shared != nil {
-            Button(role: .destructive) {
-              confirmingStartOver = true
-            } label: {
-              Text(verbatim: Copy.sharedDrafts.discard.text)
-            }
-          }
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          Button(action: save) {
-            Text(verbatim: Copy.editor.save.text)
-          }
-          .disabled(saveLatch.isSaving)
-        }
+        ToolbarItem(placement: .confirmationAction) { saveButton }
       }
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
-      if let sharing, sharing.waiting > 0 { SharedWaitingBadge(count: sharing.waiting) }
+      if let sharing, sharing.waiting > 0 {
+        SharedWaitingBadge(count: sharing.waiting, inSheet: true)
+      }
     }
     .interactiveDismissDisabled(isDirty)
     .onAppear {
@@ -159,6 +142,23 @@ struct RecipeEditorSheet: View {
     .onChange(of: focus) { old, _ in
       if let old { touched.insert(old) }
     }
+    #if os(macOS)
+      .frame(minWidth: 560, idealWidth: 640, minHeight: 640, idealHeight: 760)
+    #endif
+  }
+
+  private var cancelButton: some View {
+    Button {
+      // A kept draft is on this device already; one that couldn't be kept asks first.
+      if keepsDraft || shared != nil { keepDraft() }
+      if isDirty { confirmingLeave = true } else { dismiss() }
+    } label: {
+      Label {
+        Text(verbatim: Copy.recipeView.cancel.text)
+      } icon: {
+        Image(systemName: "xmark")
+      }
+    }
     .confirmationDialog(
       Text(verbatim: Copy.editor.leaveTitle.text), isPresented: $confirmingLeave,
       titleVisibility: .visible
@@ -175,28 +175,46 @@ struct RecipeEditorSheet: View {
     } message: {
       Text(verbatim: Copy.editor.leaveBody.text)
     }
+  }
+
+  private var discardButton: some View {
+    Button(role: .destructive) {
+      confirmingDiscard = true
+    } label: {
+      Label {
+        Text(verbatim: Copy.sharedDrafts.discard.text)
+      } icon: {
+        Image(systemName: "trash")
+      }
+    }
     .confirmationDialog(
-      Text(verbatim: shared != nil ? Copy.sharedDrafts.discard.text : Copy.editor.startOver.text),
-      isPresented: $confirmingStartOver,
+      Text(verbatim: Copy.sharedDrafts.discard.text),
+      isPresented: $confirmingDiscard,
       titleVisibility: .visible
     ) {
       Button(role: .destructive) {
-        startOver()
+        discardShared()
       } label: {
-        Text(verbatim: shared != nil ? Copy.sharedDrafts.discard.text : Copy.editor.startOver.text)
+        Text(verbatim: Copy.sharedDrafts.discard.text)
       }
       Button(role: .cancel) {
       } label: {
         Text(verbatim: Copy.editor.stay.text)
       }
     } message: {
-      Text(
-        verbatim: shared != nil
-          ? Copy.sharedDrafts.discardConfirm.text : Copy.editor.startOverConfirm.text)
+      Text(verbatim: Copy.sharedDrafts.discardConfirm.text)
     }
-    #if os(macOS)
-      .frame(minWidth: 560, idealWidth: 640, minHeight: 640, idealHeight: 760)
-    #endif
+  }
+
+  private var saveButton: some View {
+    Button(action: save) {
+      Label {
+        Text(verbatim: Copy.editor.save.text)
+      } icon: {
+        Image(systemName: "checkmark")
+      }
+    }
+    .disabled(saveLatch.isSaving)
   }
 
   /// A new recipe opens on the draft kept last time, if there is one.
@@ -219,12 +237,14 @@ struct RecipeEditorSheet: View {
     }
   }
 
+  /// Drops the shared draft and closes the sheet.
+  private func discardShared() {
+    guard let shared else { return }
+    do { try shared.discard(); finished = true; dismiss() } catch { keptStatus = .failed }
+  }
+
   /// Drops the kept draft and the form with it.
   private func startOver() {
-    if let shared {
-      do { try shared.discard(); finished = true; dismiss() } catch { keptStatus = .failed }
-      return
-    }
     keep.clear()
     keptStatus = .idle
     touched = []

@@ -17,29 +17,27 @@ struct NoMatchesView: View {
   }
 
   var body: some View {
-    VStack(spacing: Space.s4) {
-      Image(systemName: "magnifyingglass")
-        .font(.largeTitle.weight(.light)).imageScale(.large)
-        .foregroundStyle(Brand.Colors.accent)
-        .accessibilityHidden(true)
-      Text(verbatim: Copy.library.noMatches.text)
-        .bedrockType(.body)
-        .foregroundStyle(Brand.Colors.textMuted)
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: 360)
+    ContentUnavailableView {
+      Label {
+        Text(verbatim: Copy.library.noMatches.text)
+          .bedrockType(.body)
+          .foregroundStyle(Brand.Colors.textMuted)
+      } icon: {
+        Image(systemName: "magnifyingglass")
+          .foregroundStyle(Brand.Colors.accent)
+      }
+    } description: {
       if let notice = readingNotice {
         Text(verbatim: notice.text)
           .bedrockType(.callout)
           .foregroundStyle(Brand.Colors.textMuted)
-          .multilineTextAlignment(.center)
-          .frame(maxWidth: 360)
       }
+    } actions: {
       Button(action: onClear) {
         Text(verbatim: Copy.library.clearFilters.text)
       }
       .buttonStyle(.brandProminent)
     }
-    .padding(Space.s6)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Brand.Colors.bg)
   }
@@ -133,48 +131,53 @@ struct TagRenameSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    VStack(alignment: .leading, spacing: Space.s3) {
-      Text(verbatim: Copy.libraryNative.renameTagTitle(name).text)
-        .bedrockType(.title2)
-      TextField(Copy.libraryNative.renameTagField.text, text: $text)
-        .bedrockType(.body)
-        .textFieldStyle(.plain)
-        .padding(Space.s3)
-        .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: Radius.md))
-        .overlay(
-          RoundedRectangle(cornerRadius: Radius.md)
-            .stroke(failure == nil ? Brand.Colors.borderStrong : Brand.Colors.danger, lineWidth: 1)
-        )
-        .focused($focused)
-        .autocorrectionDisabled()
-        .onSubmit(save)
-        .onChange(of: text) { failure = nil }
-      if let failure {
-        Text(verbatim: failure.message.text)
-          .bedrockType(.callout)
-          .foregroundStyle(Brand.Colors.dangerText)
-      }
-      HStack {
-        Spacer()
-        Button(role: .cancel) {
-          dismiss()
-        } label: {
-          Text(verbatim: Copy.recipeView.cancel.text)
+    ScrollView {
+      VStack(alignment: .leading, spacing: Space.s3) {
+        Text(verbatim: Copy.libraryNative.renameTagTitle(name).text)
+          .bedrockType(.title2)
+          .accessibilityAddTraits(.isHeader)
+        TextField(Copy.libraryNative.renameTagField.text, text: $text)
+          .bedrockType(.body)
+          .textFieldStyle(.plain)
+          .padding(Space.s3)
+          .background(Brand.Colors.bgSurface, in: RoundedRectangle(cornerRadius: Radius.md))
+          .overlay {
+            RoundedRectangle(cornerRadius: Radius.md)
+              .stroke(
+                failure == nil ? Brand.Colors.borderStrong : Brand.Colors.danger, lineWidth: 1)
+          }
+          .focused($focused)
+          .autocorrectionDisabled()
+          .onSubmit(save)
+          .onChange(of: text) { failure = nil }
+        if let failure {
+          Text(verbatim: failure.message.text)
+            .bedrockType(.callout)
+            .foregroundStyle(Brand.Colors.dangerText)
         }
-        .keyboardShortcut(.cancelAction)
-        Button(action: save) {
-          Text(verbatim: Copy.libraryNative.renameTagSave.text)
+        HStack {
+          Spacer()
+          Button(role: .cancel) {
+            dismiss()
+          } label: {
+            Text(verbatim: Copy.recipeView.cancel.text)
+          }
+          .keyboardShortcut(.cancelAction)
+          Button(action: save) {
+            Text(verbatim: Copy.libraryNative.renameTagSave.text)
+          }
+          .buttonStyle(.brandProminent)
+          .keyboardShortcut(.defaultAction)
         }
-        .buttonStyle(.brandProminent)
-        .keyboardShortcut(.defaultAction)
       }
+      .padding(Space.s5)
     }
-    .padding(Space.s5)
+    .scrollBounceBehavior(.basedOnSize)
     .sheetCanvas()
     #if os(macOS)
       .frame(minWidth: 380)
     #else
-      .presentationDetents([.height(240)])
+      .presentationDetents([.medium, .large])
     #endif
     .onAppear {
       text = name
@@ -225,9 +228,11 @@ struct TagFilterBar: View {
         .frame(minHeight: 32)
         .foregroundStyle(chosen ? Brand.Colors.primaryText : Brand.Colors.text)
         .background(chosen ? Brand.Colors.primarySubtle : Color.clear, in: Capsule())
-        .overlay(Capsule().stroke(chosen ? Color.clear : Brand.Colors.borderStrong))
+        .overlay {
+          Capsule().stroke(chosen ? Color.clear : Brand.Colors.borderStrong)
+        }
         // The pill is 32pt; the tap target is the full 44.
-        .frame(minHeight: 44)
+        .frame(minWidth: 44, minHeight: 44)
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

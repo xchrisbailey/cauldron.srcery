@@ -26,9 +26,8 @@
               VStack(alignment: .leading, spacing: Space.s1) {
                 RoundedRectangle(cornerRadius: Radius.sm)
                   .fill(swatch.color)
+                  .stroke(Brand.Colors.border)
                   .frame(height: 28)
-                  .overlay(
-                    RoundedRectangle(cornerRadius: Radius.sm).stroke(Brand.Colors.border))
                 Text(verbatim: swatch.name).bedrockType(.caption).lineLimit(1)
               }
             }

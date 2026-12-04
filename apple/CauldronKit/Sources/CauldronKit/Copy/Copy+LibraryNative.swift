@@ -13,6 +13,9 @@ extension Copy {
     /// ⌘K it is the section label.
     public let closeMatches = plain("Close matches")
 
+    /// Shown in the detail pane beside the list before a recipe is selected.
+    public let selectRecipe = plain("Select a recipe")
+
     public init() {}
 
     /// The line under a close match: the words it matched, as the recipe has them.
