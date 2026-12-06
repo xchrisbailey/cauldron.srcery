@@ -6,12 +6,31 @@ name: CI
 
 on:
   pull_request:
+    paths:
+      - 'apple/**'
+      - 'tools/**'
+      - '.githooks/**'
+      - '.claude/**'
+      - '.opencode/**'
+      - '.agents/**'
+      - 'docs/agents/**'
+      - '.github/workflows/ci.yml'
   push:
     branches: [main]
+    paths:
+      - 'apple/**'
+      - 'tools/**'
+      - '.githooks/**'
+      - '.claude/**'
+      - '.opencode/**'
+      - '.agents/**'
+      - 'docs/agents/**'
+      - '.github/workflows/ci.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -19,42 +38,188 @@ concurrency:
 
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+  XCODE_KEY: xcode-27.1
   # CI has no signing identity, and the tests run on an in-memory store, so the app is
-  # built unsigned for both the Mac and the simulator.
+  # built unsigned for both the Mac and the simulator. A deterministic DerivedData path lets
+  # Xcode's content-addressed compilation cache (.cas) reuse compiled modules and objects
+  # across runs without caching DerivedData itself, while disabling previews, debug dylibs,
+  # index store, code coverage, and test-failure sysdiagnose collection trims build and
+  # teardown overhead.
   XCODEBUILD_FLAGS: >-
+    -derivedDataPath ${{ github.workspace }}/.derived-data
     -clonedSourcePackagesDirPath ${{ github.workspace }}/.spm
+    -onlyUsePackageVersionsFromResolvedFile
+    -enableCodeCoverage NO
+    -collect-test-diagnostics never
+    COMPILER_INDEX_STORE_ENABLE=NO
+    ENABLE_PREVIEWS=NO
+    ENABLE_DEBUG_DYLIB=NO
+    COMPILATION_CACHE_ENABLE_CACHING=YES
+    COMPILATION_CACHE_CAS_PATH=${{ github.workspace }}/.cas
+    COMPILATION_CACHE_LIMIT_SIZE=1536
     CODE_SIGNING_ALLOWED=NO
     CODE_SIGNING_REQUIRED=NO
 
 jobs:
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      lint: ${{ steps.filter.outputs.lint }}
+      kit: ${{ steps.filter.outputs.kit }}
+      tooling: ${{ steps.filter.outputs.tooling }}
+      app: ${{ steps.filter.outputs.app }}
+    steps:
+      - id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os, subprocess
+
+          def emit(lint: bool, kit: bool, tooling: bool, app: bool) -> None:
+              out = os.environ["GITHUB_OUTPUT"]
+              with open(out, "a", encoding="utf-8") as fh:
+                  for k, v in (("lint", lint), ("kit", kit), ("tooling", tooling), ("app", app)):
+                      fh.write(f"{k}={'true' if v else 'false'}\n")
+
+          def changed_files() -> list[str] | None:
+              event = os.environ.get("EVENT_NAME", "")
+              repo = os.environ["GITHUB_REPOSITORY"]
+              if event == "workflow_dispatch":
+                  return None
+              if event == "pull_request":
+                  pr = os.environ.get("PR_NUMBER", "")
+                  if not pr:
+                      return None
+                  res = subprocess.run(
+                      ["gh", "api", f"repos/{repo}/pulls/{pr}/files", "--paginate", "--jq", ".[].filename"],
+                      text=True, capture_output=True,
+                  )
+                  if res.returncode != 0:
+                      return None
+                  return [line for line in res.stdout.splitlines() if line]
+              if event == "push":
+                  before = os.environ.get("BEFORE", "")
+                  sha = os.environ.get("SHA", "")
+                  if not before or set(before) == {"0"} or not sha:
+                      return None
+                  res = subprocess.run(
+                      ["gh", "api", f"repos/{repo}/compare/{before}...{sha}", "--jq", ".files[].filename"],
+                      text=True, capture_output=True,
+                  )
+                  if res.returncode != 0:
+                      return None
+                  files = [line for line in res.stdout.splitlines() if line]
+                  # GitHub compare API caps .files at 300 entries; fail open if truncated.
+                  if len(files) >= 300:
+                      return None
+                  return files
+              return None
+
+          files = changed_files()
+          if files is None:
+              emit(True, True, True, True)
+          else:
+              lint = kit = tooling = app = False
+              for f in files:
+                  if f == ".github/workflows/ci.yml":
+                      lint = kit = tooling = app = True
+                  elif f.startswith("apple/CauldronKit/"):
+                      lint = kit = app = True
+                  elif f.startswith("apple/"):
+                      lint = app = True
+                  elif f in ("tools/hooks.py", "tools/copy_lint.swift"):
+                      lint = tooling = True
+                  elif f.startswith(("tools/", ".githooks/", ".claude/", ".opencode/", ".agents/", "docs/agents/")):
+                      tooling = True
+              emit(lint, kit, tooling, app)
+          PY
+
   checks:
     name: Lint, CauldronKit and tooling
+    needs: changes
+    if: needs.changes.outputs.lint == 'true' || needs.changes.outputs.kit == 'true' || needs.changes.outputs.tooling == 'true'
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Cache copy-lint binary
+        if: needs.changes.outputs.lint == 'true'
+        uses: actions/cache@v4
+        with:
+          path: .git/cauldron/copy-lint
+          key: copy-lint-${{ env.XCODE_KEY }}-${{ hashFiles('tools/copy_lint.swift') }}
       - name: Lint
+        if: needs.changes.outputs.lint == 'true'
         working-directory: apple
         run: make lint
-      # The runner has three cores and is slower than the Mac, so two changes keep the
-      # wall-clock timing budgets meaningful. The suite runs one test at a time, because
-      # the rest of it running beside the Durations tests pushed them over. And the search
-      # budgets (RecipeSearchIndex at 1,000 recipes) are measured in a release build, as
-      # the app ships, since an unoptimised build there overshoots by about half.
+      - name: Cache CauldronKit build
+        if: needs.changes.outputs.kit == 'true'
+        uses: actions/cache@v4
+        with:
+          path: apple/CauldronKit/.build
+          key: kit-build-${{ env.XCODE_KEY }}-${{ hashFiles('apple/CauldronKit/Package.swift', 'apple/CauldronKit/Package.resolved', 'apple/CauldronKit/Sources/**', 'apple/CauldronKit/Tests/**') }}
+          restore-keys: |
+            kit-build-${{ env.XCODE_KEY }}-${{ hashFiles('apple/CauldronKit/Package.swift', 'apple/CauldronKit/Package.resolved') }}-
+            kit-build-${{ env.XCODE_KEY }}-
+      # The runner has three cores and is slower than the Mac, so two choices keep the
+      # wall-clock timing budgets meaningful without building CauldronKit twice. Compiling a
+      # single Debug build with `-Xswiftc -O` avoids slow release whole-module optimisation
+      # while keeping `#if DEBUG` active (for AnthropicTests) and meeting the 1,000-recipe
+      # RecipeSearchIndex budgets. `--no-parallel` keeps the rest of the suite from competing
+      # with Durations and search timing measurements.
       - name: CauldronKit tests
+        if: needs.changes.outputs.kit == 'true'
         working-directory: apple
-        run: swift test --package-path CauldronKit --no-parallel --skip RecipeSearchIndexPerformanceTests
-      - name: CauldronKit search timings (release build)
-        working-directory: apple
-        run: >-
-          swift test --package-path CauldronKit -c release -Xswiftc -enable-testing
-          --no-parallel --filter RecipeSearchIndexPerformanceTests
+        run: swift test --package-path CauldronKit -Xswiftc -O --no-parallel
       - name: Tooling tests
+        if: needs.changes.outputs.tooling == 'true'
         working-directory: apple
-        run: make tooling-test
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures, os, re, subprocess, sys
+          from pathlib import Path
+
+          files = sorted(Path("../tools/tests").glob("test_*.py"))
+          if not files:
+              sys.exit("No tooling test files found")
+
+          def run_one(path: Path) -> tuple[str, int, str, int]:
+              proc = subprocess.run(
+                  [sys.executable, "-B", "-m", "unittest", "discover", "-s", "../tools/tests", "-p", path.name, "-v"],
+                  text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+              )
+              m = re.findall(r"Ran (\d+) tests?", proc.stdout)
+              count = int(m[-1]) if m else 0
+              return str(path), proc.returncode, proc.stdout, count
+
+          total = 0
+          failed = False
+          with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 3) as pool:
+              for path, rc, out, count in pool.map(run_one, files):
+                  total += count
+                  if rc != 0 or count <= 0:
+                      failed = True
+                      print(f"=== FAILED: {path} (rc={rc}, count={count}) ===", flush=True)
+                      print(out, flush=True)
+                  else:
+                      summary = [line for line in out.splitlines() if line.startswith("Ran ") or line == "OK"]
+                      print(f"PASS: {path} ({', '.join(summary)})", flush=True)
+          print(f"Total tooling tests: {total}", flush=True)
+          if failed or total <= 0:
+              sys.exit(1)
+          PY
 
   app:
     name: App tests (${{ matrix.platform }})
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
     timeout-minutes: 60
     strategy:
@@ -74,22 +239,53 @@ jobs:
               PROVISIONING_PROFILE_SPECIFIER=
               ENABLE_HARDENED_RUNTIME=NO
               CODE_SIGN_ENTITLEMENTS=$GITHUB_WORKSPACE/apple/Config/CI-macOS.entitlements
-            # GitHub's Mac runners are virtual machines that can't load Apple's on-device
-            # text recognition model, so these two tests can't pass here. Chris chose to
-            # leave them out on CI only; `make ready` on the Mac still runs them.
-            skip: >-
+            # Mac UI automation is opt-in and local (`#if os(iOS)` in CauldronUITests), so only
+            # run CauldronTests on Mac CI. GitHub's Mac runners are virtual machines that can't
+            # load Apple's on-device text recognition model, so these two Vision tests stay out
+            # on CI only; `make ready` on the Mac still runs them.
+            test_filter: >-
+              -only-testing:CauldronTests
               '-skip-testing:CauldronTests/VisionTextReaderTests/readsALaidOutPageInReadingOrder()'
               '-skip-testing:CauldronTests/VisionTextReaderTests/aPictureWithNoTextReadsAsEmpty()'
           - platform: ios
             signing: ""
-            skip: ""
+            test_filter: ""
     steps:
+      # Boot the iOS 27.0 simulator immediately so CoreSimulatorService warms up in parallel
+      # with checkout, cache restoration, and compilation.
+      - name: Pre-boot iOS simulator
+        id: sim
+        if: matrix.platform == 'ios'
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          for rt, devs in data.get("devices", {}).items():
+              if "iOS-27-0" in rt:
+                  for d in devs:
+                      if d.get("name") == "iPhone 17" and d.get("isAvailable", True):
+                          print(d["udid"])
+                          sys.exit(0)
+          ')
+          if [ -n "$udid" ]; then
+            echo "udid=$udid" >> "$GITHUB_OUTPUT"
+            xcrun simctl boot "$udid" || true
+          fi
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with:
           path: .spm
           key: spm-${{ hashFiles('apple/Cauldron.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: spm-
+      - uses: actions/cache@v4
+        with:
+          path: .cas
+          key: cas-${{ matrix.platform }}-${{ env.XCODE_KEY }}-${{ hashFiles('apple/**/*.swift', 'apple/project.yml', 'apple/Cauldron.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: cas-${{ matrix.platform }}-${{ env.XCODE_KEY }}-
       - name: Tests
         working-directory: apple
-        run: make test-${{ matrix.platform }} XCODEBUILD_FLAGS="$XCODEBUILD_FLAGS ${{ matrix.signing }} ${{ matrix.skip }}"
+        run: |
+          if [ -n "${{ steps.sim.outputs.udid }}" ]; then
+            export IOS_SIMULATOR="platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}"
+          fi
+          make test-${{ matrix.platform }} XCODEBUILD_FLAGS="$XCODEBUILD_FLAGS ${{ matrix.signing }} ${{ matrix.test_filter }}"

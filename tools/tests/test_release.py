@@ -81,19 +81,36 @@ while [ "$#" -gt 0 ]; do
 done
 app="$derived/Build/Products/$configuration/Cauldron.app"
 mkdir -p "$app/Contents"
-python3 - "$app/Contents/Info.plist" "$configuration" <<'PY'
-import plistlib, sys
-with open(sys.argv[1], "wb") as f:
-    plistlib.dump({"CFBundleIdentifier": "computer.srcery.cauldron", "CFBundleShortVersionString": "1.2.3"}, f)
-PY
-python3 - "$app/entitlements.plist" "$configuration" <<'PY'
-import plistlib, sys
-env = "Development" if sys.argv[2] == "Debug" else "Production"
-with open(sys.argv[1], "wb") as f:
-    plistlib.dump({"com.apple.developer.team-identifier": "5U2B7W5F39",
-      "com.apple.developer.icloud-container-environment": env,
-      "com.apple.developer.icloud-container-identifiers": ["iCloud.computer.srcery.cauldron"]}, f)
-PY
+env="Development"
+if [ "$configuration" != "Debug" ]; then env="Production"; fi
+cat > "$app/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>computer.srcery.cauldron</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.2.3</string>
+</dict>
+</plist>
+PLIST
+cat > "$app/entitlements.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.team-identifier</key>
+	<string>5U2B7W5F39</string>
+	<key>com.apple.developer.icloud-container-environment</key>
+	<string>$env</string>
+	<key>com.apple.developer.icloud-container-identifiers</key>
+	<array>
+		<string>iCloud.computer.srcery.cauldron</string>
+	</array>
+</dict>
+</plist>
+PLIST
 ''')
         xcodebuild.chmod(0o755)
 
