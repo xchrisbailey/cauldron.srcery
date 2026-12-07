@@ -14,6 +14,9 @@ final class RecipeDetailState {
   var checked: Set<Int> = []
   /// The editor, held here so the Recipe menu can open it.
   var editing = false
+  /// The Reminders ingredient review sheet, held here so iPhone Duo fold/unfold and menus
+  /// preserve it.
+  var showingReminders = false
   /// The copy just made, whose editor is open.
   var copy: RecipeRecord?
   var couldntCopy = false
@@ -69,6 +72,9 @@ struct RecipeDetailView: View {
   /// What the page says after Cooked it today, for a moment.
   @State private var cookedNote: CookedNote?
   @State private var cookedNoteCount = 0
+  /// What the page says after adding ingredients to Reminders, for a moment.
+  @State private var remindersNote: String?
+  @State private var remindersNoteCount = 0
   /// Where the page's own title ends in the scrolled content, and whether it has scrolled out of
   /// sight. Until it has, the page's title is the only one; the navigation bar's takes over then.
   @State private var titleBottom: CGFloat = .infinity
@@ -102,6 +108,14 @@ struct RecipeDetailView: View {
     RecipePrintout(recipe, scale: detailState.scale, units: units)
   }
 
+  static func canAddToReminders(_ recipe: RecipeRecord) -> Bool {
+    !recipe.isBanished && !recipe.ingredients.isEmpty
+  }
+
+  private var remindersDisabled: Bool {
+    !Self.canAddToReminders(recipe)
+  }
+
   var body: some View {
     @Bindable var detailState = detailState
     ScrollView {
@@ -132,10 +146,23 @@ struct RecipeDetailView: View {
     #endif
     .toolbar { recipeTools }
     .sheet(isPresented: $detailState.editing) { RecipeEditorSheet(recipe: recipe) }
+    .sheet(isPresented: $detailState.showingReminders) {
+      RemindersReviewSheet(
+        recipe: recipe,
+        scale: detailState.scale,
+        initialUnits: units,
+        onSent: showRemindersSent
+      )
+    }
     .task(id: cookedNoteCount) {
       guard cookedNote != nil else { return }
       try? await Task.sleep(for: .seconds(4))
       if !Task.isCancelled { cookedNote = nil }
+    }
+    .task(id: remindersNoteCount) {
+      guard remindersNote != nil else { return }
+      try? await Task.sleep(for: .seconds(4))
+      if !Task.isCancelled { remindersNote = nil }
     }
     .onScrollGeometryChange(for: Bool.self) { [titleBottom] geometry in
       geometry.contentOffset.y + geometry.contentInsets.top >= titleBottom
@@ -355,6 +382,14 @@ struct RecipeDetailView: View {
       }
     }
     .disabled(recipe.isBanished)
+    Button(action: openReminders) {
+      Label {
+        Text(verbatim: Copy.reminders.recipe.addAction.text)
+      } icon: {
+        Image(systemName: "checklist")
+      }
+    }
+    .disabled(remindersDisabled)
     printItem
     #if os(macOS)
       if !inOwnWindow {
@@ -419,6 +454,18 @@ struct RecipeDetailView: View {
     AccessibilityNotification.Announcement(note.text).post()
   }
 
+  private func openReminders() {
+    guard !remindersDisabled else { return }
+    detailState.showingReminders = true
+  }
+
+  private func showRemindersSent(count: Int, listTitle: String) {
+    let message = Copy.reminders.recipe.added(count, to: listTitle).text
+    remindersNote = message
+    remindersNoteCount += 1
+    AccessibilityNotification.Announcement(message).post()
+  }
+
   // MARK: Ingredients and method
 
   private var columns: some View {
@@ -440,14 +487,16 @@ struct RecipeDetailView: View {
       system: units)
     let lineCount = rows.filter { if case .line = $0 { true } else { false } }.count
     return VStack(alignment: .leading, spacing: Space.s2) {
-      HStack(alignment: .firstTextBaseline) {
-        sectionTitle(Copy.recipeView.ingredients)
-        Spacer(minLength: Space.s2)
-        if lineCount > 0 {
-          Text(verbatim: Copy.recipeView.checked(detailState.checked.count, lineCount).text)
-            .bedrockType(.code)
-            .foregroundStyle(Brand.Colors.textMuted)
+      ingredientsHeader(lineCount: lineCount)
+      if let remindersNote {
+        Label {
+          Text(verbatim: remindersNote)
+            .bedrockType(.callout)
+        } icon: {
+          Image(systemName: "checkmark.circle.fill")
         }
+        .foregroundStyle(Brand.Colors.successText)
+        .accessibilityElement(children: .combine)
       }
       Picker(
         selection: Binding(
@@ -522,6 +571,61 @@ struct RecipeDetailView: View {
         }
       }
     }
+  }
+
+  private func ingredientsHeader(lineCount: Int) -> some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(alignment: .center, spacing: Space.s2) {
+        sectionTitle(Copy.recipeView.ingredients)
+          .fixedSize(horizontal: true, vertical: false)
+        Spacer(minLength: Space.s2)
+        if lineCount > 0 {
+          checkedCount(lineCount: lineCount)
+            .fixedSize(horizontal: true, vertical: false)
+        }
+        addToRemindersPill(singleLine: true)
+          .fixedSize(horizontal: true, vertical: false)
+      }
+      VStack(alignment: .leading, spacing: Space.s2) {
+        HStack(alignment: .firstTextBaseline) {
+          sectionTitle(Copy.recipeView.ingredients)
+          Spacer(minLength: Space.s2)
+          if lineCount > 0 {
+            checkedCount(lineCount: lineCount)
+          }
+        }
+        addToRemindersPill(singleLine: false)
+      }
+    }
+  }
+
+  private func checkedCount(lineCount: Int) -> some View {
+    Text(verbatim: Copy.recipeView.checked(detailState.checked.count, lineCount).text)
+      .bedrockType(.code)
+      .foregroundStyle(Brand.Colors.textMuted)
+  }
+
+  private func addToRemindersPill(singleLine: Bool) -> some View {
+    Button(action: openReminders) {
+      Label {
+        Text(verbatim: Copy.reminders.recipe.addAction.text)
+          .lineLimit(singleLine ? 1 : nil)
+          .multilineTextAlignment(.leading)
+      } icon: {
+        Image(systemName: "checklist")
+      }
+      .bedrockType(.callout)
+      .foregroundStyle(Brand.Colors.text)
+      .padding(.horizontal, Space.s3)
+      .padding(.vertical, Space.s1)
+      .frame(minHeight: 32)
+      .background(Brand.Colors.bgSubtle, in: Capsule())
+      .opacity(remindersDisabled ? 0.4 : 1)
+      .frame(minWidth: 44, minHeight: 44)
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .disabled(remindersDisabled)
   }
 
   private func sectionTitle(_ title: CopyString) -> some View {

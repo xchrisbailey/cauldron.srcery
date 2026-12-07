@@ -3,8 +3,47 @@ extension Copy {
   /// Native-only and plain: controls, status and errors read the same in both wordings.
   public struct Reminders: Sendable {
     public let settings = Settings()
+    public let recipe = Recipe()
+    public let sheet = Sheet()
 
     public init() {}
+
+    public struct Recipe: Sendable {
+      public let addAction = plain("Add to Reminders")
+
+      public init() {}
+
+      public func added(_ count: Int, to list: String) -> CopyString {
+        plain(count == 1 ? "Added 1 item to \(list)." : "Added \(count) items to \(list).")
+      }
+    }
+
+    public struct Sheet: Sendable {
+      public let title = plain("Add to Reminders")
+      public let cancel = plain("Cancel")
+      public let listAccessibilityLabel = plain("Reminders list")
+      public let oneOffHint = plain("For this send only")
+      public let partialReadNotice = plain(
+        "Some lines from a newer version of Cauldron couldn't be read and were left out."
+      )
+      public let selectAll = plain("Select all")
+      public let deselectAll = plain("Deselect all")
+      public let selectItemsPrompt = plain("Select items to add")
+
+      public init() {}
+
+      public func selectedCount(_ selected: Int, total: Int) -> CopyString {
+        plain("\(selected) of \(total) selected")
+      }
+
+      public func addItems(_ count: Int, to list: String) -> CopyString {
+        plain(count == 1 ? "Add 1 item to \(list)" : "Add \(count) items to \(list)")
+      }
+
+      public func saveFailed(_ list: String) -> CopyString {
+        plain("Couldn't add items to \(list). Try again.")
+      }
+    }
 
     public struct Settings: Sendable {
       public let title = plain("Reminders")

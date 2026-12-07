@@ -16,6 +16,14 @@ final class RemindersService {
     RemindersListRules.showsSourceHeaders(for: groups)
   }
 
+  var resolvedList: RemindersListSummary? {
+    guard authorization == .authorized else { return nil }
+    if case .resolved(let list, _) = resolution {
+      return list
+    }
+    return nil
+  }
+
   var pickerChoice: RemindersPickerChoice {
     get {
       switch resolution {
