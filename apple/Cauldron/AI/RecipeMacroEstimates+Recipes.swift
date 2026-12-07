@@ -33,12 +33,48 @@ extension RecipeMacroEstimates {
     return own && recipe.macros != .none
   }
 
+  /// Whether the last estimate for `recipe` gave up: it has jobs, and every one failed. A
+  /// recipe still marked waiting with only a failed job (another device's flag, or one left by
+  /// 0.3.x) is shown as failed with the button, never quietly asked again: only the cook's tap
+  /// starts a fresh job.
+  static func gaveUp(_ recipe: RecipeRecord) -> Bool {
+    let jobs = AIJobQueue.macroJobs(of: recipe)
+    return !jobs.isEmpty && jobs.allSatisfy { $0.status == .failed }
+  }
+
   static func state(of recipe: RecipeRecord) -> State {
-    if recipe.macrosPending { return .waiting }
+    let failed = gaveUp(recipe)
+    if recipe.macrosPending && !failed { return .waiting }
     guard canEstimate(recipe), !keepsOwnNumbers(recipe) else { return .hidden }
     guard MacroKey.allCases.contains(where: { recipe.macros[$0] == nil }) else { return .hidden }
-    let gaveUp = AIJobQueue.macroJobs(of: recipe).contains { $0.status == .failed }
-    return gaveUp ? .failed : .idle
+    return failed ? .failed : .idle
+  }
+
+  /// Whether `recipe` has ingredients and no numbers at all, and nothing is waiting or has
+  /// given up for it: what an estimate queued after a save, an import or Settings is for.
+  static func isMissingMacros(_ recipe: RecipeRecord) -> Bool {
+    recipe.macros == .none && canEstimate(recipe) && !recipe.macrosPending && !gaveUp(recipe)
+  }
+
+  /// Queues an estimate for a saved recipe that `isMissingMacros` picks, and does nothing
+  /// otherwise. Returns whether it queued one; the caller runs the queue.
+  @discardableResult
+  static func requestIfMissing(for recipe: RecipeRecord, in context: ModelContext) -> Bool {
+    guard isMissingMacros(recipe) else { return false }
+    AIJobQueue.enqueueMacros(for: recipe, in: context)
+    try? context.save()
+    return true
+  }
+
+  /// After the editor saved `recipe` from `draft`: queues the estimate the AI couldn't give
+  /// while the cook was editing (out of reach, or too slow), using the ingredients as saved. A
+  /// draft that holds an estimate, or numbers the page published or the cook typed, has nothing
+  /// waiting. Returns whether one was queued, in which case the caller runs the queue.
+  @discardableResult
+  static func queueAfterSave(
+    of draft: RecipeDraft, saved recipe: RecipeRecord, in context: ModelContext
+  ) -> Bool {
+    draft.estimateOnSave && requestIfMissing(for: recipe, in: context)
   }
 
   /// The button: queues an estimate and runs the queue straight away, so the same path serves

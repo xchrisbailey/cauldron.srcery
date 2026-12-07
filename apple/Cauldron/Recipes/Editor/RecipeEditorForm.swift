@@ -15,6 +15,10 @@ struct RecipeEditorForm: View {
   /// before.
   var showsSummary = true
   let couldntSave: Bool
+  /// Whether an estimate is being asked for, and what the last ask came to if it needs saying.
+  var estimating = false
+  var estimateMessage: CopyString?
+  var onEstimate: () -> Void = {}
   /// Which field has the keyboard, so the editor knows when one is left.
   var focus: FocusState<RecipeDraft.Field?>.Binding?
   /// A new recipe's draft is kept: say so, and offer to start over.
@@ -124,7 +128,9 @@ struct RecipeEditorForm: View {
       }
       .listRowBackground(Brand.Colors.bgSurface)
 
-      RecipeMacroFieldsSection(draft: $draft, errors: errors, focus: focus)
+      RecipeMacroFieldsSection(
+        draft: $draft, errors: errors, focus: focus, estimating: estimating,
+        estimateMessage: estimateMessage, onEstimate: onEstimate)
 
       RecipeTagsSection(
         draft: $draft, error: errors?[.tags], flagged: draft.review.contains(.tags))

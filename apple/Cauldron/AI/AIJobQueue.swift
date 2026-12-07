@@ -111,13 +111,15 @@ enum AIJobQueue {
   }
 
   /// A recipe marked as waiting with no job behind it would wait for ever. That happens when a
-  /// job was deleted on another device, or left so by 0.3.x. It gets a new job. Diary entries
+  /// job was deleted on another device, or left so by 0.3.x. It gets a new job. One whose job
+  /// failed is not asked again: a recipe the AI always fails on would otherwise cost a paid call
+  /// on every drain. It shows the failure, and the cook's tap starts a fresh job. Diary entries
   /// waiting the same way belong to the retired Tracker and are left alone.
   private static func requeueOrphans(in context: ModelContext) {
     let recipes =
       (try? context.fetch(FetchDescriptor<RecipeRecord>(predicate: #Predicate { $0.macrosPending })))
       ?? []
-    for recipe in recipes where !macroJobs(of: recipe).contains(where: { $0.status != .failed }) {
+    for recipe in recipes where macroJobs(of: recipe).isEmpty {
       enqueueMacros(for: recipe, in: context)
     }
   }

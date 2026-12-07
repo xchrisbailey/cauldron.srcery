@@ -114,6 +114,34 @@ struct RecipeEstimateTests {
     #expect(try jobs().isEmpty)
   }
 
+  /// Bad answers are tried three times across drains and then given up on. After that no drain
+  /// asks again, even for a recipe still marked waiting by another device or by 0.3.x: only the
+  /// cook's tap does.
+  @Test func aRecipeThatGaveUpIsNeverAskedAgainUntilTheCookTaps() async throws {
+    let recipe = shakshuka(in: context)
+    AIJobQueue.enqueueMacros(for: recipe, in: context)
+    let (ai, transport, _) = service([badAnswer, badAnswer, badAnswer, goodAnswer])
+    for _ in 0..<6 { await AIJobQueue.drain(in: context, using: ai.estimator) }
+    #expect(transport.requests.count == 3)
+    #expect(try jobs().map(\.status) == [.failed])
+    #expect(RecipeMacroEstimates.state(of: recipe) == .failed)
+
+    // Marked waiting elsewhere, with only the failed job here.
+    recipe.macrosPending = true
+    try context.save()
+    for _ in 0..<3 { await AIJobQueue.drain(in: context, using: ai.estimator) }
+    #expect(transport.requests.count == 3)
+    #expect(try jobs().map(\.status) == [.failed])
+    #expect(RecipeMacroEstimates.state(of: recipe) == .failed)
+    #expect(!RecipeMacroEstimates.isMissingMacros(recipe))
+
+    // The cook's tap starts a fresh job, which runs.
+    await RecipeMacroEstimates.estimate(recipe, in: context, using: ai)
+    #expect(transport.requests.count == 4)
+    #expect(recipe.macros == estimatedMacros && !recipe.macrosPending)
+    #expect(try jobs().isEmpty)
+  }
+
   @Test func aBanishedRecipeOrOneWithNoIngredientsOffersNothing() async throws {
     let empty = shakshuka(in: context, lines: [])
     let banished = shakshuka(in: context)
@@ -235,5 +263,207 @@ struct RecipeMacrosViewTests {
     .modelContainer(container)
     #expect(draft.validate()[.protein] != nil)
     #expect(renders(form))
+  }
+}
+
+/// Estimate macros in the editor: from the ingredients as typed, into the draft, stored only on
+/// Save. With the AI out of reach, Save queues the estimate for the saved recipe.
+@MainActor
+@Suite("Estimating in the editor")
+struct EditorEstimateTests {
+  private let container: ModelContainer
+  private var context: ModelContext { container.mainContext }
+
+  init() throws {
+    container = try CauldronStore.container(.inMemory)
+  }
+
+  private func jobs() throws -> [AIJobRecord] {
+    try context.fetch(FetchDescriptor<AIJobRecord>())
+  }
+
+  private func body(_ request: URLRequest?) -> String {
+    String(decoding: request?.httpBody ?? Data(), as: UTF8.self)
+  }
+
+  private func draft(lines: [String]) -> RecipeDraft {
+    var draft = RecipeDraft()
+    draft.title = "Shakshuka"
+    draft.servings = "4"
+    draft.ingredients = lines.map { .line($0) }
+    return draft
+  }
+
+  @Test func itEstimatesFromTheIngredientsAsEditedAndSavesThemAsAnEstimate() async throws {
+    let saved = shakshuka(in: context)
+    var draft = RecipeDraft(saved)
+    draft.ingredients = [.line("2 cups lentils"), .heading("Sauce"), .line("1 can tomatoes")]
+    let (ai, transport, _) = service([goodAnswer])
+
+    let outcome = await RecipeMacroEstimates.estimate(draft.estimateInput, using: ai)
+    draft.apply(outcome)
+    #expect(outcome == .filled(estimatedMacros))
+    let sent = body(transport.requests.last)
+    #expect(sent.contains("- 2 cups lentils\\n- 1 can tomatoes"))
+    #expect(!sent.contains("6 large eggs") && !sent.contains("Sauce"))
+    #expect(draft.calories == "310" && draft.protein == "17")
+    #expect(draft.review.contains(.macros))
+    // Nothing is stored until Save.
+    #expect(saved.macros == .none && !saved.macrosPending)
+    #expect(try jobs().isEmpty)
+
+    try RecipeSaver.save(draft, into: saved, context: context)
+    #expect(saved.macros == estimatedMacros)
+    #expect(saved.macrosSource == .estimated)
+    #expect(try jobs().isEmpty)
+  }
+
+  /// Asking in the editor is the cook's choice, so its estimate replaces the numbers the editor
+  /// opened with (here their own) and is saved as an estimate.
+  @Test func anEstimateOverStoredNumbersSavesAsAnEstimate() async throws {
+    let saved = shakshuka(in: context)
+    saved.macros = Macros(calories: 500, protein: nil, carbs: nil, fat: nil)
+    saved.macrosSource = .manual
+    var draft = RecipeDraft(saved)
+    #expect(draft.storedMacros == saved.macros)
+    let (ai, _, _) = service([goodAnswer])
+    draft.apply(await RecipeMacroEstimates.estimate(draft.estimateInput, using: ai))
+    try RecipeSaver.save(draft, into: saved, context: context)
+    #expect(saved.macros == estimatedMacros && saved.macrosSource == .estimated)
+  }
+
+  @Test func changingAnEstimatedNumberByHandMakesTheNumbersManual() async throws {
+    var draft = draft(lines: ["6 large eggs"])
+    let (ai, _, _) = service([goodAnswer])
+    draft.apply(await RecipeMacroEstimates.estimate(draft.estimateInput, using: ai))
+    draft.protein = "25"
+    let saved = try RecipeSaver.save(draft, into: nil, context: context)
+    #expect(saved.macros.protein == 25)
+    #expect(saved.macrosSource == .manual)
+  }
+
+  @Test func closingTheEditorWithoutSavingLeavesNothingBehind() async throws {
+    let saved = shakshuka(in: context)
+    var draft = RecipeDraft(saved)
+    let (offline, _, _) = service([.offline])
+    draft.apply(await RecipeMacroEstimates.estimate(draft.estimateInput, using: offline))
+    #expect(draft.estimateOnSave)
+    #expect(try jobs().isEmpty)
+    #expect(!saved.macrosPending && saved.macros == .none)
+  }
+
+  @Test func withTheAIOutOfReachSavingQueuesTheEstimateForTheSavedIngredients() async throws {
+    var draft = draft(lines: ["3 eggs", "1 tbsp butter"])
+    let (ai, transport, _) = service([.offline, goodAnswer], onDevice: true)
+    let outcome = await RecipeMacroEstimates.estimate(draft.estimateInput, using: ai)
+    draft.apply(outcome)
+    #expect(outcome == .queued)
+    #expect(draft.typedMacros == .none)
+
+    let saved = try RecipeSaver.save(draft, into: nil, context: context)
+    #expect(try jobs().isEmpty)
+    #expect(RecipeMacroEstimates.queueAfterSave(of: draft, saved: saved, in: context))
+    #expect(saved.macrosPending && saved.macros == .none)
+    #expect(try jobs().count == 1)
+
+    await AIJobQueue.drain(in: context, using: ai.estimator)
+    #expect(saved.macros == estimatedMacros && saved.macrosSource == .estimated)
+    #expect(body(transport.requests.last).contains("- 3 eggs\\n- 1 tbsp butter"))
+  }
+
+  @Test func numbersTypedAfterAQueuedAskStandInForTheEstimate() async throws {
+    var draft = draft(lines: ["3 eggs"])
+    let (ai, _, _) = service([.offline])
+    draft.apply(await RecipeMacroEstimates.estimate(draft.estimateInput, using: ai))
+    draft.calories = "400"
+    let saved = try RecipeSaver.save(draft, into: nil, context: context)
+    #expect(!RecipeMacroEstimates.queueAfterSave(of: draft, saved: saved, in: context))
+    #expect(!saved.macrosPending)
+    #expect(saved.macrosSource == .manual)
+    #expect(try jobs().isEmpty)
+  }
+
+  @Test func itNeedsAnIngredientToEstimateFrom() async throws {
+    var draft = draft(lines: [])
+    draft.ingredients = [.heading("Sauce"), .line("   ")]
+    #expect(draft.estimateInput == nil)
+    let (ai, transport, _) = service([goodAnswer])
+    #expect(
+      await RecipeMacroEstimates.estimate(draft.estimateInput, using: ai) == .needsIngredients)
+    #expect(transport.requests.isEmpty)
+  }
+
+  @Test func aBadAnswerOrAnEmptyOneLeavesTheDraftAsItWas() async throws {
+    var draft = draft(lines: ["3 eggs"])
+    draft.calories = "123"
+    let before = draft
+    let empty = #"{"servings":null,"calories":null,"protein":null,"carbs":null,"fat":null}"#
+    let (ai, _, _) = service([badAnswer, .status(200, answer(empty))])
+    for _ in 0..<2 {
+      let outcome = await RecipeMacroEstimates.estimate(draft.estimateInput, using: ai)
+      #expect(outcome == .failed)
+      draft.apply(outcome)
+    }
+    #expect(draft == before)
+  }
+
+  @Test func theAskIsHeldToTheWebsLimits() {
+    var draft = RecipeDraft()
+    draft.title = "  Eggs  "
+    draft.servings = "5000"
+    draft.setIngredientText(draft.ingredients[0].id, String(repeating: "z", count: 1500))
+    let input = draft.estimateInput
+    #expect(input?.title == "Eggs")
+    #expect(input?.servings == nil)
+    #expect(input?.ingredients.first?.count == RecipeLimits.line)
+  }
+
+  /// A new recipe's kept draft carries the estimate and the queued ask through a relaunch, and
+  /// one kept by 0.4.x, before either existed, still reads.
+  @Test func aKeptDraftKeepsTheEstimateAndOldOnesStillRead() throws {
+    var draft = draft(lines: ["3 eggs"])
+    draft.fill(withEstimate: estimatedMacros)
+    draft.estimateOnSave = true
+    let back = try JSONDecoder().decode(
+      KeptDraft.self, from: JSONEncoder().encode(KeptDraft(draft))
+    ).draft
+    #expect(back.estimatedMacros == estimatedMacros && back.estimateOnSave)
+
+    var object = try #require(
+      try JSONSerialization.jsonObject(with: JSONEncoder().encode(KeptDraft(draft)))
+        as? [String: Any])
+    object["estimatedMacros"] = nil
+    object["estimateOnSave"] = nil
+    let old = try JSONDecoder().decode(
+      KeptDraft.self, from: JSONSerialization.data(withJSONObject: object))
+    #expect(old.draft.estimatedMacros == nil && !old.draft.estimateOnSave)
+    #expect(old.draft.typedMacros == estimatedMacros)
+  }
+
+  @Test func theEditorRendersItsEstimateStatesInBothAppearances() throws {
+    let container = try CauldronStore.container(.inMemory)
+    var queued = RecipeDraft()
+    queued.estimateOnSave = true
+    var estimated = RecipeDraft()
+    estimated.fill(withEstimate: estimatedMacros)
+    let cases: [(RecipeDraft, Bool, CopyString?)] = [
+      (RecipeDraft(), false, nil), (RecipeDraft(), true, nil), (queued, false, nil),
+      (estimated, false, nil), (RecipeDraft(), false, Copy.editor.divineFailed),
+    ]
+    for ai in [RecipeAIService.offline(key: "abc"), .offline()] {
+      for (draft, estimating, message) in cases {
+        for scheme in [ColorScheme.light, .dark] {
+          let view = RecipeEditorForm(
+            draft: .constant(draft), recipe: nil, errors: nil, couldntSave: false,
+            estimating: estimating, estimateMessage: message
+          )
+          .environment(ai)
+          .modelContainer(container)
+          .environment(\.colorScheme, scheme)
+          .frame(width: 390, height: 900)
+          #expect(ImageRenderer(content: view).cgImage != nil)
+        }
+      }
+    }
   }
 }
