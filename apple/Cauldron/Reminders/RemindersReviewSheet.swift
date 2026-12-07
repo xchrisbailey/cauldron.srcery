@@ -71,8 +71,12 @@ struct RemindersReviewSheet: View {
     }
   }
 
+  private var isSubmitLocked: Bool {
+    model.isSubmitting || submitTask != nil
+  }
+
   private var ctaDisabled: Bool {
-    model.selection.selectedCount == 0 || model.isSubmitting || activeList == nil
+    model.selection.selectedCount == 0 || isSubmitLocked || activeList == nil
   }
 
   private var ctaTitle: String {
@@ -106,14 +110,14 @@ struct RemindersReviewSheet: View {
               Image(systemName: "xmark")
             }
           }
-          .disabled(model.isSubmitting)
+          .disabled(isSubmitLocked)
         }
       }
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       bottomBar
     }
-    .interactiveDismissDisabled(model.isSubmitting)
+    .interactiveDismissDisabled(isSubmitLocked)
     #if os(macOS)
       .frame(minWidth: 460, idealWidth: 520, minHeight: 540, idealHeight: 680)
     #endif
@@ -135,6 +139,7 @@ struct RemindersReviewSheet: View {
       }
       .pickerStyle(.segmented)
       .labelsHidden()
+      .disabled(isSubmitLocked)
       selectionBar
     }
     .padding(.horizontal, Space.s4)
@@ -163,7 +168,7 @@ struct RemindersReviewSheet: View {
     RemindersTargetListMenu(
       service: service,
       activeList: activeList,
-      isDisabled: model.isSubmitting,
+      isDisabled: isSubmitLocked,
       singleLine: singleLine
     ) { listID, title in
       model.selectOneOffList(listID, title: title)
@@ -203,7 +208,7 @@ struct RemindersReviewSheet: View {
         .contentShape(.rect)
       }
       .buttonStyle(.plain)
-      .disabled(model.selection.totalCount == 0 || model.isSubmitting)
+      .disabled(model.selection.totalCount == 0 || isSubmitLocked)
     }
   }
 
@@ -223,7 +228,7 @@ struct RemindersReviewSheet: View {
               RemindersIngredientRowLabel(preview: preview)
             }
             .tint(Brand.Colors.primary)
-            .disabled(model.isSubmitting)
+            .disabled(isSubmitLocked)
           }
         } header: {
           if let heading = section.heading {
@@ -258,7 +263,7 @@ struct RemindersReviewSheet: View {
         }
         Button(action: submit) {
           HStack(spacing: Space.s2) {
-            if model.isSubmitting {
+            if isSubmitLocked {
               ProgressView()
                 .controlSize(.small)
                 .tint(Brand.Colors.onPrimary)
@@ -277,12 +282,12 @@ struct RemindersReviewSheet: View {
   }
 
   private func cancel() {
-    guard !model.isSubmitting else { return }
+    guard !isSubmitLocked else { return }
     dismiss()
   }
 
   private func submit() {
-    guard submitTask == nil, !model.isSubmitting else { return }
+    guard !isSubmitLocked else { return }
     submitTask = Task {
       defer { submitTask = nil }
       if let sent = await model.submit(using: service) {

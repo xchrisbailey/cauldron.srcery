@@ -17,7 +17,6 @@ struct RemindersTargetListPopover: View {
       .frame(maxHeight: 360)
     }
     .frame(minWidth: 220, maxWidth: 340, alignment: .leading)
-    .background(Brand.Colors.bgSurface)
     .presentationCompactAdaptation(.popover)
   }
 
@@ -56,6 +55,7 @@ struct RemindersTargetListPopover: View {
         HStack(spacing: Space.s2) {
           Image(systemName: "list.bullet")
             .foregroundStyle(Brand.Colors.textMuted)
+            .accessibilityHidden(true)
           Text(verbatim: list.title)
             .bedrockType(.body)
             .foregroundStyle(Brand.Colors.text)
@@ -63,6 +63,7 @@ struct RemindersTargetListPopover: View {
           if list.id == activeList?.id {
             Image(systemName: "checkmark")
               .foregroundStyle(Brand.Colors.primaryText)
+              .accessibilityHidden(true)
           }
         }
         .padding(.horizontal, Space.s2)

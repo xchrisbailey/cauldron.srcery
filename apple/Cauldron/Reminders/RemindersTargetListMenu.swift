@@ -42,6 +42,7 @@ struct RemindersTargetListMenu: View {
         }
       } else {
         pillLabel(interactive: false)
+          .accessibilityElement(children: .ignore)
       }
     }
     .accessibilityLabel(Text(verbatim: Copy.reminders.sheet.listAccessibilityLabel.text))
@@ -52,6 +53,7 @@ struct RemindersTargetListMenu: View {
     HStack(spacing: Space.s2) {
       Image(systemName: "list.bullet")
         .foregroundStyle(Brand.Colors.textMuted)
+        .accessibilityHidden(true)
       Text(verbatim: displayTitle)
         .bedrockType(.callout)
         .lineLimit(singleLine ? 1 : nil)
@@ -60,6 +62,7 @@ struct RemindersTargetListMenu: View {
         Image(systemName: "chevron.down")
           .bedrockType(.caption)
           .foregroundStyle(Brand.Colors.textMuted)
+          .accessibilityHidden(true)
       }
     }
     .foregroundStyle(interactive ? Brand.Colors.text : Brand.Colors.textMuted)
