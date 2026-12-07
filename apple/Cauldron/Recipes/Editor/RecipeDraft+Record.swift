@@ -17,6 +17,8 @@ extension RecipeDraft {
     protein = Self.text(macros.protein)
     carbs = Self.text(macros.carbs)
     fat = Self.text(macros.fat)
+    // Read back from the fields, so what Save compares is what the cook sees.
+    storedMacros = typedMacros
     sourceURL = recipe.sourceURL ?? ""
     notes = recipe.notes ?? ""
     tags = (recipe.tags ?? []).map(\.name).sorted()

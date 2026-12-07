@@ -9,7 +9,8 @@ import SwiftData
 //
 // Nothing may read or write these. They exist only so the store keeps opening and syncing
 // exactly as before, and so the data stays in iCloud for a later app to export. Don't add to
-// them, rename them or give them behaviour.
+// them, rename them or give them behaviour. `AIJobRecord` came back into use for recipe macro
+// estimates (decision 40) and lives in `Data/AIJobRecord.swift`; its diary half stays retired.
 
 /// Was an entry on the week plan.
 @Model
@@ -195,23 +196,6 @@ final class TargetsRecord {
   var checkedInOnKey: String?
   var createdAt: Date = Date.now
   var updatedAt: Date = Date.now
-
-  init() {}
-}
-
-/// Was a macro estimate waiting for the cloud model.
-@Model
-final class AIJobRecord {
-  var id: UUID = UUID()
-  var kindRaw: String = "recipeMacros"
-  var statusRaw: String = "waiting"
-  var input: String?
-  var attempts: Int = 0
-  var lastError: String?
-  var createdAt: Date = Date.now
-  var updatedAt: Date = Date.now
-  var recipe: RecipeRecord?
-  var diaryEntry: DiaryEntryRecord?
 
   init() {}
 }

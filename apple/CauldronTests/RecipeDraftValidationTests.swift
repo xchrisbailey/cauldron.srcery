@@ -61,13 +61,24 @@ struct RecipeDraftValidationTests {
     #expect(message(.servings, in: draft) != nil)
   }
 
-  /// The macro fields aren't shown any more (#279), so what they hold never blocks a save.
-  @Test func theMacroFieldsAreNotValidated() {
+  /// The macro fields are shown again (decision 40), so what they hold is checked like any
+  /// other number: whole calories, and grams within the web's limits.
+  @Test func theMacroFieldsAreHeldToTheirLimits() {
     var draft = valid()
     draft.calories = "310.5"
-    draft.protein = "2001"
+    #expect(message(.calories, in: draft) == "Use a whole number from 0 to 20000.")
+    draft.calories = String(RecipeLimits.calories + 1)
+    #expect(message(.calories, in: draft) == "Use a whole number from 0 to 20000.")
+    draft.calories = "310"
+    draft.protein = String(RecipeLimits.grams + 1)
+    #expect(message(.protein, in: draft) != nil)
+    draft.protein = "12.5"
     draft.carbs = "abc"
+    #expect(message(.carbs, in: draft) != nil)
+    draft.carbs = ""
     draft.fat = "-1"
+    #expect(message(.fat, in: draft) != nil)
+    draft.fat = "0"
     #expect(draft.validate().isEmpty)
   }
 

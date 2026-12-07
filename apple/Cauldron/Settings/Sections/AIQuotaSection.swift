@@ -1,6 +1,7 @@
 import Bedrock
 import CauldronImports
 import CauldronKit
+import SwiftData
 import SwiftUI
 
 /// Settings' section for the AI: which provider, its key and model, and a line that says how
@@ -8,6 +9,7 @@ import SwiftUI
 /// as an alert.
 struct AIQuotaSection: View {
   @Environment(RecipeAIService.self) private var ai
+  @Environment(\.modelContext) private var context
   @State private var draft = ""
   @State private var helping: AIProvider?
 
@@ -19,7 +21,8 @@ struct AIQuotaSection: View {
           set: { provider in
             // The key being typed belongs to the provider it was typed for.
             draft = ""
-            ai.select(provider)
+            // Estimates that waited on the last provider may run on this one.
+            AIQueueRunner.switchProvider(to: provider, in: context, ai: ai)
           })
       ) {
         ForEach(AIProvider.allCases, id: \.self) { provider in
@@ -73,7 +76,8 @@ struct AIQuotaSection: View {
           .listRowBackground(Brand.Colors.bgSurface)
       }
       Button {
-        guard ai.saveKey(draft) else { return }
+        // Whatever was waiting for a key runs once it is saved.
+        guard AIQueueRunner.saveKey(draft, in: context, ai: ai) != nil else { return }
         draft = ""
       } label: {
         Text(verbatim: Copy.settings.ai.saveKey.text)

@@ -40,9 +40,13 @@ public struct RecipeDraft: Equatable {
     didSet { if fat != oldValue { review.remove(.macros) } }
   }
   /// What the imported page published: Save marks those numbers as the page's for as long as
-  /// the fields still hold them. The macro fields aren't shown any more (#279); they carry a
-  /// recipe's stored numbers through an edit unchanged.
+  /// the fields still hold them.
   public var pageMacros: Macros?
+  /// The saved recipe's numbers as the fields showed them when the editor opened. While the
+  /// fields still hold them, Save leaves the recipe's macros and their source as they are by
+  /// then, which may be an estimate that landed while the editor was open. Nil for a new
+  /// recipe. Never kept with a draft: only an edit has one, and an edit isn't kept.
+  public var storedMacros: Macros?
   public var sourceURL = "" {
     didSet { if sourceURL != oldValue { review.remove(.sourceUrl) } }
   }

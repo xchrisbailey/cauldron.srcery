@@ -156,7 +156,8 @@ public final class RecipeAIService {
   // MARK: The provider
 
   /// Switches to `provider`: reads its key and clears whatever the last provider left in the
-  /// status, as saving a key does.
+  /// status, as saving a key does. The caller runs the queue, since waiting estimates may be
+  /// able to run now.
   public func select(_ provider: AIProvider) {
     guard provider != self.provider else { return }
     self.provider = provider
@@ -221,6 +222,10 @@ public final class RecipeAIService {
   public var extractor: any RecipeExtracting {
     FallbackExtractor(primary: watched, onDevice: onDevice)
   }
+
+  /// The chosen provider alone, for the macro estimate queue. Estimates never fall back to the
+  /// on-device model (decision 40).
+  public var estimator: any RecipeAI { watched }
 
   private var watched: Watched {
     Watched(base: clients[provider] ?? NoRecipeAI(), provider: provider, service: self)

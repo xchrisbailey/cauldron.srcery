@@ -140,6 +140,59 @@ struct DataModelTests {
     #expect(entry.recipe == nil)
   }
 
+  /// The queue's record came back into use (decision 40) exactly as 0.4.x kept it registered:
+  /// the same fields, types, defaults and relationships, so the schema doesn't change and no
+  /// CloudKit deploy is needed.
+  @Test func theJobRecordKeepsItsSchemaFieldForField() throws {
+    let entity = try #require(CauldronStore.schema.entities.first { $0.name == "AIJobRecord" })
+    let attributes = Dictionary(
+      uniqueKeysWithValues: entity.attributes.map {
+        ($0.name, "\($0.valueType)|\($0.isOptional)")
+      })
+    #expect(
+      attributes == [
+        "id": "UUID|false", "kindRaw": "String|false", "statusRaw": "String|false",
+        "input": "Optional<String>|true", "attempts": "Int|false",
+        "lastError": "Optional<String>|true", "createdAt": "Date|false",
+        "updatedAt": "Date|false",
+      ])
+    let relationships = Dictionary(
+      uniqueKeysWithValues: entity.relationships.map { ($0.name, $0.destination) })
+    #expect(relationships == ["recipe": "RecipeRecord", "diaryEntry": "DiaryEntryRecord"])
+    let recipeJobs = try #require(
+      CauldronStore.schema.entities.first { $0.name == "RecipeRecord" }?.relationships
+        .first { $0.name == "aiJobs" })
+    #expect(recipeJobs.destination == "AIJobRecord" && recipeJobs.deleteRule == .cascade)
+    let entryJobs = try #require(
+      CauldronStore.schema.entities.first { $0.name == "DiaryEntryRecord" }?.relationships
+        .first { $0.name == "aiJobs" })
+    #expect(entryJobs.destination == "AIJobRecord" && entryJobs.deleteRule == .cascade)
+
+    let job = AIJobRecord()
+    #expect(job.kindRaw == "recipeMacros" && job.statusRaw == "waiting" && job.attempts == 0)
+    #expect(job.input == nil && job.lastError == nil)
+  }
+
+  /// A meal estimate the retired Tracker left reads back as one, and a kind from a newer build
+  /// reads as none, so neither is ever taken for a recipe's job.
+  @Test func everyStoredJobKindReadsAsItself() throws {
+    let context = try context()
+    for raw in ["recipeMacros", "mealEstimate", "somethingNewer"] {
+      let job = AIJobRecord()
+      job.kindRaw = raw
+      job.input = raw
+      context.insert(job)
+    }
+    try context.save()
+    let kinds = Dictionary(
+      uniqueKeysWithValues: try context.fetch(FetchDescriptor<AIJobRecord>()).map {
+        ($0.input ?? "", $0.kind)
+      })
+    #expect(kinds["recipeMacros"] == .recipeMacros)
+    #expect(kinds["mealEstimate"] == .mealEstimate)
+    #expect(kinds["somethingNewer"] == .some(nil))
+  }
+
   @Test func theStoreHasItsOwnFolderAndNeverTheSharedDefault() throws {
     let url = try CauldronStore.storeURL()
     #expect(url.lastPathComponent == "Cauldron.store")
