@@ -361,7 +361,8 @@ struct CopyWordingTests {
     #expect(Copy.settings.wording.magicWords == .plain("Magic words"))
     #expect(
       Copy.settings.wording.magicWordsNote
-        == .plain("Swap everyday words for spellbook ones: Conjure, Distill, Brew, Banish."))
+        == .plain("Swap everyday words for spellbook ones: Conjure, Distill, Brew, Divine, Banish.")
+    )
     #expect(Copy.settings.appearance.light.text == "Light")
     #expect(Copy.settings.appearance.dark.text == "Dark")
     #expect(Copy.settings.appearance.system.text == "Follow system")

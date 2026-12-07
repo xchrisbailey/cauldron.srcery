@@ -4,9 +4,9 @@ import CauldronKit
 import SwiftData
 import SwiftUI
 
-/// Settings' section for the AI: which provider, its key and model, and a line that says how
-/// things stand. A missing or refused key and a spent quota show here as a line that stays, never
-/// as an alert.
+/// Settings' section for the AI: which provider, its key and model, a line that says how things
+/// stand, how many macro estimates wait, and the estimate for every recipe without macros. A
+/// missing or refused key and a spent quota show here as a line that stays, never as an alert.
 struct AIQuotaSection: View {
   @Environment(RecipeAIService.self) private var ai
   @Environment(\.modelContext) private var context
@@ -46,6 +46,7 @@ struct AIQuotaSection: View {
             .listRowBackground(Brand.Colors.bgSurface)
         }
       #endif
+      AIEstimateRows(ai: ai)
       SecureField(
         text: $draft,
         prompt: Text(
@@ -110,6 +111,44 @@ struct AIQuotaSection: View {
     .sheet(item: $helping) { provider in
       AIKeyHelpSheet(provider: provider)
     }
+  }
+}
+
+/// How many macro estimates wait, and the estimate for every recipe without macros. A view of
+/// its own so typing a key doesn't count the recipes again.
+private struct AIEstimateRows: View {
+  let ai: RecipeAIService
+  @Environment(\.modelContext) private var context
+  @Environment(\.wording) private var wording
+  @Query(AIJobQueue.waitingJobs()) private var waitingJobs: [AIJobRecord]
+  @Query private var recipes: [RecipeRecord]
+
+  var body: some View {
+    let missing = recipes.count(where: RecipeMacroEstimates.isMissingMacros)
+    if !waitingJobs.isEmpty {
+      Text(verbatim: Copy.settings.ai.waiting(waitingJobs.count).text)
+        .bedrockType(.callout)
+        .foregroundStyle(Brand.Colors.textMuted)
+        .listRowBackground(Brand.Colors.bgSurface)
+    }
+    if missing > 0 {
+      Button(action: estimateAll) {
+        Text(verbatim: Copy.settings.ai.estimateMissing(missing).text(wording))
+          .bedrockType(.body)
+      }
+      .listRowBackground(Brand.Colors.bgSurface)
+    } else if !recipes.isEmpty, RecipeMacroEstimates.everyRecipeHasMacros(recipes) {
+      Text(verbatim: Copy.settings.ai.nothingMissing.text)
+        .bedrockType(.callout)
+        .foregroundStyle(Brand.Colors.textMuted)
+        .listRowBackground(Brand.Colors.bgSurface)
+    }
+  }
+
+  private func estimateAll() {
+    // Queued in one save before the drain, so the waiting line counts them at once.
+    guard RecipeMacroEstimates.requestAllMissing(in: context) > 0 else { return }
+    AIQueueRunner.start(in: context, using: ai.estimator)
   }
 }
 

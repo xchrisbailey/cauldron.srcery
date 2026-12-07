@@ -186,6 +186,87 @@ struct RecipeEstimateTests {
     #expect(AIQueueRunner.saveKey("abc", in: context, ai: ai) == nil)
   }
 
+  // MARK: Settings
+
+  @Test func settingsEstimatesEveryRecipeWithNoMacrosAndNothingWaiting() async throws {
+    let plain = shakshuka(in: context)
+    let typed = shakshuka(in: context)
+    typed.macros = Macros(calories: 500, protein: nil, carbs: nil, fat: nil)
+    typed.macrosSource = .manual
+    let empty = shakshuka(in: context, lines: [])
+    let banished = shakshuka(in: context)
+    banished.deletedAt = .now
+    let waiting = shakshuka(in: context)
+    AIJobQueue.enqueueMacros(for: waiting, in: context)
+    let gaveUp = shakshuka(in: context)
+    AIJobQueue.enqueueMacros(for: gaveUp, in: context)
+    gaveUp.aiJobs?.first?.status = .failed
+    gaveUp.macrosPending = false
+    try context.save()
+    #expect(!RecipeMacroEstimates.everyRecipeHasMacros([plain, typed, empty, banished, waiting]))
+
+    #expect(RecipeMacroEstimates.requestAllMissing(in: context) == 1)
+    #expect(plain.macrosPending)
+    #expect(AIJobQueue.macroJobs(of: plain).count == 1)
+    #expect(AIJobQueue.macroJobs(of: waiting).count == 1)
+    #expect(AIJobQueue.macroJobs(of: gaveUp).map(\.status) == [.failed])
+    for recipe in [typed, empty, banished] { #expect(recipe.aiJobs?.isEmpty ?? true) }
+    #expect(AIJobQueue.waitingCount(in: context) == 2)
+    // Asking again queues nothing more.
+    #expect(RecipeMacroEstimates.requestAllMissing(in: context) == 0)
+
+    let (ai, _, _) = service([goodAnswer, goodAnswer])
+    #expect(await AIQueueRunner.start(in: context, using: ai.estimator).value == 2)
+    #expect(plain.macros == estimatedMacros && plain.macrosSource == .estimated)
+    #expect(typed.macros.calories == 500 && typed.macrosSource == .manual)
+    #expect(gaveUp.macros == .none && RecipeMacroEstimates.state(of: gaveUp) == .failed)
+    #expect(AIJobQueue.waitingCount(in: context) == 0)
+    #expect(!RecipeMacroEstimates.everyRecipeHasMacros([plain, gaveUp]))
+    #expect(RecipeMacroEstimates.everyRecipeHasMacros([plain, typed, empty, banished, waiting]))
+  }
+
+  /// The waiting line reads the same jobs the queue runs: recipe estimates that haven't given
+  /// up. The retired Tracker's meal estimates are never counted, whatever their state.
+  @Test func settingsCountsOnlyWaitingRecipeEstimates() throws {
+    let recipe = shakshuka(in: context)
+    AIJobQueue.enqueueMacros(for: recipe, in: context)
+    let failed = shakshuka(in: context)
+    AIJobQueue.enqueueMacros(for: failed, in: context)
+    failed.aiJobs?.first?.status = .failed
+    for status in AIJobStatus.allCases {
+      let meal = AIJobRecord(kind: .mealEstimate)
+      meal.status = status
+      context.insert(meal)
+    }
+    let unknown = AIJobRecord()
+    unknown.kindRaw = "somethingNewer"
+    context.insert(unknown)
+    try context.save()
+
+    let waiting = try context.fetch(AIJobQueue.waitingJobs())
+    #expect(waiting.map(\.recipe?.id) == [recipe.id])
+    #expect(AIJobQueue.waitingCount(in: context) == 1)
+  }
+
+  @Test func theSettingsSectionRendersWithEstimatesWaitingAndMissing() throws {
+    _ = shakshuka(in: context)
+    let waiting = shakshuka(in: context)
+    AIJobQueue.enqueueMacros(for: waiting, in: context)
+    context.insert(AIJobRecord(kind: .mealEstimate))
+    try context.save()
+    for wording in Wording.allCases {
+      for scheme in [ColorScheme.light, .dark] {
+        let view = Form { AIQuotaSection() }
+          .environment(RecipeAIService.offline(key: "abc"))
+          .environment(\.wording, wording)
+          .environment(\.colorScheme, scheme)
+          .modelContainer(container)
+          .frame(width: 390, height: 900)
+        #expect(ImageRenderer(content: view).cgImage != nil)
+      }
+    }
+  }
+
   @Test func theAppDrainRunsWhatWaitedOnceTheNetworkIsBack() async throws {
     // What the app runs when it comes forward and when the network returns.
     let recipe = shakshuka(in: context)

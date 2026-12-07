@@ -57,9 +57,9 @@ enum AIJobQueue {
     (recipe.aiJobs ?? []).filter { $0.kind == .recipeMacros }
   }
 
-  /// Recipe estimates that haven't given up, oldest first. The kind is in the predicate, so a
-  /// retired job is never even loaded.
-  private static func waitingJobs() -> FetchDescriptor<AIJobRecord> {
+  /// Recipe estimates that haven't given up, oldest first: what the queue runs and Settings
+  /// counts. The kind is in the predicate, so a retired job is never even loaded.
+  nonisolated static func waitingJobs() -> FetchDescriptor<AIJobRecord> {
     let kind = AIJobKind.recipeMacros.rawValue
     let failed = AIJobStatus.failed.rawValue
     return FetchDescriptor<AIJobRecord>(
