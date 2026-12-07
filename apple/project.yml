@@ -108,6 +108,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: computer.srcery.cauldron
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSCameraUsageDescription: "Cauldron uses the camera to photograph a dish or a written recipe."
+        INFOPLIST_KEY_NSRemindersFullAccessUsageDescription: "Cauldron uses Reminders so you can choose a list and add ingredients from your recipes."
         # XcodeGen writes these empty on a multiplatform target unless they are set here.
         SUPPORTED_PLATFORMS: "iphoneos iphonesimulator macosx"
         TARGETED_DEVICE_FAMILY: "1,2"

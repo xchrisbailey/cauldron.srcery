@@ -4,7 +4,7 @@ import CauldronKit
 import SwiftUI
 
 /// Settings: appearance, the Magic words switch, the iCloud status, and one section for each feature that adds its own
-/// (export, AI). Those are views of their own in
+/// (reminders, export, AI). Those are views of their own in
 /// `Sections/`, so replacing one doesn't touch this file.
 struct SettingsView: View {
   @AppStorage(AppearanceChoice.storageKey) private var appearance = AppearanceChoice.standard
@@ -58,6 +58,7 @@ struct SettingsView: View {
             .bedrockType(.caption)
         }
 
+        RemindersSection()
         ExportSection()
         AIQuotaSection()
       }

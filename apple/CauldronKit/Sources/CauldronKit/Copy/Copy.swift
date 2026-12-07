@@ -36,6 +36,7 @@ public enum Copy {
   public static let macMenu = catalogue.macMenu
   public static let importNative = catalogue.importNative
   public static let libraryNative = catalogue.libraryNative
+  public static let reminders = catalogue.reminders
   public static let display = Display()
 
   /// Small product-visible formatters that keep punctuation and spacing out of views.
@@ -112,6 +113,7 @@ public enum Copy {
     public let macMenu = MacMenu()
     public let importNative = ImportNative()
     public let libraryNative = LibraryNative()
+    public let reminders = Reminders()
 
     public init() {}
   }

@@ -31,7 +31,7 @@ private let catalogue: Walk = {
 /// Sections that exist only in the native app, so the TypeScript reference has no copy of them.
 private let nativeOnlyPrefixes = [
   "settings.", "export.", "recipeEditor.", "brewMode.", "macMenu.", "importNative.",
-  "libraryNative.",
+  "libraryNative.", "reminders.",
 ]
 
 private func isNativeOnly(_ path: String) -> Bool {
@@ -77,6 +77,15 @@ struct CopyTests {
     let settings = catalogue.strings.filter { $0.key.hasPrefix("settings.") }
     #expect(settings.count > 8)
     #expect(settings.values.allSatisfy { $0.tone == .plain })
+  }
+
+  @Test func remindersIsNativeOnlyAndPlain() {
+    let reminders = catalogue.strings.filter { $0.key.hasPrefix("reminders.") }
+    #expect(reminders.count == 11)
+    #expect(reminders.values.allSatisfy { $0.tone == .plain })
+    let missing = Copy.reminders.settings.missingList("Groceries")
+    #expect(missing.tone == .plain)
+    #expect(missing.text == "Groceries isn't available in Reminders anymore. Choose another list.")
   }
 
   @Test func closeMatchCopyIsNativeOnlyAndPlain() {
@@ -273,6 +282,7 @@ struct CopyWordingTests {
       all["ai.waiting(\(count))"] = settings.waiting(count)
     }
     all["importNative.estimatedMacros"] = Copy.importNative.estimatedMacros("420 kcal")
+    all["reminders.settings.missingList"] = Copy.reminders.settings.missingList("Groceries")
     return all
   }
 

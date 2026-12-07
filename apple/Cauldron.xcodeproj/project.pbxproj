@@ -338,7 +338,7 @@
 			fileSystemSynchronizedGroups = (
 				FD0D1AFAAA0B04AEEBBA2A21 /* Cauldron */,
 				CECD1D2A1D6F0C2A397593F7 /* ShareSheet */,
-				772BB1DCA60483B50D6459FF /* Shared */,
+				667BABEF98556BB64AE8CA91 /* Shared */,
 			);
 			name = Cauldron;
 			packageProductDependencies = (
@@ -412,7 +412,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				B955E7B52B381F82754A1563 /* CauldronWidgets */,
-				667BABEF98556BB64AE8CA91 /* Shared */,
+				772BB1DCA60483B50D6459FF /* Shared */,
 			);
 			name = CauldronWidgets;
 			packageProductDependencies = (
@@ -749,6 +749,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.food-and-drink";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Cauldron uses the camera to photograph a dish or a written recipe.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Cauldron uses Reminders so you can choose a list and add ingredients from your recipes.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -813,6 +814,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.food-and-drink";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Cauldron uses the camera to photograph a dish or a written recipe.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Cauldron uses Reminders so you can choose a list and add ingredients from your recipes.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
