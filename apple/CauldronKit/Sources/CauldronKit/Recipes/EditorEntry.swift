@@ -35,6 +35,24 @@ extension UnitCode {
   public var editorLabel: String { abbreviation ?? singular }
 }
 
+/// A number as typed, trimmed, with a decimal comma read as the point: a decimal pad in some
+/// regions types "12,5". Only a single comma in a number with no point is taken that way. Nil
+/// for anything with more commas or both marks ("1,2,3", "1.000,5", "1,000.5"): those read as
+/// thousands separators, which no field accepts, so they are refused rather than misread.
+public func decimalPointText(_ text: String) -> String? {
+  let typed = text.jsTrimmed()
+  let commas = typed.filter { $0 == "," }.count
+  if commas == 0 { return typed }
+  guard commas == 1, !typed.contains(".") else { return nil }
+  return typed.replacingOccurrences(of: ",", with: ".")
+}
+
+/// A number typed into an editor field, with a decimal point or comma (`decimalPointText`). Nil
+/// for blank text or anything that isn't a number.
+public func typedNumber(_ text: String) -> Double? {
+  decimalPointText(text).flatMap { Double($0) }
+}
+
 /// What a step's timer field says after a change.
 public enum StepTimerEntry: Sendable, Hashable {
   /// Blank, zero or negative: the step has no timer.
@@ -47,12 +65,9 @@ public enum StepTimerEntry: Sendable, Hashable {
 
 /// Reads minutes typed into a step's timer field. A blank or non-positive entry removes the
 /// timer; a number becomes seconds, rounded, and is held to the limit (`StepRows.tsx`). A comma
-/// stands in for the decimal point, as a keyboard in some regions types it.
+/// stands in for the decimal point, as a keyboard in some regions types it (`decimalPointText`).
 public func readStepTimerEntry(minutes text: String) -> StepTimerEntry {
-  var typed = text.jsTrimmed()
-  if typed.filter({ $0 == "," }).count == 1, !typed.contains(".") {
-    typed = typed.replacingOccurrences(of: ",", with: ".")
-  }
+  guard let typed = decimalPointText(text) else { return .unchanged }
   let value = jsNumber(typed)
   if typed.isEmpty || value <= 0 { return .clear }
   guard value.isFinite else { return .unchanged }

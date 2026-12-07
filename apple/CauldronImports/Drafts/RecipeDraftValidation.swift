@@ -147,21 +147,22 @@ extension RecipeDraft {
     case invalid
   }
 
-  /// A whole number in `range`, nil when blank, invalid when anything else.
+  /// A whole number in `range`, nil when blank, invalid when anything else. Read as Save reads
+  /// it, with a decimal comma as well as a point (`typedNumber`).
   public static func whole(_ text: String, in range: ClosedRange<Int>) -> Reading<Int> {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if text.isEmpty { return .blank }
-    guard let number = Double(text), number.isFinite, number == number.rounded(),
+    guard let number = typedNumber(text), number.isFinite, number == number.rounded(),
       let whole = Int(exactly: number), range.contains(whole)
     else { return .invalid }
     return .value(whole)
   }
 
-  /// A finite number from 0 to the grams limit.
+  /// A finite number from 0 to the grams limit, typed with a decimal point or comma.
   public static func grams(_ text: String) -> Reading<Double> {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if text.isEmpty { return .blank }
-    guard let number = Double(text), number.isFinite,
+    guard let number = typedNumber(text), number.isFinite,
       (0...Double(RecipeLimits.grams)).contains(number)
     else { return .invalid }
     return .value(number)

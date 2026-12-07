@@ -82,6 +82,31 @@ struct RecipeDraftValidationTests {
     #expect(draft.validate().isEmpty)
   }
 
+  /// A decimal pad in a comma region types "12,5". Validation and Save read it the same way.
+  @Test func aDecimalCommaIsAcceptedAndSaved() throws {
+    var draft = valid()
+    draft.protein = "12,5"
+    draft.fat = "12.5"
+    draft.calories = "410,0"
+    #expect(draft.validate().isEmpty)
+    #expect(draft.typedMacros == Macros(calories: 410, protein: 12.5, carbs: nil, fat: 12.5))
+
+    let container = try CauldronStore.container(.inMemory)
+    let recipe = try RecipeSaver.save(
+      draft, into: nil, context: container.mainContext, index: SavedLinksIndex(folder: nil))
+    #expect(recipe.macros == Macros(calories: 410, protein: 12.5, carbs: nil, fat: 12.5))
+  }
+
+  @Test(arguments: ["1,2,3", "1.000,5", "1,000.5", ","])
+  func aNumberWithThousandsSeparatorsIsRejected(typed: String) {
+    var draft = valid()
+    draft.protein = typed
+    draft.servings = typed
+    #expect(message(.protein, in: draft) != nil)
+    #expect(message(.servings, in: draft) != nil)
+    #expect(draft.typedMacros.protein == nil)
+  }
+
   @Test func theSourceLinkIsBlankOrAWebLink() {
     var draft = valid()
     for bad in [

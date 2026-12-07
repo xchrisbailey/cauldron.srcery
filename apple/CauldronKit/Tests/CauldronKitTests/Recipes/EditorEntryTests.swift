@@ -46,6 +46,20 @@ struct EditorEntryTests {
     #expect(readQuantityEntry("1.5") == .value(Quantity(min: 1.5, max: nil)))
   }
 
+  // MARK: Typed numbers
+
+  @Test func aDecimalCommaReadsAsThePoint() {
+    #expect(typedNumber("12,5") == 12.5)
+    #expect(typedNumber(" 12,5 ") == 12.5)
+    #expect(typedNumber("12.5") == 12.5)
+    #expect(typedNumber("410") == 410)
+  }
+
+  @Test(arguments: ["1,2,3", "1.000,5", "1,000.5", ",", "", "abc"])
+  func thousandsSeparatorsAndNonNumbersAreRefused(typed: String) {
+    #expect(typedNumber(typed) == nil)
+  }
+
   // MARK: Timer
 
   @Test func minutesBecomeSecondsRounded() {
@@ -58,6 +72,7 @@ struct EditorEntryTests {
   @Test func aCommaCanStandInForTheDecimalPoint() {
     #expect(readStepTimerEntry(minutes: "1,5") == .set(seconds: 90))
     #expect(readStepTimerEntry(minutes: "1,5,5") == .unchanged)
+    #expect(readStepTimerEntry(minutes: "1.000,5") == .unchanged)
   }
 
   @Test func aBlankZeroOrNegativeEntryRemovesTheTimer() {
