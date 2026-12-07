@@ -196,4 +196,18 @@ extension AISchema {
         description: "Top-level fields you guessed or aren't sure of.")
     ),
   ])
+
+  static let macros = AISchema.object([
+    (
+      "servings",
+      .number(
+        description:
+          "The servings you divided by: the given yield, or your own guess when none was given.",
+        nullable: true)
+    ),
+    ("calories", .number(description: "Kilocalories per serving.", nullable: true)),
+    ("protein", .number(description: "Grams of protein per serving.", nullable: true)),
+    ("carbs", .number(description: "Grams of carbohydrate per serving.", nullable: true)),
+    ("fat", .number(description: "Grams of fat per serving.", nullable: true)),
+  ])
 }

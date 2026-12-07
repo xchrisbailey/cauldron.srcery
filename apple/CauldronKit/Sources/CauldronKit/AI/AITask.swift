@@ -1,19 +1,22 @@
 import Foundation
 
-/// What is asked of a model, with its prompt and the shape of its answer. Every
+/// The two things asked of a model, each with its prompt and the shape of its answer. Every
 /// provider is asked the same way; only the request around it differs.
 public enum AITask: Sendable, Hashable {
   case extract(ExtractInput)
+  case macros(MacroEstimateInput)
 
   public var prompt: AIPrompt {
     switch self {
     case .extract(let input): AIPrompts.extract(input)
+    case .macros(let input): AIPrompts.macros(input)
     }
   }
 
   public var schema: AISchema {
     switch self {
     case .extract: .recipe
+    case .macros: .macros
     }
   }
 
@@ -21,6 +24,7 @@ public enum AITask: Sendable, Hashable {
   public var schemaName: String {
     switch self {
     case .extract: "recipe"
+    case .macros: "macros"
     }
   }
 }
@@ -50,6 +54,10 @@ public struct AIAnswer: Sendable, Hashable {
     return Extraction(
       outcome: recipe.recipe, recipe: recipe.extracted,
       usage: AIUsage(model: model, inputTokens: inputTokens, outputTokens: outputTokens))
+  }
+
+  public func macros() throws(RecipeAIError) -> Macros {
+    try decode(ModelMacros.self).macros
   }
 }
 

@@ -36,6 +36,10 @@ public struct OnDeviceRecipeAI: RecipeAI {
     }
     throw .failed(detail: "on-device model")
   }
+
+  public func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros {
+    throw .unreachable
+  }
 }
 
 /// The recipe as the on-device model is asked for it: the same fields as Gemini's answer, in

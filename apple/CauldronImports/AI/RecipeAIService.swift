@@ -264,11 +264,19 @@ private struct Watched: RecipeAI {
   public func extract(_ input: ExtractInput) async throws(RecipeAIError) -> Extraction {
     try await watch { () async throws(RecipeAIError) in try await base.extract(input) }
   }
+
+  public func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros {
+    try await watch { () async throws(RecipeAIError) in try await base.estimateMacros(input) }
+  }
 }
 
 /// Stands in where a provider has no client, which can't happen: every provider gets one.
 private struct NoRecipeAI: RecipeAI {
   public func extract(_ input: ExtractInput) async throws(RecipeAIError) -> Extraction {
+    throw .unreachable
+  }
+
+  public func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros {
     throw .unreachable
   }
 }

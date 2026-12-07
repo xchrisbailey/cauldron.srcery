@@ -78,6 +78,13 @@ struct AISchemaTests {
     )
   }
 
+  @Test func theMacrosSchemaIsRenderedInFull() throws {
+    #expect(
+      try text(AITask.macros(MacroEstimateInput(title: nil, servings: nil, ingredients: [])).schema)
+        == #"{"additionalProperties":false,"properties":{"calories":{"description":"Kilocalories per serving.","type":["number","null"]},"carbs":{"description":"Grams of carbohydrate per serving.","type":["number","null"]},"fat":{"description":"Grams of fat per serving.","type":["number","null"]},"protein":{"description":"Grams of protein per serving.","type":["number","null"]},"servings":{"description":"The servings you divided by: the given yield, or your own guess when none was given.","type":["number","null"]}},"required":["servings","calories","protein","carbs","fat"],"type":"object"}"#
+    )
+  }
+
   @Test func geminiKeepsItsOwnRendering() throws {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys]

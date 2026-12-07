@@ -91,6 +91,10 @@ private struct DeviceStub: RecipeAI {
   func extract(_ input: ExtractInput) async throws(RecipeAIError) -> Extraction {
     Extraction(outcome: .found, recipe: ExtractedRecipe(title: "From the device"), usage: nil)
   }
+
+  func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros {
+    throw .unreachable
+  }
 }
 
 @MainActor

@@ -235,7 +235,9 @@ struct CopyToneTests {
 /// magic one. No everyday string says a magic word.
 @Suite("Copy wording")
 struct CopyWordingTests {
-  private static let magicWords = ["conjure", "distill", "summon", "brew", "banish", "simmer"]
+  private static let magicWords = [
+    "conjure", "distill", "summon", "brew", "banish", "simmer", "divin",
+  ]
 
   /// The Magic words note names the spellbook words on purpose: it explains the switch, in
   /// both wordings.
@@ -266,6 +268,11 @@ struct CopyWordingTests {
     for code in ImportFailureCode.allCases {
       all["imports.failure(\(code))"] = Copy.imports.failure(code)
     }
+    for count in [1, 12] {
+      all["ai.estimateMissing(\(count))"] = settings.estimateMissing(count)
+      all["ai.waiting(\(count))"] = settings.waiting(count)
+    }
+    all["importNative.estimatedMacros"] = Copy.importNative.estimatedMacros("420 kcal")
     return all
   }
 
@@ -306,6 +313,30 @@ struct CopyWordingTests {
     #expect(magic.contains { $0.contains("Brew") })
     #expect(magic.contains { $0.contains("Banish") })
     #expect(magic.contains { $0.contains("Simmering") })
+    #expect(magic.contains { $0.contains("Divine") })
+  }
+
+  /// Decision 40: estimating a recipe's macros reads "Estimate" by default and "Divine" with
+  /// Magic words on. Its errors read the same in both.
+  @Test func estimatingMacrosHasBothWordingsAndItsErrorsStayEveryday() {
+    #expect(Copy.editor.divineMacros == .voice("Estimate macros", magic: "Divine macros"))
+    #expect(Copy.editor.divining == .voice("Estimating…", magic: "Divining…"))
+    #expect(
+      Copy.settings.ai.estimateMissing(1)
+        == .voice("Estimate macros for 1 recipe", magic: "Divine macros for 1 recipe"))
+    #expect(
+      Copy.settings.ai.estimateMissing(3)
+        == .voice("Estimate macros for 3 recipes", magic: "Divine macros for 3 recipes"))
+    for error in [
+      Copy.editor.divineFailed, Copy.editor.divineNeedsIngredients, Copy.editor.divineUnavailable,
+      Copy.recipeEditor.divineQueued,
+    ] {
+      #expect(error.tone == .plain)
+      #expect(error.text(.magic) == error.text(.everyday))
+    }
+    #expect(Copy.settings.ai.waiting(1) == .plain("1 estimate is waiting."))
+    #expect(Copy.settings.ai.waiting(2) == .plain("2 estimates are waiting."))
+    #expect(Copy.importNative.estimatedMacros("420 kcal") == .plain("420 kcal · estimate"))
   }
 
   @Test func textReadsTheWordingTheCookChose() {

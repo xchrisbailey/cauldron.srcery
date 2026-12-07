@@ -37,6 +37,24 @@ struct AIPromptTests {
     #expect(
       AIPrompts.extract(ExtractInput(text: emoji, kind: .text)).user
         == String(repeating: "a", count: 39_999))
+    let lines = [String(repeating: "a", count: AIPrompts.modelInputMax)]
+    #expect(
+      AIPrompts.macros(MacroEstimateInput(title: nil, servings: nil, ingredients: lines)).user
+        .utf16.count == 40_000)
+  }
+
+  @Test func theMacroPromptListsTheYieldAndTheLines() {
+    let full = AIPrompts.macros(
+      MacroEstimateInput(title: "Dal", servings: 4, ingredients: ["1 cup lentils", "2 tbsp ghee"]))
+    #expect(full.user == "Recipe: Dal\nServings: 4\nIngredients:\n- 1 cup lentils\n- 2 tbsp ghee")
+    #expect(full.system.hasPrefix("You estimate nutrition for home recipes"))
+
+    let bare = AIPrompts.macros(
+      MacroEstimateInput(title: nil, servings: nil, ingredients: ["salt"]))
+    #expect(bare.user == "Servings: not given\nIngredients:\n- salt")
+    let untitled = AIPrompts.macros(
+      MacroEstimateInput(title: "", servings: 2, ingredients: ["salt"]))
+    #expect(untitled.user == "Servings: 2\nIngredients:\n- salt")
   }
 }
 
@@ -92,11 +110,30 @@ struct ModelAnswerTests {
     }
   }
 
-  @Test func everyKeyMustBeThere() {
+  @Test func everyKeyMustBeThereThoughItMayBeNull() throws {
+    #expect(throws: (any Error).self) { try decode(ModelMacros.self, #"{"nope":1}"#) }
+    #expect(throws: (any Error).self) {
+      try decode(ModelMacros.self, #"{"servings":4,"calories":300,"protein":20,"carbs":10}"#)
+    }
+    let unknown = try decode(
+      ModelMacros.self, #"{"servings":null,"calories":null,"protein":null,"carbs":null,"fat":null}"#
+    )
+    #expect(unknown.macros == Macros.none)
     #expect(throws: (any Error).self) {
       try decode(
         ModelRecipe.self,
         #"{"recipe":"found","title":"Dal","ingredients":[],"steps":[],"tags":[],"unsure":[]}"#)
     }
+  }
+
+  @Test func macrosAreRoundedAndBoundedLikeARecipesOwn() throws {
+    let model = try decode(
+      ModelMacros.self, #"{"servings":4,"calories":412.5,"protein":31.26,"carbs":0.24,"fat":null}"#)
+    #expect(model.macros == Macros(calories: 413, protein: 31.5, carbs: 0, fat: nil))
+
+    let wild = ModelMacros(calories: 20_001, protein: -1, carbs: 2000, fat: 2000.3)
+    #expect(wild.macros == Macros(calories: nil, protein: nil, carbs: 2000, fat: nil))
+    let edge = ModelMacros(calories: 20_000, protein: 0.25, carbs: 0.75, fat: .infinity)
+    #expect(edge.macros == Macros(calories: 20_000, protein: 0.5, carbs: 1, fat: nil))
   }
 }

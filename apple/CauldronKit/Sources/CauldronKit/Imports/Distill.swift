@@ -6,7 +6,8 @@ import Foundation
 // (`Copy.imports.failure`).
 //
 // Left to the app, because they need the device or belong to the app's data: fetching the cover
-// photo at `Distilled.imageUrl`, and the duplicate check against the recipes already saved.
+// photo at `Distilled.imageUrl`, estimating macros (`Distilled.macroEstimate` is the queue job's
+// input), and the duplicate check against the recipes already saved.
 
 /// A recipe ready to open in the editor, and what the app does next with it.
 public struct Distilled: Sendable, Hashable {
@@ -22,6 +23,9 @@ public struct Distilled: Sendable, Hashable {
   public var rough: Bool
   /// The cover photo's link, for the app to fetch. The draft's `photoKey` is nil until it has.
   public var imageUrl: String?
+  /// What to queue a macro estimate from. Nil when the source gave macros or there is nothing
+  /// to estimate from. The app flags `macros` as unsure when it applies the estimate.
+  public var macroEstimate: MacroEstimateInput?
 }
 
 extension Distill {
@@ -72,7 +76,8 @@ extension Distill {
       extractor: imported.extractor, raw: imported.raw, usage: imported.usage,
       rough: imported.rough,
       // Whatever route the link took here, the app is only handed one it may fetch.
-      imageUrl: PageText.imageLink(imported.recipe.imageUrl, base: nil))
+      imageUrl: PageText.imageLink(imported.recipe.imageUrl, base: nil),
+      macroEstimate: macroEstimateInput(for: imported.recipe))
   }
 
   // MARK: Deadline

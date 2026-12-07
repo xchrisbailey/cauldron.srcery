@@ -86,6 +86,16 @@ struct OpenAIRequestTests {
     #expect(properties["recipe"]?["enum"] as? [String] == ["found", "missing", "inVideo"])
   }
 
+  @Test func eachTaskNamesItsSchema() throws {
+    func name(_ task: AITask) throws -> String? {
+      let body = try object(AIProvider.openai.request(for: task, model: "m", key: secret).body)
+      return ((body["text"] as? [String: Any])?["format"] as? [String: Any])?["name"] as? String
+    }
+    #expect(try name(sampleTask) == "recipe")
+    #expect(
+      try name(.macros(MacroEstimateInput(title: nil, servings: nil, ingredients: []))) == "macros")
+  }
+
   @Test func aRequestIsTheSameEveryTime() throws {
     let one = try AIProvider.openai.request(for: sampleTask, model: "m", key: secret)
     #expect(one == (try AIProvider.openai.request(for: sampleTask, model: "m", key: secret)))
@@ -132,6 +142,15 @@ struct OpenAIResponseTests {
     let extraction = try answer.extraction(model: "m")
     #expect(extraction.outcome == .found)
     #expect(extraction.recipe.title == "Fried eggs")
+  }
+
+  @Test func aMacrosAnswerSplitAcrossPartsIsJoined() throws {
+    let body = response(parts: [
+      ["type": "output_text", "text": #"{"servings":2,"calories":300,"#],
+      ["type": "output_text", "text": #""protein":20,"carbs":10,"fat":15}"#],
+    ])
+    let answer = try AIProvider.openai.answer(status: 200, body: body)
+    #expect(try answer.macros() == Macros(calories: 300, protein: 20, carbs: 10, fat: 15))
   }
 
   @Test func theMessageIsFoundAfterOtherItemsAndMissingUsageIsZero() throws {
@@ -189,6 +208,8 @@ struct OpenAIResponseTests {
     #expect(throws: RecipeAIError.failed(detail: "bad output")) { try wrong.extraction(model: "m") }
     let prose = try AIProvider.openai.answer(status: 200, body: response(text: "Here you go!"))
     #expect(throws: RecipeAIError.failed(detail: "bad output")) { try prose.extraction(model: "m") }
+    #expect(throws: RecipeAIError.failed(detail: "bad output")) { try prose.macros() }
+    #expect(throws: RecipeAIError.failed(detail: "bad output")) { try wrong.macros() }
   }
 
   @Test func aRefusedKeyIsAnInvalidKey() {

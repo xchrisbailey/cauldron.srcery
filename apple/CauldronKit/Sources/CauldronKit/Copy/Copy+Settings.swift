@@ -106,7 +106,7 @@ extension Copy {
       public func missingKey(_ provider: AIProvider) -> CopyString {
         let name = provider.displayName
         return plain(
-          "Add a \(name) API key to read recipes with \(name). Until then recipes are read on this device."
+          "Add a \(name) API key to read recipes and estimate macros with \(name). Until then recipes are read on this device, and estimates wait."
         )
       }
 
@@ -116,13 +116,13 @@ extension Copy {
 
       public func noCredit(_ provider: AIProvider) -> CopyString {
         plain(
-          "Your \(provider.displayName) account has no API credit left. Add credit on \(provider.displayName)'s site, or pick another provider."
+          "Your \(provider.displayName) account has no API credit left. Add credit on \(provider.displayName)'s site, or pick another provider. Estimates wait and finish later."
         )
       }
 
       public func rateLimited(_ provider: AIProvider) -> CopyString {
         plain(
-          "Your \(provider.displayName) key has reached its limit for now. Recipes are read on this device until it resets."
+          "Your \(provider.displayName) key has reached its limit for now. Until it resets, recipes are read on this device and estimates wait."
         )
       }
 
@@ -134,6 +134,21 @@ extension Copy {
 
       public func modelHint(_ model: String) -> CopyString {
         plain("Leave empty to use \(model).")
+      }
+
+      /// The button that queues an estimate for every recipe with ingredients and no macros. It
+      /// names the verb, so it has a magic form, unlike the rest of Settings.
+      public func estimateMissing(_ count: Int) -> CopyString {
+        count == 1
+          ? voice("Estimate macros for 1 recipe", magic: "Divine macros for 1 recipe")
+          : voice(
+            "Estimate macros for \(count) recipes", magic: "Divine macros for \(count) recipes")
+      }
+
+      public let nothingMissing = plain("Every recipe with ingredients has macros.")
+
+      public func waiting(_ count: Int) -> CopyString {
+        plain(count == 1 ? "1 estimate is waiting." : "\(count) estimates are waiting.")
       }
 
       public init() {}
