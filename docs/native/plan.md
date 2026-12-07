@@ -1,6 +1,6 @@
 # Cauldron native: plan
 
-> Historical. Phases 4 and 5 (Week, Gather, Tracker, HealthKit and the macros widget) and recipe macro estimates were built, then removed when Cauldron became a recipe box (decision 35, epic #285). They move to a separate future app, Macro Major.
+> Historical. Phases 4 and 5 (Week, Gather, Tracker, HealthKit and the macros widget) and recipe macro estimates were built, then removed when Cauldron became a recipe box (decision 35, epic #285). They move to a separate future app, Macro Major. A recipe's own macros and their estimate came back in decision 40.
 
 From the decisions in [decisions.md](decisions.md) (2026-10-09). This plan becomes a new epic that replaces #22, with tickets in the existing format ("Depends on", "Done when").
 
