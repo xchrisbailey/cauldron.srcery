@@ -6,9 +6,12 @@ import Foundation
 /// a finished recipe gets from one to the other.
 ///
 /// It is the structured draft (`KeptDraft`: ingredients as read, not as a blob of text), where
-/// the recipe came from, and the numbers the page published. The cover photo is not carried: the extension
-/// has little memory to spare, so it leaves the photo's link (`coverLink`) and the app fetches
-/// the full-size photo itself (#203).
+/// the recipe came from, and the numbers the page published. The macros are in the draft too,
+/// either an estimate or none with `estimateOnSave` set, which is the marker for the app to
+/// queue the estimate once the recipe is saved (#314). Both are absent in a payload from 0.4.x,
+/// which reads as no estimate and nothing to queue. The cover photo is not carried: the
+/// extension has little memory to spare, so it leaves the photo's link (`coverLink`) and the
+/// app fetches the full-size photo itself (#203).
 ///
 /// The `id` becomes the saved recipe's own id, so a payload that is received twice (a crash
 /// between the save and the delete) finds its recipe already there.

@@ -33,6 +33,8 @@ enum FinishedRecipeReceiver {
     var covers: [Cover] = []
     /// The ids of the recipes that were added, for what is done after a save.
     var savedIDs: [UUID] = []
+    /// How many of them had their macro estimate queued, for the caller to run the queue.
+    var estimatesQueued = 0
   }
 
   /// Saves what is waiting in `folder`, oldest first. Returns how many recipes were added, and
@@ -64,6 +66,10 @@ enum FinishedRecipeReceiver {
       let draft = entry.recipe.recipeDraft
       do {
         let saved = try RecipeSaver.save(draft, into: nil, context: context, id: id, index: index)
+        // The estimate the sheet couldn't ask for waits in the queue, as an import's does.
+        if RecipeMacroEstimates.queueAfterSave(of: draft, saved: saved, in: context) {
+          received.estimatesQueued += 1
+        }
         settle(entry, coverLink: entry.recipe.coverLink, into: &received, fileManager: fileManager)
         received.added += 1
         received.savedIDs.append(saved.id)

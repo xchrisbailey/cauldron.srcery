@@ -209,9 +209,20 @@ final class SharedImportQueue {
     try? retainedStore.write(item)
   }
 
-  /// What follows a pick-up: the full-size covers of the recipes it added are fetched.
-  func settle(in context: ModelContext, fetcher: any PageFetcher) async {
+  /// What follows a pick-up that added `added` recipes: the estimates they wait for are started
+  /// if there is an AI to ask, then their full-size covers are fetched. The estimates run in a
+  /// task of their own (`AIQueueRunner.start`), so a cover doesn't wait on an estimate and the
+  /// app going inactive doesn't cancel a request on its way. Returns that task, for tests.
+  @discardableResult
+  func settle(
+    added: Int, in context: ModelContext, ai: (any RecipeAI)?, fetcher: any PageFetcher
+  ) async -> Task<Int, Never>? {
+    var estimates: Task<Int, Never>?
+    if added > 0, let ai {
+      estimates = AIQueueRunner.start(in: context, using: ai)
+    }
     await fetchCovers(into: context, using: fetcher)
+    return estimates
   }
 
   /// Takes finished recipes as the share extension leaves them, for as long as the task runs.
@@ -220,7 +231,7 @@ final class SharedImportQueue {
   /// text for a draft waits for the app to come forward, so no sheet opens by itself.
   ///
   /// - Parameter then: runs after each look at the folder, with how many recipes it added. What
-  ///   it does (a cover photo) doesn't hold up the next look.
+  ///   it does (an estimate, a cover photo) doesn't hold up the next look.
   func receiveWhileOpen(
     in context: ModelContext, then: @escaping @MainActor @Sendable (Int) async -> Void
   ) async {
@@ -252,6 +263,7 @@ final class SharedImportQueue {
 
 private struct SharedImportsPickUp: ViewModifier {
   let queue: SharedImportQueue
+  let ai: RecipeAIService?
   let keywords: SearchKeywordRunner?
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.modelContext) private var context
@@ -265,8 +277,8 @@ private struct SharedImportsPickUp: ViewModifier {
         // so: watch the folder it leaves it in.
         .task {
           queue.keywords = keywords
-          await queue.receiveWhileOpen(in: context) { [queue, context, fetcher] _ in
-            await queue.settle(in: context, fetcher: fetcher)
+          await queue.receiveWhileOpen(in: context) { [queue, context, ai, fetcher] added in
+            await queue.settle(added: added, in: context, ai: ai?.estimator, fetcher: fetcher)
           }
         }
       #endif
@@ -277,19 +289,20 @@ private struct SharedImportsPickUp: ViewModifier {
         // Recipes that synced in while the app was away count for the share sheet's duplicate
         // check too.
         SavedLinksIndex.live.rewrite(from: context)
-        // What a finished recipe is waiting for: its full-size cover.
-        queue.pickUp(in: context)
-        await queue.settle(in: context, fetcher: fetcher)
+        // What a finished recipe is waiting for: its estimate and its full-size cover.
+        let added = queue.pickUp(in: context)
+        await queue.settle(added: added, in: context, ai: ai?.estimator, fetcher: fetcher)
       }
   }
 }
 
 extension View {
   /// Gives the view the queue of shared items and picks the inbox up whenever the app comes
-  /// forward. Recipes the share sheet finished are saved into the view's context.
+  /// forward. Recipes the share sheet finished are saved into the view's context; `ai` runs
+  /// the macro estimates they are waiting for.
   func sharedImports(
-    _ queue: SharedImportQueue, keywords: SearchKeywordRunner? = nil
+    _ queue: SharedImportQueue, ai: RecipeAIService? = nil, keywords: SearchKeywordRunner? = nil
   ) -> some View {
-    modifier(SharedImportsPickUp(queue: queue, keywords: keywords))
+    modifier(SharedImportsPickUp(queue: queue, ai: ai, keywords: keywords))
   }
 }

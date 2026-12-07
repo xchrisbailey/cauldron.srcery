@@ -88,7 +88,7 @@ struct CauldronApp: App {
         .environment(sync)
         .environment(ai)
         .environment(\.searchKeywords, keywords)
-        .sharedImports(sharedImports, keywords: keywords)
+        .sharedImports(sharedImports, ai: ai, keywords: keywords)
         .task {
           guard CauldronStore.launchMode == .synced || CauldronStore.launchMode == .local else {
             return
