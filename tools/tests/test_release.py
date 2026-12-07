@@ -33,6 +33,8 @@ class ReleaseCLITests(unittest.TestCase):
         self.git("init", "-q")
         self.git("config", "user.name", "Release Test")
         self.git("config", "user.email", "release@example.test")
+        self.git("config", "maintenance.auto", "false")
+        self.git("config", "gc.auto", "0")
         self.commit()
         self.git("tag", "v1.2.2")
         self.bin = Path(self.temp.name) / "bin"
@@ -193,6 +195,8 @@ PLIST
         subprocess.run(["git", "init", "-q"], cwd=fresh, check=True)
         subprocess.run(["git", "config", "user.name", "Plan Test"], cwd=fresh, check=True)
         subprocess.run(["git", "config", "user.email", "plan@example.test"], cwd=fresh, check=True)
+        subprocess.run(["git", "config", "maintenance.auto", "false"], cwd=fresh, check=True)
+        subprocess.run(["git", "config", "gc.auto", "0"], cwd=fresh, check=True)
         subprocess.run(["git", "add", "."], cwd=fresh, check=True)
         subprocess.run(["git", "commit", "-qm", "fixture"], cwd=fresh, check=True)
         subprocess.run(["git", "tag", "v1.2.2"], cwd=fresh, check=True)
