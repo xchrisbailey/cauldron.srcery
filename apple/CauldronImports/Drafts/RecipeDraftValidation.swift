@@ -5,6 +5,7 @@ extension RecipeDraft {
   /// Where a problem is: a field, or a row of the ingredient list or the method.
   public enum Field: Hashable {
     case title, summary, servings, prepMinutes, cookMinutes, totalMinutes
+    case calories, protein, carbs, fat
     case sourceURL, notes, tags
     case ingredientList, stepList
     case ingredient(UUID)
@@ -54,6 +55,14 @@ extension RecipeDraft {
       (Field.prepMinutes, prepMinutes), (.cookMinutes, cookMinutes), (.totalMinutes, totalMinutes),
     ] where Self.whole(value, in: 0...RecipeLimits.minutes) == .invalid {
       errors.add(field, validation.wholeNumber(0, RecipeLimits.minutes))
+    }
+
+    if Self.whole(calories, in: 0...RecipeLimits.calories) == .invalid {
+      errors.add(.calories, validation.wholeNumber(0, RecipeLimits.calories))
+    }
+    for (field, value) in [(Field.protein, protein), (.carbs, carbs), (.fat, fat)]
+    where Self.grams(value) == .invalid {
+      errors.add(field, validation.numberBetween(0, Double(RecipeLimits.grams)))
     }
 
     let link = trimmed(sourceURL)
@@ -138,7 +147,8 @@ extension RecipeDraft {
     case invalid
   }
 
-  /// A whole number in `range`, nil when blank, invalid when anything else.
+  /// A whole number in `range`, nil when blank, invalid when anything else. No separator of any
+  /// kind is read, so "1,000" is invalid rather than 1.
   public static func whole(_ text: String, in range: ClosedRange<Int>) -> Reading<Int> {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if text.isEmpty { return .blank }
@@ -148,11 +158,13 @@ extension RecipeDraft {
     return .value(whole)
   }
 
-  /// A finite number from 0 to the grams limit.
+  /// A finite number from 0 to the grams limit, typed with `numberLocale`'s decimal separator
+  /// (`readLocalDecimal`): "12,5" where the locale writes a decimal comma, "12.5" otherwise.
+  /// Validation and Save both read it here, so they agree.
   public static func grams(_ text: String) -> Reading<Double> {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if text.isEmpty { return .blank }
-    guard let number = Double(text), number.isFinite,
+    guard let number = readLocalDecimal(text, locale: numberLocale), number.isFinite,
       (0...Double(RecipeLimits.grams)).contains(number)
     else { return .invalid }
     return .value(number)

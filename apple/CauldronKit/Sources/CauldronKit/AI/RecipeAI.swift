@@ -28,12 +28,15 @@ public enum RecipeAIError: Error, Sendable, Hashable {
   }
 }
 
-/// What Cauldron asks a model for: reading a recipe out of text. Gemini, OpenAI and Claude
-/// answer it today (see `AIProvider`); a Private Cloud Compute provider can join them without
-/// touching callers.
+/// The two things Cauldron asks a model for. Gemini, OpenAI and Claude answer them today (see
+/// `AIProvider`); a Private Cloud Compute provider can join them without touching callers.
 public protocol RecipeAI: Sendable {
   /// Reads a recipe out of text.
   func extract(_ input: ExtractInput) async throws(RecipeAIError) -> Extraction
+  /// Per-serving macros estimated from the ingredient lines. Only a cloud provider answers;
+  /// the on-device model never guesses them (decision 40), so it throws `.unreachable` and the
+  /// estimate waits in the queue.
+  func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros
 }
 
 /// What the app shows about the AI, as a persistent line in Settings and beside AI actions.
@@ -61,7 +64,8 @@ public enum RecipeAIStatus: Sendable, Hashable {
 
 /// Recipe extraction with the fallback rule: the cloud provider first, and when it can't be
 /// reached the on-device model reads the text instead and the result is marked rough. A bad
-/// answer from the provider is a failure, not a reason to fall back.
+/// answer from the provider is a failure, not a reason to fall back. Macro estimates never come
+/// through here: they wait in the queue.
 public struct FallbackExtractor: Sendable {
   let primary: any RecipeAI
   /// The on-device model, or nil where the device has none.
@@ -86,5 +90,28 @@ public struct FallbackExtractor: Sendable {
         throw primaryError
       }
     }
+  }
+}
+
+/// What to do with a queued job after one attempt.
+public enum AIJobDecision: Sendable, Hashable {
+  /// Keep it waiting and try again when the model is reachable. Doesn't count as an attempt.
+  case wait
+  /// Count the attempt and try again later.
+  case retry
+  /// Give up and show the failure.
+  case fail
+}
+
+public enum AIJobRules {
+  /// A job that fails this many times on the model's own answers is given up on.
+  public static let maxAttempts = 3
+
+  /// A job waits as long as the model can't be reached, however long that is. Only real
+  /// failures use up its attempts.
+  public static func decide(after error: RecipeAIError, attempts: Int) -> AIJobDecision {
+    // A cancelled run says nothing about the job, so it waits like any other.
+    if error.isUnavailable || error == .cancelled { return .wait }
+    return attempts + 1 >= maxAttempts ? .fail : .retry
   }
 }

@@ -68,18 +68,20 @@ enum RecipeSaver {
     return trimmed.isEmpty ? nil : trimmed
   }
 
-  /// The macro fields aren't shown (#279), so they only change for a new import: numbers an
-  /// imported page published are the page's. Ones nobody touched keep how they were worked out.
+  /// Macros the cook typed are manual, ones the model estimated into the fields (and the cook
+  /// left alone) are an estimate, and ones an imported page published are the page's. Fields still holding what the editor opened with leave the recipe's
+  /// macros and source as they are now: the queue may have filled an estimate meanwhile, and
+  /// comparing with the record instead would put the old numbers back over it.
   private static func saveMacros(_ draft: RecipeDraft, into recipe: RecipeRecord) {
     let typed = draft.typedMacros
-    if typed != recipe.macros {
-      recipe.macros = typed
-      recipe.macrosSource = source(of: typed, in: draft)
-    }
+    guard typed != (draft.storedMacros ?? Macros()) else { return }
+    recipe.macros = typed
+    recipe.macrosSource = source(of: typed, in: draft)
   }
 
   private static func source(of typed: Macros, in draft: RecipeDraft) -> MacrosSource? {
     if typed == Macros() { return nil }
+    if typed == draft.estimatedMacros { return .estimated }
     if typed == draft.pageMacros { return .page }
     return .manual
   }

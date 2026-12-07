@@ -40,6 +40,10 @@ final class CountingCloudAI: RecipeAI {
     calls.withLock { $0 += 1 }
     throw .unreachable
   }
+
+  func estimateMacros(_ input: MacroEstimateInput) async throws(RecipeAIError) -> Macros {
+    throw .unreachable
+  }
 }
 
 @MainActor

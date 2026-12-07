@@ -34,6 +34,12 @@ struct RecipeCardView: View {
           }
           ForEach(card.tags, id: \.self) { TagChipView(tag: $0) }
         }
+        if let macros = card.macros {
+          Text(verbatim: macros.text)
+            .bedrockType(.code)
+            .foregroundStyle(Brand.Colors.textMuted)
+            .accessibilityLabel(Text(verbatim: macros.label))
+        }
       }
       Spacer(minLength: 0)
     }

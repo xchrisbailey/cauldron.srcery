@@ -79,6 +79,22 @@ extension Copy {
     public let prepMinutes = plain("Prep (min)")
     public let cookMinutes = plain("Cook (min)")
     public let totalMinutes = plain("Total (min)")
+    public let macros = plain("Per serving")
+    public let macrosHint = voice(
+      "Optional. Fill them in, or estimate them from the ingredients.",
+      magic: "Optional. Fill them in, or divine them from the ingredients.")
+    /// Asks the model to estimate the macros from the ingredients.
+    public let divineMacros = voice("Estimate macros", magic: "Divine macros")
+    public let divining = voice("Estimating…", magic: "Divining…")
+    public let divined = voice(
+      "Estimated from the ingredients. Check them before you save.",
+      magic: "Divined from the ingredients. Check them before you save.")
+    // Why an estimate couldn't be had. Errors, so everyday in both wordings.
+    public let divineNeedsIngredients = plain("Add some ingredients first.")
+    public let divineUnavailable = plain("Estimating needs an AI model, and none is set up.")
+    public let divineFailed = plain(
+      "Couldn't estimate the macros. Try again, or fill them in yourself.")
+    public let macroFields = MacroFields()
     public let sourceUrl = plain("Source link")
     public let tags = plain("Tags")
     public let tagsHint = plain("Press Enter or comma to add a tag.")
@@ -117,6 +133,15 @@ extension Copy {
     public let badQuantity = plain("Use a number, a fraction like 1 1/2, or a range like 2-3.")
 
     public init() {}
+
+    public struct MacroFields: Sendable {
+      public let calories = plain("Calories")
+      public let protein = plain("Protein (g)")
+      public let carbs = plain("Carbs (g)")
+      public let fat = plain("Fat (g)")
+
+      public init() {}
+    }
 
     public func removeTag(_ name: String) -> CopyString { plain("Remove tag \(name)") }
     public func ingredientLine(_ n: Int) -> CopyString { plain("Ingredient \(n)") }
@@ -157,6 +182,8 @@ extension Copy {
     public let cancel = plain("Cancel")
     public let notFound = plain("We couldn't find that recipe. It may have been deleted.")
     public let backToRecipes = plain("Back to recipes")
+    /// Beside the macros on the recipe page when the AI estimated them.
+    public let macrosEstimated = plain("estimate")
 
     public init() {}
 
@@ -193,11 +220,34 @@ extension Copy {
     public let actions = plain("Jump to")
     public let noResults = plain("Nothing matches. Try another word.")
     public let summonHelp = plain("Use the arrow keys to choose and Enter to open.")
+    /// The compact per-serving line on a card, and what it reads aloud. Plain: quantities.
+    public let macroLine = MacroLine()
 
     public init() {}
 
     public func tagOption(_ name: String, _ n: Int) -> CopyString { plain("\(name) (\(n))") }
     public func count(_ n: Int) -> CopyString { plain(n == 1 ? "1 recipe" : "\(n) recipes") }
+
+    public struct MacroLine: Sendable {
+      public let spoken = Spoken()
+
+      public init() {}
+
+      public func calories(_ n: String) -> CopyString { plain("\(n) kcal") }
+      public func protein(_ g: String) -> CopyString { plain("\(g)P") }
+      public func fat(_ g: String) -> CopyString { plain("\(g)F") }
+      public func carbs(_ g: String) -> CopyString { plain("\(g)C") }
+
+      public struct Spoken: Sendable {
+        public init() {}
+
+        public func calories(_ n: String) -> CopyString { plain("\(n) kcal") }
+        public func protein(_ g: String) -> CopyString { plain("\(g) g protein") }
+        public func fat(_ g: String) -> CopyString { plain("\(g) g fat") }
+        public func carbs(_ g: String) -> CopyString { plain("\(g) g carbs") }
+        public func label(_ parts: String) -> CopyString { plain("Per serving: \(parts)") }
+      }
+    }
   }
 
   /// Recipe photos. Plain, since they're controls and errors.

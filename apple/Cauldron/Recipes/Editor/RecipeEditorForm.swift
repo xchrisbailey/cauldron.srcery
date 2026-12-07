@@ -15,6 +15,10 @@ struct RecipeEditorForm: View {
   /// before.
   var showsSummary = true
   let couldntSave: Bool
+  /// Whether an estimate is being asked for, and what the last ask came to if it needs saying.
+  var estimating = false
+  var estimateMessage: CopyString?
+  var onEstimate: () -> Void = {}
   /// Which field has the keyboard, so the editor knows when one is left.
   var focus: FocusState<RecipeDraft.Field?>.Binding?
   /// A new recipe's draft is kept: say so, and offer to start over.
@@ -124,6 +128,10 @@ struct RecipeEditorForm: View {
       }
       .listRowBackground(Brand.Colors.bgSurface)
 
+      RecipeMacroFieldsSection(
+        draft: $draft, errors: errors, focus: focus, estimating: estimating,
+        estimateMessage: estimateMessage, onEstimate: onEstimate)
+
       RecipeTagsSection(
         draft: $draft, error: errors?[.tags], flagged: draft.review.contains(.tags))
 
@@ -172,7 +180,10 @@ struct EditorField: View {
   var field: RecipeDraft.Field?
   var axis: Axis = .horizontal
   var mono = false
+  /// Whole numbers.
   var numeric = false
+  /// Numbers that can have a fraction, such as grams.
+  var decimal = false
   var url = false
   /// Shows "Optional" in an empty field, for everything but the title.
   var optional = true
@@ -193,10 +204,10 @@ struct EditorField: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .bedrockType(mono ? .code : .body)
         #if os(iOS)
-          .keyboardType(numeric ? .numberPad : url ? .URL : .default)
+          .keyboardType(numeric ? .numberPad : decimal ? .decimalPad : url ? .URL : .default)
           .textInputAutocapitalization(url ? .never : nil)
         #endif
-        .autocorrectionDisabled(url || numeric)
+        .autocorrectionDisabled(url || numeric || decimal)
         .accessibilityLabel(Text(verbatim: label.text))
       if let error {
         Text(verbatim: error.text)

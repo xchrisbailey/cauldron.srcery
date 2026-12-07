@@ -46,6 +46,8 @@ struct RecipeCardInfo {
   let time: String?
   /// Up to two tags.
   let tags: [TagChip]
+  /// The per-serving macros as one line, or nil when none are known.
+  let macros: MacroLine?
   /// Whether it has a photo to show. A card without one has no thumbnail tile.
   let hasPhoto: Bool
 
@@ -57,6 +59,7 @@ struct RecipeCardInfo {
         totalMinutes: recipe.totalMinutes, prepMinutes: recipe.prepMinutes,
         cookMinutes: recipe.cookMinutes))
     tags = TagChip.chips(recipe, limit: 2)
+    macros = macroLine(recipe.macros)
   }
 }
 

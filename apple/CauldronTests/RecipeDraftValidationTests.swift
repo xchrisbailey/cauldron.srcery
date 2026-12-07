@@ -61,14 +61,101 @@ struct RecipeDraftValidationTests {
     #expect(message(.servings, in: draft) != nil)
   }
 
-  /// The macro fields aren't shown any more (#279), so what they hold never blocks a save.
-  @Test func theMacroFieldsAreNotValidated() {
+  /// The macro fields are shown again (decision 40), so what they hold is checked like any
+  /// other number: whole calories, and grams within the web's limits.
+  @Test func theMacroFieldsAreHeldToTheirLimits() {
     var draft = valid()
     draft.calories = "310.5"
-    draft.protein = "2001"
+    #expect(message(.calories, in: draft) == "Use a whole number from 0 to 20000.")
+    draft.calories = String(RecipeLimits.calories + 1)
+    #expect(message(.calories, in: draft) == "Use a whole number from 0 to 20000.")
+    draft.calories = "310"
+    draft.protein = String(RecipeLimits.grams + 1)
+    #expect(message(.protein, in: draft) != nil)
+    draft.protein = "12.5"
     draft.carbs = "abc"
+    #expect(message(.carbs, in: draft) != nil)
+    draft.carbs = ""
     draft.fat = "-1"
+    #expect(message(.fat, in: draft) != nil)
+    draft.fat = "0"
     #expect(draft.validate().isEmpty)
+  }
+
+  private static let point = Locale(identifier: "en_US")
+  private static let comma = Locale(identifier: "de_DE")
+
+  /// A decimal pad in a comma region types "12,5". Validation and Save read it the same way.
+  @Test func aCommaLocalesDecimalCommaIsAcceptedAndSaved() throws {
+    try RecipeDraft.$numberLocale.withValue(Self.comma) {
+      var draft = valid()
+      draft.protein = "12,5"
+      draft.fat = "3"
+      #expect(draft.validate().isEmpty)
+      #expect(draft.typedMacros == Macros(calories: nil, protein: 12.5, carbs: nil, fat: 3))
+
+      let container = try CauldronStore.container(.inMemory)
+      let recipe = try RecipeSaver.save(
+        draft, into: nil, context: container.mainContext, index: SavedLinksIndex(folder: nil))
+      #expect(recipe.macros == Macros(calories: nil, protein: 12.5, carbs: nil, fat: 3))
+    }
+  }
+
+  @Test func aPointLocaleKeepsItsPointAndRefusesACommaItWouldMisread() {
+    RecipeDraft.$numberLocale.withValue(Self.point) {
+      var draft = valid()
+      draft.protein = "12.5"
+      #expect(draft.validate().isEmpty)
+      #expect(draft.typedMacros.protein == 12.5)
+      // "1,500" there is fifteen hundred, not 1.5: refused, never saved as 1.5.
+      draft.protein = "1,500"
+      #expect(message(.protein, in: draft) != nil)
+      #expect(draft.typedMacros.protein == nil)
+    }
+  }
+
+  @Test func aCommaLocaleRefusesAGroupedNumber() {
+    RecipeDraft.$numberLocale.withValue(Self.comma) {
+      var draft = valid()
+      for typed in ["1.000,5", "1.000", "1,2,3"] {
+        draft.protein = typed
+        #expect(message(.protein, in: draft) != nil, "\(typed)")
+        #expect(draft.typedMacros.protein == nil)
+      }
+    }
+  }
+
+  /// Whole-number fields read no separator at all, in either kind of locale.
+  @Test(arguments: ["1,000", "1.000,5", "1,5"])
+  func wholeNumberFieldsReadNoSeparator(typed: String) {
+    for locale in [Self.point, Self.comma] {
+      RecipeDraft.$numberLocale.withValue(locale) {
+        var draft = valid()
+        draft.calories = typed
+        draft.servings = typed
+        draft.prepMinutes = typed
+        #expect(message(.calories, in: draft) != nil)
+        #expect(message(.servings, in: draft) != nil)
+        #expect(message(.prepMinutes, in: draft) != nil)
+        #expect(draft.typedMacros.calories == nil)
+      }
+    }
+  }
+
+  /// An estimate is shown in the fields the way the locale writes it, and reads back the same.
+  @Test func anEstimateInTheFieldsRoundTripsInEitherLocale() {
+    let estimate = Macros(calories: 410, protein: 12.5, carbs: 30.25, fat: 0.1)
+    for (locale, protein) in [(Self.point, "12.5"), (Self.comma, "12,5")] {
+      RecipeDraft.$numberLocale.withValue(locale) {
+        var draft = valid()
+        draft.fill(withEstimate: estimate)
+        #expect(draft.protein == protein)
+        #expect(draft.calories == "410")
+        #expect(draft.typedMacros == estimate)
+        #expect(draft.estimatedMacros == estimate)
+        #expect(draft.validate().isEmpty)
+      }
+    }
   }
 
   @Test func theSourceLinkIsBlankOrAWebLink() {

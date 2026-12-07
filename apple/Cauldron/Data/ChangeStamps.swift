@@ -9,6 +9,7 @@ protocol Stamped: PersistentModel {
 extension RecipeRecord: Stamped {}
 extension TagRecord: Stamped {}
 extension PreferencesRecord: Stamped {}
+extension AIJobRecord: Stamped {}
 
 /// Sets `updatedAt` on every row a context is about to save a change to, so no screen has to
 /// remember. Rows arriving from iCloud are saved by another context and keep the time the

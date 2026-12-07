@@ -336,7 +336,7 @@ Cauldron is a native SwiftUI recipe box for iOS 27 and macOS 27. `CLAUDE.md` hol
 - **Font: geist.** Geist and Geist Mono are bundled in the app and registered through `.bedrockFontSet(.geist)`. Quantities, units, times and dates use the `code` style (Geist Mono).
 - **Platforms:** iOS 27 and macOS 27 only, so Liquid Glass (B6) needs no older-OS fallback.
 - **Appearance:** light is the default. Settings offers Light, Dark or Follow system.
-- **Wording:** everyday words by default. The magic verbs (Conjure, Distill, Summon, Brew, Banish) only appear with the Magic words switch on (#292), and errors stay in everyday words either way. Every string still comes from the copy module in `CauldronKit`.
+- **Wording:** everyday words by default. The magic verbs (Conjure, Distill, Summon, Brew, Banish, Divine) only appear with the Magic words switch on (#292), and errors stay in everyday words either way. Every string still comes from the copy module in `CauldronKit`.
 - **Web and JS rules don't apply** (A3 to A5, A7, B4, B5). The one TypeScript file, `brand/build.ts`, is a Bun asset script with no lint setup.
 - **Lint and format** are Apple `swift-format` (`make format`, `make lint`), not Oxlint.
 - **Before finishing (A8):** `make ready` in `apple/` on the Mac. Cloud sessions can't build Swift; say which checks ran where.

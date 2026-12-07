@@ -43,6 +43,13 @@ final class ShareSheetModel {
     var thumbnail: ProcessedPhoto?
     /// Where the full-size cover is, which the app fetches when it adds the recipe.
     var coverLink: String?
+    /// The macros per serving, when there are any to show: the page's, or the estimate.
+    var macros: Macros?
+    /// The macros are an estimate.
+    var macrosEstimated = false
+    /// No macros yet: the estimate could not be had, so the app asks once the recipe is saved.
+    /// Never a guess.
+    var macrosPending = false
     /// A recipe from the same link is already in the box (#204). Saving still works.
     var duplicate = false
   }
@@ -128,6 +135,8 @@ final class ShareSheetModel {
     let fields: [(RecipeDraft.Field, CopyString)] =
       [
         (.summary, Copy.editor.description), (.totalMinutes, Copy.editor.totalMinutes),
+        (.calories, Copy.editor.macros), (.protein, Copy.editor.macros),
+        (.carbs, Copy.editor.macros), (.fat, Copy.editor.macros),
         (.sourceURL, Copy.editor.sourceUrl), (.notes, Copy.editor.notes), (.tags, Copy.editor.tags),
         (.ingredientList, Copy.editor.ingredients), (.stepList, Copy.editor.steps),
       ] + draft.ingredients.map { (.ingredient($0.id), Copy.editor.ingredients) }
@@ -193,6 +202,8 @@ final class ShareSheetModel {
     let ai = RecipeAIService.live(suiteName: AppGroup.id)
     let importer = ImportModel(
       fetcher: URLSessionPageFetcher(), extractor: extractor(for: ai),
+      estimator: macroEstimator(for: ai),
+      options: DistillOptions(macroTimeout: macroTimeout),
       findDuplicate: duplicateLookup(savedLinks: { SavedLinksIndex.appGroup.read() }),
       cover: .sheetThumbnail)
     return ShareSheetModel(
@@ -200,6 +211,20 @@ final class ShareSheetModel {
       inboxFolder: ShareInbox.folder(), keyMissing: { !ai.hasKey },
       retainedFolder: RetainedSharedDraftStore.live().folder,
       opener: ContainingAppDraftOpening(), close: close)
+  }
+
+  /// How long the sheet waits for the macro estimate before leaving it for the app. The app's
+  /// own import waits `DistillOptions.macroTimeout` (30 seconds); the sheet is a quick "keep
+  /// this one" moment.
+  static let macroTimeout = Duration.seconds(10)
+
+  /// Who the sheet asks for the macro estimate, if anybody: the chosen cloud provider alone,
+  /// and only when it has a key, since with none asking could only fail. Whether it can be
+  /// reached is found by asking, within `macroTimeout`; the import doesn't ask at all after the
+  /// on-device model had to read the recipe. An estimate that isn't had is marked pending and
+  /// the app asks later; the on-device model never estimates, so a guess never reaches a recipe.
+  static func macroEstimator(for ai: RecipeAIService) -> (any RecipeAI)? {
+    ai.hasKey ? ai.estimator : nil
   }
 
   /// Who reads a page the heuristics and the page's own data can't: the chosen provider, and
@@ -387,6 +412,8 @@ final class ShareSheetModel {
   ) -> Review {
     let lines = draft.ingredients.filter { !$0.isHeading && !$0.isBlank }
     func number(_ text: String) -> Int? { Int(draft.trimmed(text)) }
+    let typed = draft.typedMacros
+    let macros = typed == .none ? nil : typed
     return Review(
       draft: draft, title: draft.trimmed(draft.title), source: SiteName.of(draft.sourceURL),
       ingredients: lines.count, steps: draft.steps.filter { !$0.isBlank }.count,
@@ -395,7 +422,9 @@ final class ShareSheetModel {
         cookMinutes: number(draft.cookMinutes)),
       servings: number(draft.servings), linesToCheck: lines.filter(\.flagged).count,
       rough: draft.imported?.rough ?? false, canSave: draft.validate().isEmpty,
-      thumbnail: thumbnail, coverLink: coverLink, duplicate: duplicate)
+      thumbnail: thumbnail, coverLink: coverLink, macros: macros,
+      macrosEstimated: macros != nil && macros == draft.estimatedMacros,
+      macrosPending: macros == nil && draft.estimateOnSave, duplicate: duplicate)
   }
 
   /// The import's check for a recipe already in the box, from the saved-links index: `savedLinks`

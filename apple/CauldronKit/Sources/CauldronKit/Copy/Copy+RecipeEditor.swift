@@ -13,6 +13,11 @@ extension Copy {
     )
     /// Opens the camera, on a device that has one.
     public let takePhoto = plain("Take a photo")
+    /// Under "Estimating…" when the AI can't be reached while the editor is open: the estimate
+    /// waits in the queue and starts on Save (decision 40).
+    public let divineQueued = plain(
+      "The AI can't be reached just now. The estimate will fill in after you save, once it can be."
+    )
 
     public init() {}
   }

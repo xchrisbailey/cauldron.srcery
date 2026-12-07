@@ -2,7 +2,8 @@
 // fixture the Swift copy module is compared against. Sign-in and account strings are left
 // out. It is data: don't edit it by hand, and regenerate it only from the reference. (The week,
 // Gather and tracker sections, the macro strings and the reworded tagline were edited out by
-// hand when those screens left for another app, #285.)
+// hand when those screens left for another app, #285. A recipe's own macro strings came back by
+// hand with their everyday and magic forms, with the recipe page's estimate mark, decision 40.)
 
 import CauldronKit
 
@@ -79,6 +80,29 @@ enum CopyReference {
     .init(path: "editor.prepMinutes", tone: .plain, text: "Prep (min)"),
     .init(path: "editor.cookMinutes", tone: .plain, text: "Cook (min)"),
     .init(path: "editor.totalMinutes", tone: .plain, text: "Total (min)"),
+    .init(path: "editor.macros", tone: .plain, text: "Per serving"),
+    .init(
+      path: "editor.macrosHint", tone: .voice,
+      text: "Optional. Fill them in, or estimate them from the ingredients.",
+      magic: "Optional. Fill them in, or divine them from the ingredients."),
+    .init(
+      path: "editor.divineMacros", tone: .voice, text: "Estimate macros", magic: "Divine macros"),
+    .init(path: "editor.divining", tone: .voice, text: "Estimating…", magic: "Divining…"),
+    .init(
+      path: "editor.divined", tone: .voice,
+      text: "Estimated from the ingredients. Check them before you save.",
+      magic: "Divined from the ingredients. Check them before you save."),
+    .init(path: "editor.divineNeedsIngredients", tone: .plain, text: "Add some ingredients first."),
+    .init(
+      path: "editor.divineUnavailable", tone: .plain,
+      text: "Estimating needs an AI model, and none is set up."),
+    .init(
+      path: "editor.divineFailed", tone: .plain,
+      text: "Couldn't estimate the macros. Try again, or fill them in yourself."),
+    .init(path: "editor.macroFields.calories", tone: .plain, text: "Calories"),
+    .init(path: "editor.macroFields.protein", tone: .plain, text: "Protein (g)"),
+    .init(path: "editor.macroFields.carbs", tone: .plain, text: "Carbs (g)"),
+    .init(path: "editor.macroFields.fat", tone: .plain, text: "Fat (g)"),
     .init(path: "editor.sourceUrl", tone: .plain, text: "Source link"),
     .init(path: "editor.tags", tone: .plain, text: "Tags"),
     .init(path: "editor.tagsHint", tone: .plain, text: "Press Enter or comma to add a tag."),
@@ -299,6 +323,7 @@ enum CopyReference {
       path: "recipeView.notFound", tone: .plain,
       text: "We couldn't find that recipe. It may have been deleted."),
     .init(path: "recipeView.backToRecipes", tone: .plain, text: "Back to recipes"),
+    .init(path: "recipeView.macrosEstimated", tone: .plain, text: "estimate"),
     .init(
       path: "recipes.conjure", tone: .voice,
       text: "New recipe",
@@ -410,6 +435,34 @@ enum CopyReference {
     .init(
       call: "Copy.library.count(12)", actual: Copy.library.count(12), tone: .plain,
       text: "12 recipes"),
+    .init(
+      call: "Copy.library.macroLine.calories(\"520\")",
+      actual: Copy.library.macroLine.calories("520"), tone: .plain, text: "520 kcal"),
+    .init(
+      call: "Copy.library.macroLine.protein(\"31\")", actual: Copy.library.macroLine.protein("31"),
+      tone: .plain, text: "31P"),
+    .init(
+      call: "Copy.library.macroLine.fat(\"12\")", actual: Copy.library.macroLine.fat("12"),
+      tone: .plain, text: "12F"),
+    .init(
+      call: "Copy.library.macroLine.carbs(\"60\")", actual: Copy.library.macroLine.carbs("60"),
+      tone: .plain, text: "60C"),
+    .init(
+      call: "Copy.library.macroLine.spoken.calories(\"520\")",
+      actual: Copy.library.macroLine.spoken.calories("520"), tone: .plain, text: "520 kcal"),
+    .init(
+      call: "Copy.library.macroLine.spoken.protein(\"31\")",
+      actual: Copy.library.macroLine.spoken.protein("31"), tone: .plain, text: "31 g protein"),
+    .init(
+      call: "Copy.library.macroLine.spoken.fat(\"12\")",
+      actual: Copy.library.macroLine.spoken.fat("12"), tone: .plain, text: "12 g fat"),
+    .init(
+      call: "Copy.library.macroLine.spoken.carbs(\"60\")",
+      actual: Copy.library.macroLine.spoken.carbs("60"), tone: .plain, text: "60 g carbs"),
+    .init(
+      call: "Copy.library.macroLine.spoken.label(\"520 kcal, 31 g protein\")",
+      actual: Copy.library.macroLine.spoken.label("520 kcal, 31 g protein"), tone: .plain,
+      text: "Per serving: 520 kcal, 31 g protein"),
     .init(
       call: "Copy.photos.alt(\"Dal\")", actual: Copy.photos.alt("Dal"), tone: .plain,
       text: "Photo of Dal"),

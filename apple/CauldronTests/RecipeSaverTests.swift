@@ -210,6 +210,48 @@ struct RecipeSaverTests {
     #expect(recipe.macrosSource == .manual)
   }
 
+  /// An estimate can land while the editor is open (the queue ran, or another device saved
+  /// one). Saving without touching the macro fields keeps it and its source: the fields are
+  /// compared with what the draft was opened with, not with the record as it is now.
+  @Test func anEstimateThatLandedWhileEditingSurvivesASaveThatDidntTouchTheMacros() throws {
+    let recipe = stored()
+    recipe.macrosPending = true
+    let draft = {
+      var draft = RecipeDraft(recipe)
+      draft.title = "Better soup"
+      return draft
+    }()
+    recipe.macros = Macros(calories: 310, protein: 17, carbs: 18, fat: 19)
+    recipe.macrosSource = .estimated
+    recipe.macrosPending = false
+    try RecipeSaver.save(draft, into: recipe, context: context)
+    #expect(recipe.title == "Better soup")
+    #expect(recipe.macros == Macros(calories: 310, protein: 17, carbs: 18, fat: 19))
+    #expect(recipe.macrosSource == .estimated)
+  }
+
+  @Test func numbersTypedWhileAnEstimateLandedAreTheCooksAndManual() throws {
+    let recipe = stored()
+    var draft = RecipeDraft(recipe)
+    recipe.macros = Macros(calories: 310, protein: 17, carbs: 18, fat: 19)
+    recipe.macrosSource = .estimated
+    draft.calories = "450"
+    try RecipeSaver.save(draft, into: recipe, context: context)
+    #expect(recipe.macros == Macros(calories: 450, protein: nil, carbs: nil, fat: nil))
+    #expect(recipe.macrosSource == .manual)
+  }
+
+  @Test func untouchedPageNumbersKeepTheirSource() throws {
+    let recipe = stored()
+    recipe.macros = Macros(calories: 350, protein: 20, carbs: nil, fat: nil)
+    recipe.macrosSource = .page
+    var draft = RecipeDraft(recipe)
+    draft.notes = "More salt."
+    try RecipeSaver.save(draft, into: recipe, context: context)
+    #expect(recipe.macros == Macros(calories: 350, protein: 20, carbs: nil, fat: nil))
+    #expect(recipe.macrosSource == .page)
+  }
+
   // MARK: Tags
 
   @Test func anExistingTagIsReusedIgnoringCase() throws {

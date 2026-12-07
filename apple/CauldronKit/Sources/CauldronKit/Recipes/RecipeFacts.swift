@@ -1,5 +1,5 @@
 // Facts every client works out the same way from a recipe: how long it takes, how much to
-// scale it by (`recipeFacts.ts`).
+// scale it by, and its macros as one line (`recipeFacts.ts`).
 
 /// Total time, or prep plus cook when the total isn't set.
 public func recipeMinutes(totalMinutes: Int?, prepMinutes: Int?, cookMinutes: Int?) -> Int? {
@@ -13,6 +13,51 @@ public func recipeMinutes(totalMinutes: Int?, prepMinutes: Int?, cookMinutes: In
 public func servingFactor(recipeServings: Int?, wanted: Int?) -> Double {
   guard let recipeServings, let wanted else { return 1 }
   return Double(wanted) / Double(recipeServings)
+}
+
+/// A card's per-serving macros as one compact line and the words a screen reader says for it.
+public struct MacroLine: Sendable, Hashable {
+  /// "420 kcal · 32P · 18F · 30C".
+  public var text: String
+  /// "Per serving: 420 kcal, 32 g protein, 18 g fat, 30 g carbs".
+  public var label: String
+
+  public init(text: String, label: String) {
+    self.text = text
+    self.label = label
+  }
+}
+
+/// In the order a card reads them: calories, then protein, fat and carbs.
+private let macroLineOrder: [MacroKey] = [.calories, .protein, .fat, .carbs]
+
+/// A recipe's per-serving macros as one compact line ("420 kcal · 32P · 18F · 30C") and the
+/// words a screen reader says for it. Unknown values are left out; nil when none are known.
+public func macroLine(_ macros: Macros) -> MacroLine? {
+  let known = macroLineOrder.compactMap { key in
+    macros[key].map { (key: key, value: jsGroupedRounded($0)) }
+  }
+  if known.isEmpty { return nil }
+  let copy = Copy.library.macroLine
+  func line(_ key: MacroKey, _ value: String) -> String {
+    switch key {
+    case .calories: copy.calories(value).text
+    case .protein: copy.protein(value).text
+    case .fat: copy.fat(value).text
+    case .carbs: copy.carbs(value).text
+    }
+  }
+  func spoken(_ key: MacroKey, _ value: String) -> String {
+    switch key {
+    case .calories: copy.spoken.calories(value).text
+    case .protein: copy.spoken.protein(value).text
+    case .fat: copy.spoken.fat(value).text
+    case .carbs: copy.spoken.carbs(value).text
+    }
+  }
+  return MacroLine(
+    text: known.map { line($0.key, $0.value) }.joined(separator: " · "),
+    label: copy.spoken.label(known.map { spoken($0.key, $0.value) }.joined(separator: ", ")).text)
 }
 
 // ---------------------------------------------------------------------------

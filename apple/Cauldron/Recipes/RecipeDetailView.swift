@@ -23,7 +23,8 @@ final class RecipeDetailState {
   }
 }
 
-/// One recipe: photo, facts, a servings stepper that scales the ingredients, and the method.
+/// One recipe: photo, facts, a servings stepper that scales the ingredients, the method, and
+/// its macros per serving.
 /// Start cooking is the page's one primary action: tinted glass floating over the page on
 /// iPhone, and in the toolbar on the Mac. Edit sits in the top bar, with Cooked it today,
 /// Duplicate, Print and Delete in its menu.
@@ -110,6 +111,7 @@ struct RecipeDetailView: View {
         facts
         meta
         columns
+        RecipeMacrosSection(recipe: recipe)
       }
       .padding(Space.s5)
       .coordinateSpace(.named(Self.contentSpace))

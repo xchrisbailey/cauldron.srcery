@@ -78,6 +78,21 @@ struct GeminiRequestTests {
       ])
   }
 
+  @Test func theMacroRequestUsesItsOwnPromptAndShape() throws {
+    let macroInput = MacroEstimateInput(title: "Dal", servings: 4, ingredients: ["1 cup lentils"])
+    let macros = try object(Gemini.requestBody(for: .macros(macroInput)))
+    let macroSchema = try #require(
+      (macros["generationConfig"] as? [String: Any])?["responseSchema"] as? [String: Any])
+    #expect(
+      macroSchema["propertyOrdering"] as? [String]
+        == ["servings", "calories", "protein", "carbs", "fat"])
+    let macroText = try #require(
+      ((macros["contents"] as? [[String: Any]])?.first?["parts"] as? [[String: Any]])?.first?[
+        "text"]
+        as? String)
+    #expect(macroText == AIPrompts.macros(macroInput).user)
+  }
+
   @Test func aRequestBodyIsTheSameEveryTime() throws {
     let task = AITask.extract(ExtractInput(text: "eggs on toast", kind: .text))
     #expect(try Gemini.requestBody(for: task) == Gemini.requestBody(for: task))
@@ -127,6 +142,24 @@ struct GeminiResponseTests {
     #expect(answer.inputTokens == 0 && answer.outputTokens == 0)
   }
 
+  @Test func aMacrosAnswerSplitAcrossPartsIsJoined() throws {
+    let body = try JSONSerialization.data(withJSONObject: [
+      "candidates": [
+        [
+          "content": [
+            "parts": [
+              ["text": #"{"servings":2,"calories":300,"#],
+              ["text": #""protein":20,"carbs":10,"fat":15}"#],
+            ]
+          ],
+          "finishReason": "STOP",
+        ]
+      ]
+    ])
+    let answer = try Gemini.answer(status: 200, body: body)
+    #expect(try answer.macros() == Macros(calories: 300, protein: 20, carbs: 10, fat: 15))
+  }
+
   @Test func outputThatIsntTheShapeAskedForIsAFailure() throws {
     let answer = try Gemini.answer(status: 200, body: response(text: #"{"hello":"world"}"#))
     #expect(throws: RecipeAIError.failed(detail: "bad output")) {
@@ -134,6 +167,8 @@ struct GeminiResponseTests {
     }
     let prose = try Gemini.answer(status: 200, body: response(text: "Here is your recipe!"))
     #expect(throws: RecipeAIError.failed(detail: "bad output")) { try prose.extraction(model: "m") }
+    #expect(throws: RecipeAIError.failed(detail: "bad output")) { try prose.macros() }
+    #expect(throws: RecipeAIError.failed(detail: "bad output")) { try answer.macros() }
   }
 
   @Test func aCutOffOrBlockedAnswerIsAFailure() throws {

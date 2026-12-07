@@ -72,6 +72,22 @@ struct RecipeDuplicationTests {
     #expect(copy.macrosSource == .estimated)
   }
 
+  /// A waiting estimate is the original's: the copy has the numbers as they stand, but no job
+  /// and nothing pending, so it never waits on an estimate that will land on the original.
+  @Test func theCopyTakesNoPendingEstimate() throws {
+    let recipe = try original()
+    recipe.macros = Macros(calories: 320, protein: nil, carbs: nil, fat: nil)
+    recipe.macrosSource = .page
+    AIJobQueue.enqueueMacros(for: recipe, in: context)
+    try context.save()
+    let copy = try RecipeDuplication.duplicate(recipe, context: context)
+    #expect(copy.macros == Macros(calories: 320, protein: nil, carbs: nil, fat: nil))
+    #expect(copy.macrosSource == .page)
+    #expect(!copy.macrosPending)
+    #expect((copy.aiJobs ?? []).isEmpty)
+    #expect(recipe.macrosPending && (recipe.aiJobs ?? []).count == 1)
+  }
+
   @Test func theCopyIsFoundBySearchOnItsOwnTitle() throws {
     let copy = try RecipeDuplication.duplicate(try original(), context: context)
     #expect(copy.searchText.contains("copy"))

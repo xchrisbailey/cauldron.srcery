@@ -95,6 +95,21 @@ struct AnthropicRequestTests {
     #expect(properties["prepMinutes"]?["type"] as? [String] == ["number", "null"])
   }
 
+  @Test func aMacrosRequestCarriesItsPromptAndTheMacrosSchema() throws {
+    let input = MacroEstimateInput(title: "Dal", servings: 4, ingredients: ["1 cup lentils"])
+    let request = try AIProvider.anthropic.request(
+      for: .macros(input), model: "claude-opus-5-5", key: secret)
+    let body = try object(request.body)
+    #expect(body["system"] as? String == AIPrompts.macros(input).system)
+    let messages = try #require(body["messages"] as? [[String: Any]])
+    #expect(messages.first?["content"] as? String == AIPrompts.macros(input).user)
+    let format = try #require(
+      (body["output_config"] as? [String: Any])?["format"] as? [String: Any])
+    let schema = try #require(format["schema"] as? [String: Any])
+    #expect(
+      schema["required"] as? [String] == ["servings", "calories", "protein", "carbs", "fat"])
+  }
+
   @Test func aRequestIsTheSameEveryTime() throws {
     let one = try AIProvider.anthropic.request(for: sampleTask, model: "m", key: secret)
     #expect(one == (try AIProvider.anthropic.request(for: sampleTask, model: "m", key: secret)))
@@ -138,6 +153,16 @@ struct AnthropicResponseTests {
     let extraction = try answer.extraction(model: "m")
     #expect(extraction.outcome == .found)
     #expect(extraction.recipe.title == "Fried eggs")
+  }
+
+  @Test func aMacrosAnswerAcrossTextBlocksIsRead() throws {
+    let body = response(blocks: [
+      ["type": "thinking", "thinking": "Let me work it out.", "signature": "abc"],
+      ["type": "text", "text": #"{"servings":2,"calories":300,"#],
+      ["type": "text", "text": #""protein":20,"carbs":10,"fat":15}"#],
+    ])
+    let answer = try AIProvider.anthropic.answer(status: 200, body: body)
+    #expect(try answer.macros() == Macros(calories: 300, protein: 20, carbs: 10, fat: 15))
   }
 
   @Test func missingUsageIsZero() throws {
@@ -185,6 +210,8 @@ struct AnthropicResponseTests {
     #expect(throws: RecipeAIError.failed(detail: "bad output")) { try wrong.extraction(model: "m") }
     let prose = try AIProvider.anthropic.answer(status: 200, body: response(text: "Here you go!"))
     #expect(throws: RecipeAIError.failed(detail: "bad output")) { try prose.extraction(model: "m") }
+    #expect(throws: RecipeAIError.failed(detail: "bad output")) { try prose.macros() }
+    #expect(throws: RecipeAIError.failed(detail: "bad output")) { try wrong.macros() }
   }
 
   @Test func aRefusedKeyIsAnInvalidKey() {

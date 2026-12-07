@@ -38,6 +38,9 @@ public struct KeptDraft: Codable, Equatable {
   public var protein: String
   public var carbs: String
   public var fat: String
+  // Optional so a draft kept before the estimate came back (0.4.x) still reads.
+  public var estimatedMacros: Macros?
+  public var estimateOnSave: Bool?
   public var sourceURL: String
   public var notes: String
   public var tags: [String]
@@ -56,6 +59,8 @@ public struct KeptDraft: Codable, Equatable {
     protein = draft.protein
     carbs = draft.carbs
     fat = draft.fat
+    estimatedMacros = draft.estimatedMacros
+    estimateOnSave = draft.estimateOnSave
     sourceURL = draft.sourceURL
     notes = draft.notes
     tags = draft.tags
@@ -100,6 +105,8 @@ public struct KeptDraft: Codable, Equatable {
     draft.protein = protein
     draft.carbs = carbs
     draft.fat = fat
+    draft.estimatedMacros = estimatedMacros
+    draft.estimateOnSave = estimateOnSave ?? false
     draft.sourceURL = sourceURL
     draft.notes = notes
     draft.tags = tags

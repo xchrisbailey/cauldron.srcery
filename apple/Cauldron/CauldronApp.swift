@@ -1,5 +1,6 @@
 import CauldronImports
 import CauldronKit
+import Network
 import SwiftData
 import SwiftUI
 #if DEBUG && os(macOS)
@@ -87,7 +88,7 @@ struct CauldronApp: App {
         .environment(sync)
         .environment(ai)
         .environment(\.searchKeywords, keywords)
-        .sharedImports(sharedImports, keywords: keywords)
+        .sharedImports(sharedImports, ai: ai, keywords: keywords)
         .task {
           guard CauldronStore.launchMode == .synced || CauldronStore.launchMode == .local else {
             return
@@ -102,7 +103,8 @@ struct CauldronApp: App {
           }
           RecipeAIService.shareChoices(to: RecipeAIService.sharedDefaults)
         }
-        // A key moved or changed elsewhere is picked up when the app comes forward.
+        // A key moved or changed elsewhere is picked up when the app comes forward, and macro
+        // estimates that waited for the AI run then.
         .task(id: scenePhase) {
           guard scenePhase == .active else { return }
           guard CauldronStore.launchMode == .synced || CauldronStore.launchMode == .local else {
@@ -110,6 +112,18 @@ struct CauldronApp: App {
           }
           RecipeAIService.moveKeys(mode: CauldronStore.launchMode)
           ai.refreshKey()
+          // Started, not awaited: this task is cancelled when the phase changes, and that
+          // must not cancel an estimate on its way.
+          AIQueueRunner.start(in: container.mainContext, using: ai.estimator)
+        }
+        // They also run whenever the network comes back.
+        .task {
+          guard CauldronStore.launchMode == .synced || CauldronStore.launchMode == .local else {
+            return
+          }
+          for await path in NWPathMonitor() where path.status == .satisfied {
+            AIQueueRunner.start(in: container.mainContext, using: ai.estimator)
+          }
         }
         // Recipes that lack search keywords are read for them, one at a time and at low
         // priority, while the app is forward. The runner owns the work: going to the background

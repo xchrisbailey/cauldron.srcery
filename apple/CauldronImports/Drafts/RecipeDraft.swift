@@ -39,10 +39,20 @@ public struct RecipeDraft: Equatable {
   public var fat = "" {
     didSet { if fat != oldValue { review.remove(.macros) } }
   }
-  /// What the imported page published: Save marks those numbers as the page's for as long as
-  /// the fields still hold them. The macro fields aren't shown any more (#279); they carry a
-  /// recipe's stored numbers through an edit unchanged.
+  /// What the model estimated into the four fields above. Save keeps those numbers marked as
+  /// an estimate for as long as the fields still hold them; changing one makes it the cook's.
+  public var estimatedMacros: Macros?
+  /// What the imported page published, the same way: Save marks those numbers as the page's
+  /// for as long as the fields still hold them.
   public var pageMacros: Macros?
+  /// The AI couldn't be reached (or was too slow) when an estimate was wanted, so Save queues
+  /// one for the saved recipe (if it has no numbers by then).
+  public var estimateOnSave = false
+  /// The saved recipe's numbers as the fields showed them when the editor opened. While the
+  /// fields still hold them, Save leaves the recipe's macros and their source as they are by
+  /// then, which may be an estimate that landed while the editor was open. Nil for a new
+  /// recipe. Never kept with a draft: only an edit has one, and an edit isn't kept.
+  public var storedMacros: Macros?
   public var sourceURL = "" {
     didSet { if sourceURL != oldValue { review.remove(.sourceUrl) } }
   }
@@ -76,18 +86,40 @@ public struct RecipeDraft: Equatable {
       fat: Self.grams(fat).number)
   }
 
+  /// Puts an estimate into the macro fields, to be checked before saving.
+  public mutating func fill(withEstimate macros: Macros) {
+    calories = Self.text(macros.calories)
+    protein = Self.gramsText(macros.protein)
+    carbs = Self.gramsText(macros.carbs)
+    fat = Self.gramsText(macros.fat)
+    // Read back from the fields, so what Save compares is what the cook sees.
+    estimatedMacros = typedMacros
+    estimateOnSave = false
+    // An estimate is for the cook to check (`divine` in the web editor flags it the same way).
+    review.insert(.macros)
+  }
+
   /// Puts the numbers an imported page published into the macro fields.
   public mutating func fill(withPage macros: Macros) {
     calories = Self.text(macros.calories)
-    protein = Self.text(macros.protein)
-    carbs = Self.text(macros.carbs)
-    fat = Self.text(macros.fat)
+    protein = Self.gramsText(macros.protein)
+    carbs = Self.gramsText(macros.carbs)
+    fat = Self.gramsText(macros.fat)
     pageMacros = typedMacros
   }
 
-  /// The ingredient lines as currently typed, with section headings and blank rows left out.
+  /// What the model is asked to estimate from: the ingredient lines as currently typed, with
+  /// section headings and blank rows left out.
   public var ingredientLines: [String] {
     ingredients.filter { !$0.isHeading && !$0.isBlank }.map { trimmed($0.text) }
+  }
+
+  /// The ask for an estimate, or nil when there is no ingredient to estimate from. Held to the
+  /// limits the web editor holds it to (`MacroEstimateInput.limited`).
+  public var estimateInput: MacroEstimateInput? {
+    MacroEstimateInput.limited(
+      title: title, servings: Self.whole(servings, in: 1...RecipeLimits.servings).number,
+      lines: ingredientLines)
   }
 
   /// A number as a field shows it; blank for none.
@@ -96,6 +128,16 @@ public struct RecipeDraft: Equatable {
   public static func text(_ number: Double?) -> String {
     guard let number else { return "" }
     return number == number.rounded() && abs(number) < 1e15 ? String(Int(number)) : String(number)
+  }
+
+  /// The locale gram fields and step timers are typed and shown in: the device's, pinned by
+  /// tests with `$numberLocale.withValue`.
+  @TaskLocal public static var numberLocale: Locale = .autoupdatingCurrent
+
+  /// A number of grams as its field shows it, with `numberLocale`'s decimal separator, so that
+  /// `grams` reads the same number back.
+  public static func gramsText(_ number: Double?) -> String {
+    number.map { localDecimalField($0, locale: numberLocale) } ?? ""
   }
 
   // MARK: Ingredients
@@ -252,7 +294,7 @@ public struct RecipeDraft: Equatable {
   /// set by hand the timer no longer follows the step's text.
   public mutating func setTimer(_ id: UUID, minutes text: String) {
     guard let index = steps.firstIndex(where: { $0.id == id }) else { return }
-    switch readStepTimerEntry(minutes: text) {
+    switch readStepTimerEntry(minutes: text, locale: Self.numberLocale) {
     case .clear:
       clearTimer(id)
     case .set(let seconds):

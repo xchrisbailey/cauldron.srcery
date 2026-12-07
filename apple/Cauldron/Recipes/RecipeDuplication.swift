@@ -30,6 +30,8 @@ enum RecipeDuplication {
     copy.stepsData = recipe.stepsData
     copy.macros = recipe.macros
     copy.macrosSourceRaw = recipe.macrosSourceRaw
+    // A queued estimate belongs to the original's job, so the copy isn't left waiting on one.
+    copy.macrosPending = false
     if let photo = recipe.photo, let data = photo.imageData {
       let photoCopy = PhotoRecord(imageData: data, width: photo.width, height: photo.height)
       context.insert(photoCopy)
