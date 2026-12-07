@@ -68,7 +68,7 @@ private struct StepTimerFields: View {
     _draft = draft
     self.stepID = stepID
     let seconds = draft.wrappedValue.steps.first { $0.id == stepID }?.timerSeconds
-    _minutes = State(initialValue: stepTimerMinutesText(seconds))
+    _minutes = State(initialValue: stepTimerMinutesText(seconds, locale: RecipeDraft.numberLocale))
   }
 
   private var seconds: Int? { draft.steps.first { $0.id == stepID }?.timerSeconds }

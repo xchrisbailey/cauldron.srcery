@@ -89,9 +89,9 @@ public struct RecipeDraft: Equatable {
   /// Puts an estimate into the macro fields, to be checked before saving.
   public mutating func fill(withEstimate macros: Macros) {
     calories = Self.text(macros.calories)
-    protein = Self.text(macros.protein)
-    carbs = Self.text(macros.carbs)
-    fat = Self.text(macros.fat)
+    protein = Self.gramsText(macros.protein)
+    carbs = Self.gramsText(macros.carbs)
+    fat = Self.gramsText(macros.fat)
     // Read back from the fields, so what Save compares is what the cook sees.
     estimatedMacros = typedMacros
     estimateOnSave = false
@@ -102,9 +102,9 @@ public struct RecipeDraft: Equatable {
   /// Puts the numbers an imported page published into the macro fields.
   public mutating func fill(withPage macros: Macros) {
     calories = Self.text(macros.calories)
-    protein = Self.text(macros.protein)
-    carbs = Self.text(macros.carbs)
-    fat = Self.text(macros.fat)
+    protein = Self.gramsText(macros.protein)
+    carbs = Self.gramsText(macros.carbs)
+    fat = Self.gramsText(macros.fat)
     pageMacros = typedMacros
   }
 
@@ -128,6 +128,16 @@ public struct RecipeDraft: Equatable {
   public static func text(_ number: Double?) -> String {
     guard let number else { return "" }
     return number == number.rounded() && abs(number) < 1e15 ? String(Int(number)) : String(number)
+  }
+
+  /// The locale gram fields and step timers are typed and shown in: the device's, pinned by
+  /// tests with `$numberLocale.withValue`.
+  @TaskLocal public static var numberLocale: Locale = .autoupdatingCurrent
+
+  /// A number of grams as its field shows it, with `numberLocale`'s decimal separator, so that
+  /// `grams` reads the same number back.
+  public static func gramsText(_ number: Double?) -> String {
+    number.map { localDecimalField($0, locale: numberLocale) } ?? ""
   }
 
   // MARK: Ingredients
@@ -284,7 +294,7 @@ public struct RecipeDraft: Equatable {
   /// set by hand the timer no longer follows the step's text.
   public mutating func setTimer(_ id: UUID, minutes text: String) {
     guard let index = steps.firstIndex(where: { $0.id == id }) else { return }
-    switch readStepTimerEntry(minutes: text) {
+    switch readStepTimerEntry(minutes: text, locale: Self.numberLocale) {
     case .clear:
       clearTimer(id)
     case .set(let seconds):

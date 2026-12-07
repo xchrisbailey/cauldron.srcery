@@ -1,4 +1,5 @@
 import CauldronKit
+import Foundation
 import Testing
 
 /// The correction fields of the editor. `readQuantityEntry` is ported from the `parseQuantity`
@@ -46,59 +47,93 @@ struct EditorEntryTests {
     #expect(readQuantityEntry("1.5") == .value(Quantity(min: 1.5, max: nil)))
   }
 
-  // MARK: Typed numbers
+  // MARK: Decimal numbers
 
-  @Test func aDecimalCommaReadsAsThePoint() {
-    #expect(typedNumber("12,5") == 12.5)
-    #expect(typedNumber(" 12,5 ") == 12.5)
-    #expect(typedNumber("12.5") == 12.5)
-    #expect(typedNumber("410") == 410)
+  private let point = Locale(identifier: "en_US")
+  private let comma = Locale(identifier: "de_DE")
+
+  @Test func aPointLocaleReadsAPointAndRefusesAnyComma() {
+    #expect(readLocalDecimal("12.5", locale: point) == 12.5)
+    #expect(readLocalDecimal(" 12.5 ", locale: point) == 12.5)
+    #expect(readLocalDecimal("410", locale: point) == 410)
+    // The comma groups thousands there, so "1,500" is not misread as 1.5.
+    for typed in ["1,500", "1,000", "12,5", "1,000.5", ","] {
+      #expect(readLocalDecimal(typed, locale: point) == nil, "\(typed)")
+    }
   }
 
-  @Test(arguments: ["1,2,3", "1.000,5", "1,000.5", ",", "", "abc"])
-  func thousandsSeparatorsAndNonNumbersAreRefused(typed: String) {
-    #expect(typedNumber(typed) == nil)
+  @Test func aCommaLocaleReadsACommaAndRefusesAnyPoint() {
+    #expect(readLocalDecimal("12,5", locale: comma) == 12.5)
+    #expect(readLocalDecimal("410", locale: comma) == 410)
+    // The point groups thousands there, so "1.000" is not misread as 1.
+    for typed in ["1.000,5", "1.000", "12.5", "1,2,3", ","] {
+      #expect(readLocalDecimal(typed, locale: comma) == nil, "\(typed)")
+    }
+  }
+
+  @Test(arguments: [12.5, 0.1, 1999.75, 30, 0, 0.30000000000000004])
+  func aNumberShownInAFieldReadsBackTheSame(number: Double) {
+    for locale in [point, comma] {
+      let shown = localDecimalField(number, locale: locale)
+      #expect(readLocalDecimal(shown, locale: locale) == number, "\(shown)")
+    }
+    #expect(localDecimalField(12.5, locale: comma) == "12,5")
+    #expect(localDecimalField(12.5, locale: point) == "12.5")
   }
 
   // MARK: Timer
 
   @Test func minutesBecomeSecondsRounded() {
-    #expect(readStepTimerEntry(minutes: "25") == .set(seconds: 1500))
-    #expect(readStepTimerEntry(minutes: "1.5") == .set(seconds: 90))
-    #expect(readStepTimerEntry(minutes: " 10 ") == .set(seconds: 600))
-    #expect(readStepTimerEntry(minutes: "0.01") == .set(seconds: 1))
+    #expect(readStepTimerEntry(minutes: "25", locale: point) == .set(seconds: 1500))
+    #expect(readStepTimerEntry(minutes: "1.5", locale: point) == .set(seconds: 90))
+    #expect(readStepTimerEntry(minutes: " 10 ", locale: point) == .set(seconds: 600))
+    #expect(readStepTimerEntry(minutes: "0.01", locale: point) == .set(seconds: 1))
   }
 
-  @Test func aCommaCanStandInForTheDecimalPoint() {
-    #expect(readStepTimerEntry(minutes: "1,5") == .set(seconds: 90))
-    #expect(readStepTimerEntry(minutes: "1,5,5") == .unchanged)
-    #expect(readStepTimerEntry(minutes: "1.000,5") == .unchanged)
+  @Test func aCommaIsTheDecimalPointOnlyWhereTheLocaleWritesOne() {
+    #expect(readStepTimerEntry(minutes: "1,5", locale: comma) == .set(seconds: 90))
+    #expect(readStepTimerEntry(minutes: "1,5,5", locale: comma) == .unchanged)
+    #expect(readStepTimerEntry(minutes: "1.000,5", locale: comma) == .unchanged)
+    // Where the comma groups thousands it is not a decimal mark.
+    #expect(readStepTimerEntry(minutes: "1,5", locale: point) == .unchanged)
+    #expect(stepTimerMinutesText(90, locale: comma) == "1,5")
+    #expect(
+      readStepTimerEntry(minutes: stepTimerMinutesText(90, locale: comma), locale: comma)
+        == .set(seconds: 90))
   }
 
   @Test func aBlankZeroOrNegativeEntryRemovesTheTimer() {
-    #expect(readStepTimerEntry(minutes: "") == .clear)
-    #expect(readStepTimerEntry(minutes: "  ") == .clear)
-    #expect(readStepTimerEntry(minutes: "0") == .clear)
-    #expect(readStepTimerEntry(minutes: "-5") == .clear)
+    #expect(readStepTimerEntry(minutes: "", locale: point) == .clear)
+    #expect(readStepTimerEntry(minutes: "  ", locale: point) == .clear)
+    #expect(readStepTimerEntry(minutes: "0", locale: point) == .clear)
+    #expect(readStepTimerEntry(minutes: "-5", locale: point) == .clear)
   }
 
   @Test func aTimerIsHeldToTheLimit() {
-    #expect(readStepTimerEntry(minutes: "4320") == .set(seconds: RecipeLimits.timerSeconds))
-    #expect(readStepTimerEntry(minutes: "99999") == .set(seconds: RecipeLimits.timerSeconds))
-    #expect(readStepTimerEntry(minutes: "1e300") == .set(seconds: RecipeLimits.timerSeconds))
+    #expect(
+      readStepTimerEntry(minutes: "4320", locale: point) == .set(seconds: RecipeLimits.timerSeconds)
+    )
+    #expect(
+      readStepTimerEntry(minutes: "99999", locale: point)
+        == .set(seconds: RecipeLimits.timerSeconds))
+    #expect(
+      readStepTimerEntry(minutes: "1e300", locale: point)
+        == .set(seconds: RecipeLimits.timerSeconds))
   }
 
   @Test func somethingThatIsNotANumberLeavesTheTimerAlone() {
-    #expect(readStepTimerEntry(minutes: "abc") == .unchanged)
-    #expect(readStepTimerEntry(minutes: "1.2.3") == .unchanged)
-    #expect(readStepTimerEntry(minutes: "Infinity") == .unchanged)
+    #expect(readStepTimerEntry(minutes: "abc", locale: point) == .unchanged)
+    #expect(readStepTimerEntry(minutes: "1.2.3", locale: point) == .unchanged)
+    #expect(readStepTimerEntry(minutes: "Infinity", locale: point) == .unchanged)
   }
 
   @Test func aTimerShowsInMinutesToOneDecimal() {
-    #expect(stepTimerMinutesText(nil) == "")
-    #expect(stepTimerMinutesText(1500) == "25")
-    #expect(stepTimerMinutesText(90) == "1.5")
-    #expect(stepTimerMinutesText(45) == "0.8")
-    #expect(readStepTimerEntry(minutes: stepTimerMinutesText(1500)) == .set(seconds: 1500))
+    #expect(stepTimerMinutesText(nil, locale: point) == "")
+    #expect(stepTimerMinutesText(1500, locale: point) == "25")
+    #expect(stepTimerMinutesText(90, locale: point) == "1.5")
+    #expect(stepTimerMinutesText(45, locale: point) == "0.8")
+    #expect(
+      readStepTimerEntry(minutes: stepTimerMinutesText(1500, locale: point), locale: point)
+        == .set(seconds: 1500))
   }
 }

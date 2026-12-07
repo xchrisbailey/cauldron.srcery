@@ -14,9 +14,9 @@ extension RecipeDraft {
     totalMinutes = Self.text(recipe.totalMinutes)
     let macros = recipe.macros
     calories = Self.text(macros.calories)
-    protein = Self.text(macros.protein)
-    carbs = Self.text(macros.carbs)
-    fat = Self.text(macros.fat)
+    protein = Self.gramsText(macros.protein)
+    carbs = Self.gramsText(macros.carbs)
+    fat = Self.gramsText(macros.fat)
     // Read back from the fields, so what Save compares is what the cook sees.
     storedMacros = typedMacros
     sourceURL = recipe.sourceURL ?? ""

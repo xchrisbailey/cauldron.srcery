@@ -35,22 +35,30 @@ extension UnitCode {
   public var editorLabel: String { abbreviation ?? singular }
 }
 
-/// A number as typed, trimmed, with a decimal comma read as the point: a decimal pad in some
-/// regions types "12,5". Only a single comma in a number with no point is taken that way. Nil
-/// for anything with more commas or both marks ("1,2,3", "1.000,5", "1,000.5"): those read as
-/// thousands separators, which no field accepts, so they are refused rather than misread.
-public func decimalPointText(_ text: String) -> String? {
+/// A decimal number typed in `locale`'s own way, rewritten with a point for parsing; nil when it
+/// can't be one. Only the locale's decimal separator is taken: a comma when the locale writes
+/// "12,5", a point otherwise. The other mark is never read as anything, because it is the
+/// locale's grouping separator and "1,500" in a point locale or "1.000" in a comma locale would
+/// otherwise be misread as 1.5 or 1. So in a point locale any comma makes the text invalid, and
+/// in a comma locale any point does, as does a second comma. Whole-number fields don't use this.
+public func localDecimalText(_ text: String, locale: Locale) -> String? {
   let typed = text.jsTrimmed()
-  let commas = typed.filter { $0 == "," }.count
-  if commas == 0 { return typed }
-  guard commas == 1, !typed.contains(".") else { return nil }
+  guard locale.decimalSeparator == "," else { return typed.contains(",") ? nil : typed }
+  guard !typed.contains("."), typed.filter({ $0 == "," }).count <= 1 else { return nil }
   return typed.replacingOccurrences(of: ",", with: ".")
 }
 
-/// A number typed into an editor field, with a decimal point or comma (`decimalPointText`). Nil
-/// for blank text or anything that isn't a number.
-public func typedNumber(_ text: String) -> Double? {
-  decimalPointText(text).flatMap { Double($0) }
+/// A decimal number typed in `locale`'s own way (`localDecimalText`); nil for blank text or
+/// anything that isn't a number.
+public func readLocalDecimal(_ text: String, locale: Locale) -> Double? {
+  localDecimalText(text, locale: locale).flatMap { Double($0) }
+}
+
+/// `number` as a field shows it in `locale`, so that `readLocalDecimal` reads back the same
+/// number: written as Swift writes it, with the point swapped for the locale's comma.
+public func localDecimalField(_ number: Double, locale: Locale) -> String {
+  let text = number == number.rounded() && abs(number) < 1e15 ? String(Int(number)) : String(number)
+  return locale.decimalSeparator == "," ? text.replacingOccurrences(of: ".", with: ",") : text
 }
 
 /// What a step's timer field says after a change.
@@ -64,10 +72,11 @@ public enum StepTimerEntry: Sendable, Hashable {
 }
 
 /// Reads minutes typed into a step's timer field. A blank or non-positive entry removes the
-/// timer; a number becomes seconds, rounded, and is held to the limit (`StepRows.tsx`). A comma
-/// stands in for the decimal point, as a keyboard in some regions types it (`decimalPointText`).
-public func readStepTimerEntry(minutes text: String) -> StepTimerEntry {
-  guard let typed = decimalPointText(text) else { return .unchanged }
+/// timer; a number becomes seconds, rounded, and is held to the limit (`StepRows.tsx`). The
+/// decimal separator is `locale`'s own (`localDecimalText`); text with the other mark is not a
+/// number.
+public func readStepTimerEntry(minutes text: String, locale: Locale) -> StepTimerEntry {
+  guard let typed = localDecimalText(text, locale: locale) else { return .unchanged }
   let value = jsNumber(typed)
   if typed.isEmpty || value <= 0 { return .clear }
   guard value.isFinite else { return .unchanged }
@@ -75,8 +84,10 @@ public func readStepTimerEntry(minutes text: String) -> StepTimerEntry {
   return .set(seconds: Int(min(seconds, Double(RecipeLimits.timerSeconds))))
 }
 
-/// A timer's length in minutes as the field shows it: "25", or "1.5" for ninety seconds.
-public func stepTimerMinutesText(_ seconds: Int?) -> String {
+/// A timer's length in minutes as the field shows it in `locale`: "25", or "1.5" for ninety
+/// seconds ("1,5" where the locale writes a decimal comma), so it reads back the same.
+public func stepTimerMinutesText(_ seconds: Int?, locale: Locale) -> String {
   guard let seconds else { return "" }
-  return jsString(jsRound(Double(seconds) / 60 * 10) / 10)
+  let text = jsString(jsRound(Double(seconds) / 60 * 10) / 10)
+  return locale.decimalSeparator == "," ? text.replacingOccurrences(of: ".", with: ",") : text
 }
