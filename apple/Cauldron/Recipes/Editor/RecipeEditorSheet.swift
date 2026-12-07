@@ -297,8 +297,7 @@ struct RecipeEditorSheet: View {
       // An estimate that couldn't be had while editing is asked for now, with the saved
       // ingredients; if the AI is still out of reach it waits in the queue.
       if RecipeMacroEstimates.queueAfterSave(of: draft, saved: saved, in: context), let ai {
-        let context = context
-        Task { await AIQueueRunner.drain(in: context, using: ai.estimator) }
+        AIQueueRunner.start(in: context, using: ai.estimator)
       }
       if shared != nil, let sharing {
         let context = context

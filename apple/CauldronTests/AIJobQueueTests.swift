@@ -129,11 +129,14 @@ struct AIJobQueueTests {
     AIJobQueue.enqueueMacros(for: recipe, in: context)
     let bad = ScriptedTransport.Reply.status(200, answer(#"{"nope":1}"#))
     let (ai, _, _) = service([bad, bad, bad])
-    await AIJobQueue.drain(in: context, using: ai.estimator)
+    let start = Date.now
+    await AIJobQueue.drain(in: context, using: ai.estimator, now: start)
     #expect(try jobs().first?.attempts == 1)
     #expect(try jobs().first?.status == .waiting)
-    await AIJobQueue.drain(in: context, using: ai.estimator)
-    await AIJobQueue.drain(in: context, using: ai.estimator)
+    for step in 1...2 {
+      let later = start.addingTimeInterval(Double(step) * (AIJobQueue.retryBackoff + 1))
+      await AIJobQueue.drain(in: context, using: ai.estimator, now: later)
+    }
     let job = try #require(try jobs().first)
     #expect(job.status == .failed && job.attempts == 3)
     #expect(!recipe.macrosPending)

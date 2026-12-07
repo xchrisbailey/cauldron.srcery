@@ -112,7 +112,9 @@ struct CauldronApp: App {
           }
           RecipeAIService.moveKeys(mode: CauldronStore.launchMode)
           ai.refreshKey()
-          await AIQueueRunner.drain(in: container.mainContext, using: ai.estimator)
+          // Started, not awaited: this task is cancelled when the phase changes, and that
+          // must not cancel an estimate on its way.
+          AIQueueRunner.start(in: container.mainContext, using: ai.estimator)
         }
         // They also run whenever the network comes back.
         .task {
@@ -120,7 +122,7 @@ struct CauldronApp: App {
             return
           }
           for await path in NWPathMonitor() where path.status == .satisfied {
-            await AIQueueRunner.drain(in: container.mainContext, using: ai.estimator)
+            AIQueueRunner.start(in: container.mainContext, using: ai.estimator)
           }
         }
         // Recipes that lack search keywords are read for them, one at a time and at low

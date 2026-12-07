@@ -121,7 +121,11 @@ struct RecipeEstimateTests {
     let recipe = shakshuka(in: context)
     AIJobQueue.enqueueMacros(for: recipe, in: context)
     let (ai, transport, _) = service([badAnswer, badAnswer, badAnswer, goodAnswer])
-    for _ in 0..<6 { await AIJobQueue.drain(in: context, using: ai.estimator) }
+    let start = Date.now
+    for step in 0..<6 {
+      let now = start.addingTimeInterval(Double(step) * (AIJobQueue.retryBackoff + 1))
+      await AIJobQueue.drain(in: context, using: ai.estimator, now: now)
+    }
     #expect(transport.requests.count == 3)
     #expect(try jobs().map(\.status) == [.failed])
     #expect(RecipeMacroEstimates.state(of: recipe) == .failed)
@@ -129,7 +133,10 @@ struct RecipeEstimateTests {
     // Marked waiting elsewhere, with only the failed job here.
     recipe.macrosPending = true
     try context.save()
-    for _ in 0..<3 { await AIJobQueue.drain(in: context, using: ai.estimator) }
+    for step in 6..<9 {
+      let now = start.addingTimeInterval(Double(step) * (AIJobQueue.retryBackoff + 1))
+      await AIJobQueue.drain(in: context, using: ai.estimator, now: now)
+    }
     #expect(transport.requests.count == 3)
     #expect(try jobs().map(\.status) == [.failed])
     #expect(RecipeMacroEstimates.state(of: recipe) == .failed)

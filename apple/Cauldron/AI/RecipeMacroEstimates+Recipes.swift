@@ -100,6 +100,6 @@ extension RecipeMacroEstimates {
     guard !bad.isEmpty else { return }
     for job in bad { job.status = .failed }
     recipe.macrosPending = false
-    try? context.save()
+    AIJobQueue.commit(context)
   }
 }
