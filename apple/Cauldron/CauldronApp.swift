@@ -17,6 +17,7 @@ struct CauldronApp: App {
   @State private var sync = SyncStatusModel(
     account: LiveICloudAccount(mode: CauldronStore.launchMode))
   @State private var ai = RecipeAIService.forLaunch(mode: CauldronStore.launchMode)
+  @State private var reminders = RemindersService.forLaunch(mode: CauldronStore.launchMode)
   /// Writes search keywords after a save, on the device's own model and nowhere else. Under test
   /// there is no model.
   @State private var keywords = SearchKeywordRunner(
@@ -88,6 +89,7 @@ struct CauldronApp: App {
         .environment(sync)
         .environment(ai)
         .environment(\.searchKeywords, keywords)
+        .remindersScene(reminders)
         .sharedImports(sharedImports, ai: ai, keywords: keywords)
         .task {
           guard CauldronStore.launchMode == .synced || CauldronStore.launchMode == .local else {
@@ -156,6 +158,7 @@ struct CauldronApp: App {
             .environment(sync)
             .environment(ai)
             .environment(\.searchKeywords, keywords)
+            .remindersScene(reminders)
             .cauldronAppearance()
         }
       }
@@ -177,6 +180,7 @@ struct CauldronApp: App {
         SettingsView()
           .environment(sync)
           .environment(ai)
+          .remindersScene(reminders)
           .frame(minWidth: 480, idealWidth: 540, minHeight: 420, idealHeight: 680)
           .cauldronAppearance()
       }

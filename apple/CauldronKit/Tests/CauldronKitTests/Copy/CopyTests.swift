@@ -31,7 +31,7 @@ private let catalogue: Walk = {
 /// Sections that exist only in the native app, so the TypeScript reference has no copy of them.
 private let nativeOnlyPrefixes = [
   "settings.", "export.", "recipeEditor.", "brewMode.", "macMenu.", "importNative.",
-  "libraryNative.",
+  "libraryNative.", "reminders.",
 ]
 
 private func isNativeOnly(_ path: String) -> Bool {
@@ -77,6 +77,48 @@ struct CopyTests {
     let settings = catalogue.strings.filter { $0.key.hasPrefix("settings.") }
     #expect(settings.count > 8)
     #expect(settings.values.allSatisfy { $0.tone == .plain })
+  }
+
+  @Test func remindersIsNativeOnlyAndPlain() {
+    let reminders = catalogue.strings.filter { $0.key.hasPrefix("reminders.") }
+    #expect(reminders.count == 24)
+    #expect(reminders.values.allSatisfy { $0.tone == .plain })
+
+    #expect(Copy.reminders.sheet.setupTitle == .plain("Allow access to Reminders"))
+    #expect(
+      Copy.reminders.sheet.setupBody
+        == .plain(
+          "Cauldron needs access to your Reminders lists so you can pick one and add ingredients. Nothing is added until you confirm."
+        )
+    )
+    #expect(Copy.reminders.sheet.setupButton == .plain("Allow access to Reminders"))
+    #expect(
+      Copy.reminders.sheet.chooseListPrompt == .plain("Choose a Reminders list for this device.")
+    )
+
+    let sheetMissing = Copy.reminders.sheet.missingList("Groceries")
+    #expect(
+      sheetMissing == .plain("Groceries isn't available anymore. Pick another list to continue."))
+
+    let missing = Copy.reminders.settings.missingList("Groceries")
+    #expect(missing.tone == .plain)
+    #expect(missing.text == "Groceries isn't available in Reminders anymore. Choose another list.")
+
+    let addedOne = Copy.reminders.recipe.added(1, to: "Groceries")
+    #expect(addedOne == .plain("Added 1 item to Groceries."))
+    let addedMany = Copy.reminders.recipe.added(4, to: "Groceries")
+    #expect(addedMany == .plain("Added 4 items to Groceries."))
+
+    let selected = Copy.reminders.sheet.selectedCount(3, total: 5)
+    #expect(selected == .plain("3 of 5 selected"))
+
+    let addOne = Copy.reminders.sheet.addItems(1, to: "Groceries")
+    #expect(addOne == .plain("Add 1 item to Groceries"))
+    let addMany = Copy.reminders.sheet.addItems(3, to: "Groceries")
+    #expect(addMany == .plain("Add 3 items to Groceries"))
+
+    let saveFailed = Copy.reminders.sheet.saveFailed("Groceries")
+    #expect(saveFailed == .plain("Couldn't add items to Groceries. Try again."))
   }
 
   @Test func closeMatchCopyIsNativeOnlyAndPlain() {
@@ -273,6 +315,14 @@ struct CopyWordingTests {
       all["ai.waiting(\(count))"] = settings.waiting(count)
     }
     all["importNative.estimatedMacros"] = Copy.importNative.estimatedMacros("420 kcal")
+    all["reminders.settings.missingList"] = Copy.reminders.settings.missingList("Groceries")
+    all["reminders.recipe.added(1)"] = Copy.reminders.recipe.added(1, to: "Groceries")
+    all["reminders.recipe.added(4)"] = Copy.reminders.recipe.added(4, to: "Groceries")
+    all["reminders.sheet.selectedCount"] = Copy.reminders.sheet.selectedCount(2, total: 5)
+    all["reminders.sheet.addItems(1)"] = Copy.reminders.sheet.addItems(1, to: "Groceries")
+    all["reminders.sheet.addItems(4)"] = Copy.reminders.sheet.addItems(4, to: "Groceries")
+    all["reminders.sheet.missingList"] = Copy.reminders.sheet.missingList("Groceries")
+    all["reminders.sheet.saveFailed"] = Copy.reminders.sheet.saveFailed("Groceries")
     return all
   }
 

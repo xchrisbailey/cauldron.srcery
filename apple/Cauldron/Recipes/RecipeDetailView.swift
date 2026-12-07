@@ -8,15 +8,27 @@ import SwiftUI
 @MainActor
 @Observable
 final class RecipeDetailState {
+  struct RemindersPresentation: Identifiable {
+    let id = UUID()
+    let model: RemindersReviewModel
+  }
+
   var scale: Scale
   /// The ingredients ticked off while cooking. Not kept: it starts empty each time the page
   /// opens, as on the web.
   var checked: Set<Int> = []
   /// The editor, held here so the Recipe menu can open it.
   var editing = false
+  /// The Reminders ingredient review sheet, held here so iPhone Duo fold/unfold and menus
+  /// preserve it.
+  var reminders: RemindersPresentation?
   /// The copy just made, whose editor is open.
   var copy: RecipeRecord?
   var couldntCopy = false
+
+  var hasPresentedSheet: Bool {
+    editing || reminders != nil || copy != nil
+  }
 
   init(servings: Int?) {
     self.scale = .initial(servings: servings)
@@ -69,6 +81,9 @@ struct RecipeDetailView: View {
   /// What the page says after Cooked it today, for a moment.
   @State private var cookedNote: CookedNote?
   @State private var cookedNoteCount = 0
+  /// What the page says after adding ingredients to Reminders, for a moment.
+  @State private var remindersNote: String?
+  @State private var remindersNoteCount = 0
   /// Where the page's own title ends in the scrolled content, and whether it has scrolled out of
   /// sight. Until it has, the page's title is the only one; the navigation bar's takes over then.
   @State private var titleBottom: CGFloat = .infinity
@@ -86,8 +101,7 @@ struct RecipeDetailView: View {
     _ownState = State(initialValue: RecipeDetailState(servings: recipe.servings))
     #if os(macOS)
       _commands = State(
-        initialValue: RecipeCommands(
-          isBanished: recipe.isBanished, canOpenInWindow: !inOwnWindow))
+        initialValue: Self.makeCommands(for: recipe, inOwnWindow: inOwnWindow))
     #endif
   }
 
@@ -100,6 +114,51 @@ struct RecipeDetailView: View {
   /// What this page prints, at the scale and in the units on screen.
   private var printout: RecipePrintout {
     RecipePrintout(recipe, scale: detailState.scale, units: units)
+  }
+
+  static func canAddToReminders(_ recipe: RecipeRecord) -> Bool {
+    !recipe.isBanished && RemindersReviewSelection.hasSendableIngredients(recipe.ingredients)
+  }
+
+  static func openReminders(
+    for recipe: RecipeRecord,
+    state: RecipeDetailState,
+    units: UnitSystemChoice = .asWritten
+  ) {
+    guard canAddToReminders(recipe), !state.hasPresentedSheet else { return }
+    state.reminders = RecipeDetailState.RemindersPresentation(
+      model: RemindersReviewModel(
+        recipe: recipe,
+        scale: state.scale,
+        unitChoice: units
+      )
+    )
+  }
+
+  #if os(macOS)
+    static func makeCommands(for recipe: RecipeRecord, inOwnWindow: Bool) -> RecipeCommands {
+      RecipeCommands(
+        isBanished: recipe.isBanished,
+        canOpenInWindow: !inOwnWindow,
+        canSendToReminders: RemindersReviewSelection.hasSendableIngredients(recipe.ingredients))
+    }
+
+    static func syncCommands(_ commands: RecipeCommands, for recipe: RecipeRecord) {
+      commands.isBanished = recipe.isBanished
+      commands.canSendToReminders = RemindersReviewSelection.hasSendableIngredients(
+        recipe.ingredients)
+    }
+
+    static func focusedCommands(
+      _ commands: RecipeCommands,
+      state: RecipeDetailState
+    ) -> RecipeCommands? {
+      state.hasPresentedSheet ? nil : commands
+    }
+  #endif
+
+  private var remindersDisabled: Bool {
+    !Self.canAddToReminders(recipe)
   }
 
   var body: some View {
@@ -132,10 +191,22 @@ struct RecipeDetailView: View {
     #endif
     .toolbar { recipeTools }
     .sheet(isPresented: $detailState.editing) { RecipeEditorSheet(recipe: recipe) }
+    .sheet(item: $detailState.reminders) { presentation in
+      RemindersReviewSheet(
+        model: presentation.model,
+        onSent: showRemindersSent
+      )
+      .id(presentation.id)
+    }
     .task(id: cookedNoteCount) {
       guard cookedNote != nil else { return }
       try? await Task.sleep(for: .seconds(4))
       if !Task.isCancelled { cookedNote = nil }
+    }
+    .task(id: remindersNoteCount) {
+      guard remindersNote != nil else { return }
+      try? await Task.sleep(for: .seconds(4))
+      if !Task.isCancelled { remindersNote = nil }
     }
     .onScrollGeometryChange(for: Bool.self) { [titleBottom] geometry in
       geometry.contentOffset.y + geometry.contentInsets.top >= titleBottom
@@ -148,17 +219,30 @@ struct RecipeDetailView: View {
     #endif
     .sheet(item: $detailState.copy) { RecipeCopySheet(copy: $0) }
     #if os(macOS)
-      .focusedSceneValue(commands)
-      .onChange(of: recipe.isBanished) { _, banished in commands.isBanished = banished }
-      .onChange(of: commands.editCount) { detailState.editing = true }
+      .focusedSceneValue(Self.focusedCommands(commands, state: detailState))
+      .onChange(of: recipe.isBanished) { _, _ in Self.syncCommands(commands, for: recipe) }
+      .onChange(of: recipe.ingredientsData) { _, _ in Self.syncCommands(commands, for: recipe) }
+      .onChange(of: commands.editCount) {
+        guard !detailState.hasPresentedSheet else { return }
+        detailState.editing = true
+      }
       .onChange(of: commands.brewCount) {
+        guard !detailState.hasPresentedSheet else { return }
         openWindow(value: BrewRequest(recipeID: recipe.id, scale: detailState.scale))
       }
       .onChange(of: commands.openInWindowCount) {
+        guard !detailState.hasPresentedSheet else { return }
         openWindow(value: RecipeWindowRequest(recipeID: recipe.id))
       }
-      .onChange(of: commands.duplicateCount) { makeCopy() }
-      .onChange(of: commands.printCount) { RecipePrinting.print(printout) }
+      .onChange(of: commands.duplicateCount) {
+        guard !detailState.hasPresentedSheet else { return }
+        makeCopy()
+      }
+      .onChange(of: commands.printCount) {
+        guard !detailState.hasPresentedSheet else { return }
+        RecipePrinting.print(printout)
+      }
+      .onChange(of: commands.remindersCount) { openReminders() }
     #endif
   }
 
@@ -355,6 +439,14 @@ struct RecipeDetailView: View {
       }
     }
     .disabled(recipe.isBanished)
+    Button(action: openReminders) {
+      Label {
+        Text(verbatim: Copy.reminders.recipe.addAction.text)
+      } icon: {
+        Image(systemName: "checklist")
+      }
+    }
+    .disabled(remindersDisabled)
     printItem
     #if os(macOS)
       if !inOwnWindow {
@@ -419,6 +511,17 @@ struct RecipeDetailView: View {
     AccessibilityNotification.Announcement(note.text).post()
   }
 
+  private func openReminders() {
+    Self.openReminders(for: recipe, state: detailState, units: units)
+  }
+
+  private func showRemindersSent(count: Int, listTitle: String) {
+    let message = Copy.reminders.recipe.added(count, to: listTitle).text
+    remindersNote = message
+    remindersNoteCount += 1
+    AccessibilityNotification.Announcement(message).post()
+  }
+
   // MARK: Ingredients and method
 
   private var columns: some View {
@@ -440,14 +543,16 @@ struct RecipeDetailView: View {
       system: units)
     let lineCount = rows.filter { if case .line = $0 { true } else { false } }.count
     return VStack(alignment: .leading, spacing: Space.s2) {
-      HStack(alignment: .firstTextBaseline) {
-        sectionTitle(Copy.recipeView.ingredients)
-        Spacer(minLength: Space.s2)
-        if lineCount > 0 {
-          Text(verbatim: Copy.recipeView.checked(detailState.checked.count, lineCount).text)
-            .bedrockType(.code)
-            .foregroundStyle(Brand.Colors.textMuted)
+      ingredientsHeader(lineCount: lineCount)
+      if let remindersNote {
+        Label {
+          Text(verbatim: remindersNote)
+            .bedrockType(.callout)
+        } icon: {
+          Image(systemName: "checkmark.circle.fill")
         }
+        .foregroundStyle(Brand.Colors.successText)
+        .accessibilityElement(children: .combine)
       }
       Picker(
         selection: Binding(
@@ -522,6 +627,61 @@ struct RecipeDetailView: View {
         }
       }
     }
+  }
+
+  private func ingredientsHeader(lineCount: Int) -> some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(alignment: .center, spacing: Space.s2) {
+        sectionTitle(Copy.recipeView.ingredients)
+          .fixedSize(horizontal: true, vertical: false)
+        Spacer(minLength: Space.s2)
+        if lineCount > 0 {
+          checkedCount(lineCount: lineCount)
+            .fixedSize(horizontal: true, vertical: false)
+        }
+        addToRemindersPill(singleLine: true)
+          .fixedSize(horizontal: true, vertical: false)
+      }
+      VStack(alignment: .leading, spacing: Space.s2) {
+        HStack(alignment: .firstTextBaseline) {
+          sectionTitle(Copy.recipeView.ingredients)
+          Spacer(minLength: Space.s2)
+          if lineCount > 0 {
+            checkedCount(lineCount: lineCount)
+          }
+        }
+        addToRemindersPill(singleLine: false)
+      }
+    }
+  }
+
+  private func checkedCount(lineCount: Int) -> some View {
+    Text(verbatim: Copy.recipeView.checked(detailState.checked.count, lineCount).text)
+      .bedrockType(.code)
+      .foregroundStyle(Brand.Colors.textMuted)
+  }
+
+  private func addToRemindersPill(singleLine: Bool) -> some View {
+    Button(action: openReminders) {
+      Label {
+        Text(verbatim: Copy.reminders.recipe.addAction.text)
+          .lineLimit(singleLine ? 1 : nil)
+          .multilineTextAlignment(.leading)
+      } icon: {
+        Image(systemName: "checklist")
+      }
+      .bedrockType(.callout)
+      .foregroundStyle(Brand.Colors.text)
+      .padding(.horizontal, Space.s3)
+      .padding(.vertical, Space.s1)
+      .frame(minHeight: 32)
+      .background(Brand.Colors.bgSubtle, in: Capsule())
+      .opacity(remindersDisabled ? 0.4 : 1)
+      .frame(minWidth: 44, minHeight: 44)
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .disabled(remindersDisabled)
   }
 
   private func sectionTitle(_ title: CopyString) -> some View {

@@ -27,7 +27,7 @@ final class LibraryCommands {
 @MainActor
 @Observable
 final class RecipeCommands {
-  /// A banished recipe can't be copied.
+  /// A banished recipe can't be copied or added to Reminders.
   var isBanished: Bool
   /// False in a recipe's own window, which is already what it would open.
   var canOpenInWindow: Bool
@@ -35,23 +35,28 @@ final class RecipeCommands {
   var canDuplicate: Bool
   /// False where the recipe can't be printed.
   var canPrint: Bool
+  /// False where the recipe can't be added to Reminders.
+  var canSendToReminders: Bool
 
   private(set) var editCount = 0
   private(set) var brewCount = 0
   private(set) var openInWindowCount = 0
   private(set) var duplicateCount = 0
   private(set) var printCount = 0
+  private(set) var remindersCount = 0
 
   init(
     isBanished: Bool = false,
     canOpenInWindow: Bool = true,
     canDuplicate: Bool = true,
-    canPrint: Bool = true
+    canPrint: Bool = true,
+    canSendToReminders: Bool = true
   ) {
     self.isBanished = isBanished
     self.canOpenInWindow = canOpenInWindow
     self.canDuplicate = canDuplicate
     self.canPrint = canPrint
+    self.canSendToReminders = canSendToReminders
   }
 
   func edit() { editCount += 1 }
@@ -68,6 +73,10 @@ final class RecipeCommands {
     guard canPrint else { return }
     printCount += 1
   }
+  func sendToReminders() {
+    guard !isBanished, canSendToReminders else { return }
+    remindersCount += 1
+  }
 }
 
 /// A menu item that acts on the front window. New Window isn't one: it needs no window.
@@ -78,6 +87,7 @@ enum MenuCommand: CaseIterable {
   case summonRecipe
   case editRecipe
   case brewRecipe
+  case addToReminders
   case duplicateRecipe
   case printRecipe
   case openRecipeInWindow
@@ -94,6 +104,7 @@ enum MenuCommand: CaseIterable {
     case .summonRecipe: KeyboardShortcut("k", modifiers: .command)
     case .editRecipe: KeyboardShortcut("e", modifiers: .command)
     case .brewRecipe: KeyboardShortcut("b", modifiers: .command)
+    case .addToReminders: KeyboardShortcut("r", modifiers: [.command, .shift])
     case .duplicateRecipe: KeyboardShortcut("d", modifiers: .command)
     case .printRecipe: KeyboardShortcut("p", modifiers: .command)
     case .openRecipeInWindow: KeyboardShortcut("o", modifiers: [.command, .shift])
@@ -113,6 +124,7 @@ struct FrontWindow {
     switch command {
     case .newRecipe, .importRecipe, .findRecipes, .summonRecipe: library != nil
     case .editRecipe, .brewRecipe: recipe != nil
+    case .addToReminders: recipe.map { !$0.isBanished && $0.canSendToReminders } ?? false
     case .duplicateRecipe: recipe.map { !$0.isBanished && $0.canDuplicate } ?? false
     case .printRecipe: recipe?.canPrint ?? false
     case .openRecipeInWindow: recipe?.canOpenInWindow ?? false
@@ -127,6 +139,7 @@ struct FrontWindow {
     case .summonRecipe: Copy.recipes.summon.text(wording)
     case .editRecipe: Copy.recipeView.edit.text
     case .brewRecipe: Copy.recipes.startBrewing.text(wording)
+    case .addToReminders: Copy.macMenu.addToReminders.text
     case .duplicateRecipe: Copy.recipeView.duplicate.text
     case .printRecipe: Copy.recipeView.print.text
     case .openRecipeInWindow: Copy.macMenu.openInNewWindow.text
@@ -143,6 +156,7 @@ struct FrontWindow {
     case .summonRecipe: library?.summon()
     case .editRecipe: recipe?.edit()
     case .brewRecipe: recipe?.brew()
+    case .addToReminders: recipe?.sendToReminders()
     case .duplicateRecipe: recipe?.duplicate()
     case .printRecipe: recipe?.printRecipe()
     case .openRecipeInWindow: recipe?.openInWindow()
