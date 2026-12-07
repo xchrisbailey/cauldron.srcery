@@ -2,7 +2,7 @@
 
 @AGENTS.md
 
-A personal recipe box, by srcery. It is a native iOS 27 / macOS 27 SwiftUI app with no server, built for Chris and installed through TestFlight. The plan lives in the native epic, [#157](https://github.com/xchrisbailey/cauldron.srcery/issues/157): every ticket is a sub-issue of it and says what it depends on and when it's done. The decisions behind it are in `docs/native/decisions.md`. Meal planning and macro tracking moved out of Cauldron to a separate future app, Macro Major (decision 35, epic [#285](https://github.com/xchrisbailey/cauldron.srcery/issues/285)); don't add them back here.
+A personal recipe box, by srcery. It is a native iOS 27 / macOS 27 SwiftUI app with no server, built for Chris and installed through TestFlight. The plan lives in the native epic, [#157](https://github.com/xchrisbailey/cauldron.srcery/issues/157): every ticket is a sub-issue of it and says what it depends on and when it's done. The decisions behind it are in `docs/native/decisions.md`. Meal planning and macro tracking moved out of Cauldron to a separate future app, Macro Major (decision 35, epic [#285](https://github.com/xchrisbailey/cauldron.srcery/issues/285)); don't add them back here. A recipe's own macros stay in Cauldron (decision 40).
 
 ## Layout
 
