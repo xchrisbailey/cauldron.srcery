@@ -38,6 +38,7 @@
         item(.editRecipe)
         item(.brewRecipe)
         Divider()
+        item(.addToReminders)
         item(.duplicateRecipe)
         item(.printRecipe)
         Divider()

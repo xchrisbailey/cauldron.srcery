@@ -11,6 +11,8 @@ extension Copy {
     public let importRecipe = plain("Import Recipe…")
     public let findRecipes = plain("Find Recipes")
     public let openInNewWindow = plain("Open in New Window")
+    /// Recipe > Add to Reminders…, which opens the Reminders ingredient review sheet.
+    public let addToReminders = plain("Add to Reminders…")
 
     public init() {}
   }
