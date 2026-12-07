@@ -1,5 +1,5 @@
 /// How a string speaks. The brand rule is magic verbs with plain nouns: `voice` is for the
-/// verbs (Conjure, Distill, Brew, Divine, Banish) and `plain` for everything else. A voice string has
+/// verbs (Conjure, Distill, Summon, Brew, Divine, Banish) and `plain` for everything else. A voice string has
 /// two forms: the everyday one, used by default, and the magic one, which Settings' Magic words
 /// switch brings back.
 /// Errors, quantities, step controls and the literal part of delete confirmations are always
