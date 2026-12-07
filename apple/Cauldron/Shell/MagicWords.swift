@@ -2,8 +2,8 @@ import CauldronKit
 import SwiftUI
 
 /// The Magic words switch (#292): off by default, it swaps the everyday words for the spellbook
-/// ones (Conjure, Distill, Summon, Brew, Banish). Like the appearance it is per device, kept in
-/// `UserDefaults` rather than `PreferencesRecord`.
+/// ones (Conjure, Distill, Summon, Brew, Divine, Banish). Like the appearance it is per device,
+/// kept in `UserDefaults` rather than `PreferencesRecord`.
 enum MagicWords {
   /// The `UserDefaults` key `@AppStorage` reads.
   static let storageKey = "magicWords"

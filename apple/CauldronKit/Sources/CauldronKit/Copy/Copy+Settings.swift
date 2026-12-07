@@ -171,7 +171,7 @@ extension Copy {
       public let title = plain("Wording")
       public let magicWords = plain("Magic words")
       public let magicWordsNote = plain(
-        "Swap everyday words for spellbook ones: Conjure, Distill, Brew, Banish.")
+        "Swap everyday words for spellbook ones: Conjure, Distill, Brew, Divine, Banish.")
 
       public init() {}
     }

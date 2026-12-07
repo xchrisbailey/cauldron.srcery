@@ -66,6 +66,24 @@ extension RecipeMacroEstimates {
     return true
   }
 
+  /// Settings' estimate for every recipe: queues one for each recipe `isMissingMacros` picks,
+  /// in one save. Returns how many it queued; the caller runs the queue.
+  @discardableResult
+  static func requestAllMissing(in context: ModelContext) -> Int {
+    let recipes = (try? context.fetch(FetchDescriptor<RecipeRecord>())) ?? []
+    let missing = recipes.filter(isMissingMacros)
+    guard !missing.isEmpty else { return 0 }
+    for recipe in missing { AIJobQueue.enqueueMacros(for: recipe, in: context) }
+    AIJobQueue.commit(context)
+    return missing.count
+  }
+
+  /// Whether no recipe in `recipes` could have an estimate and has no numbers: none missing,
+  /// waiting or given up. Settings says so only then.
+  static func everyRecipeHasMacros(_ recipes: [RecipeRecord]) -> Bool {
+    !recipes.contains { canEstimate($0) && $0.macros == .none }
+  }
+
   /// After the editor saved `recipe` from `draft`: queues the estimate the AI couldn't give
   /// while the cook was editing (out of reach, or too slow), using the ingredients as saved. A
   /// draft that holds an estimate, or numbers the page published or the cook typed, has nothing
