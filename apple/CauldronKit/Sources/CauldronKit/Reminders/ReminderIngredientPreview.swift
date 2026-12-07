@@ -73,7 +73,7 @@ public struct ReminderIngredientPreview: Sendable, Hashable {
         factor: 1,
         system: system
       )
-      return "\(primary) (\(formattedAlt))"
+      return formatDualMeasure(primary, alt: formattedAlt)
     }
 
     switch system {
@@ -90,7 +90,7 @@ public struct ReminderIngredientPreview: Sendable, Hashable {
         factor: factor,
         system: .asWritten
       )
-      return "\(primary) (\(formattedAlt))"
+      return formatDualMeasure(primary, alt: formattedAlt)
     case .metric:
       if alt.unit.system == .metric {
         return formatDisplayMeasure(
@@ -141,19 +141,33 @@ public struct ReminderIngredientPreview: Sendable, Hashable {
     isSingularCupAmount(amount) ? UnitCode.cup.singular : UnitCode.cup.plural
   }
 
+  private static let rangeSeparator = JSRegex("\\s*(?:–|—|-)\\s*|\\s+to\\s+", ignoreCase: true)
+
   private static let singularCupFractions: Set<String> = [
     "⅛", "⅙", "¼", "⅓", "⅜", "½", "⅝", "⅔", "¾", "⅚", "⅞",
   ]
 
   static func isSingularCupAmount(_ amount: String) -> Bool {
-    let trimmed = amount.trimmingCharacters(in: .whitespacesAndNewlines)
-    if trimmed == "1" || singularCupFractions.contains(trimmed) {
+    let bound = upperBound(of: amount)
+    if bound == "1" || singularCupFractions.contains(bound) {
       return true
     }
-    if let value = Double(trimmed), value.isFinite, value > 0, value <= 1 {
+    if let value = Double(bound), value.isFinite, value > 0, value <= 1 {
       return true
     }
     return false
+  }
+
+  private static func upperBound(of amount: String) -> String {
+    let trimmed = amount.trimmingCharacters(in: .whitespacesAndNewlines)
+    let parts = rangeSeparator.split(trimmed)
+      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+      .filter { !$0.isEmpty }
+    return parts.last ?? trimmed
+  }
+
+  private static func formatDualMeasure(_ primary: String, alt formattedAlt: String) -> String {
+    formattedAlt == primary ? primary : "\(primary) (\(formattedAlt))"
   }
 
   private static func expandedUnitLabel(_ unitLabel: String?, forAmount amount: String) -> String? {
@@ -167,7 +181,7 @@ public struct ReminderIngredientPreview: Sendable, Hashable {
     return trimmed.isEmpty ? nil : trimmed
   }
 
-  private static func resolvedItemText(item: String, original: String) -> String? {
+  static func resolvedItemText(item: String, original: String) -> String? {
     nonEmptyTrimmed(item) ?? nonEmptyTrimmed(original)
   }
 

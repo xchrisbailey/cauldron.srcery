@@ -296,6 +296,57 @@ import Testing
       #expect(writes.count == 1)
     }
 
+    @Test func saveFailurePreservesErrorAcrossHealedListIDTransitionAndClearsOnUserChange()
+      async
+    {
+      let groceries = list(id: "g1", title: "Groceries")
+      let healedGroceries = list(id: "g2", title: "Groceries")
+      let market = list(id: "m1", title: "Market")
+      let store = InMemoryRemindersStore(
+        authorization: .authorized,
+        lists: [groceries, market],
+        nextSaveError: .saveFailed
+      )
+      await store.setOnAddSuspend {
+        // Simulate EventKit replacing the default list ID while preserving (title, sourceTitle).
+        await store.setLists([healedGroceries, market])
+      }
+      let service = RemindersService(
+        store: store,
+        preferences: InMemoryTargetListStore(initial: RemindersTargetList(groceries))
+      )
+      await service.refresh()
+
+      let model = RemindersReviewModel(
+        ingredients: [
+          makeIngredient(quantity: Quantity(min: 1, max: nil), unit: .cup, item: "flour")
+        ],
+        recipeTitle: "Crepes",
+        servings: 4,
+        scale: .servings(4),
+        unitChoice: .asWritten,
+        canRewriteIngredients: true
+      )
+
+      let failed = await model.submit(using: service)
+      #expect(failed == nil)
+      #expect(model.activeList(in: service)?.id == "g2")
+      #expect(model.saveErrorListTitle == "Groceries")
+
+      // SwiftUI's subsequent .onChange(of: activeList?.id) fires g1 -> g2; error must stay intact.
+      model.handleActiveListTransition(from: "g1", to: "g2", in: service)
+      #expect(model.saveErrorListTitle == "Groceries")
+
+      // A subsequent list transition (e.g. external default change) clears the error.
+      model.handleActiveListTransition(from: "g2", to: "m1", in: service)
+      #expect(model.saveErrorListTitle == nil)
+
+      // Choosing a one-off list directly also clears any active save error.
+      model.saveErrorListTitle = "Groceries"
+      model.selectOneOffList("m1", title: "Market")
+      #expect(model.saveErrorListTitle == nil)
+    }
+
     @Test func nonReadyAndDeletedListStatesPreventSubmissionWithoutCrashing() async {
       let groceries = list(id: "g1", title: "Groceries")
       let other = list(id: "g2", title: "Market")
@@ -743,8 +794,23 @@ import Testing
       context.insert(banished)
 
       let detailState = RecipeDetailState(servings: 4)
-      detailState.showingReminders = true
-      #expect(detailState.showingReminders)
+      RecipeDetailView.openReminders(for: populated, state: detailState, units: .metric)
+      let initialPresentation = try #require(detailState.reminders)
+      #expect(initialPresentation.model.unitChoice == .metric)
+      initialPresentation.model.selectOneOffList("w1", title: "Work")
+      initialPresentation.model.selection.deselectAll()
+
+      // Simulating iPhone Duo fold/unfold: recreating RecipeDetailView with the same lifted
+      // RecipeDetailState preserves the open RemindersPresentation and its user edits.
+      let unfoldedView = RecipeDetailView(recipe: populated, detailState: detailState) {}
+        .modelContainer(container)
+        .bedrockFontSet(.geist)
+      #expect(renders(unfoldedView, width: 820, height: 800))
+      #expect(detailState.reminders?.id == initialPresentation.id)
+      #expect(detailState.reminders?.model === initialPresentation.model)
+      #expect(detailState.reminders?.model.oneOffListID == "w1")
+      #expect(detailState.reminders?.model.selection.selectedCount == 0)
+
       #expect(RecipeDetailView.canAddToReminders(populated))
       #expect(!RecipeDetailView.canAddToReminders(emptyIngredients))
       #expect(!RecipeDetailView.canAddToReminders(banished))
@@ -940,7 +1006,13 @@ import Testing
         .bedrockFontSet(.geist)
         .environment(readyService)
         .environment(\.dynamicTypeSize, .accessibility3)
-      #expect(renders(accessible, width: 390, height: 844))
+      #expect(renders(accessible, width: 320, height: 844))
+
+      let accessibleDisabled = RemindersReviewSheet(model: partialAndErrorModel)
+        .bedrockFontSet(.geist)
+        .environment(readyService)
+        .environment(\.dynamicTypeSize, .accessibility3)
+      #expect(renders(accessibleDisabled, width: 320, height: 844))
 
       let accessibleSetup = RemindersSetupView(isRequesting: true) {}
         .bedrockFontSet(.geist)

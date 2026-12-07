@@ -29,7 +29,7 @@ struct RemindersTargetListMenu: View {
         } label: {
           pillLabel(interactive: true)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.borderless)
         .disabled(isDisabled)
         .popover(isPresented: $showingPicker, arrowEdge: .top) {
           RemindersTargetListPopover(
@@ -69,9 +69,10 @@ struct RemindersTargetListMenu: View {
     .padding(.horizontal, Space.s3)
     .padding(.vertical, Space.s1)
     .frame(minHeight: 32)
-    .background(Brand.Colors.bgSurface, in: Capsule())
-    .overlay {
-      Capsule().stroke(Brand.Colors.borderStrong, lineWidth: 1)
+    .background {
+      Capsule()
+        .fill(Brand.Colors.bgSurface)
+        .stroke(Brand.Colors.borderStrong, lineWidth: 1)
     }
     .opacity(isDisabled ? 0.4 : 1)
     .frame(minWidth: 44, minHeight: 44)

@@ -1,3 +1,6 @@
+#if os(macOS)
+  import AppKit
+#endif
 import SwiftUI
 
 /// Injects `RemindersService` into a scene and refreshes when the scene becomes active without
@@ -17,6 +20,13 @@ private struct RemindersSceneModifier: ViewModifier {
         guard phase == .active else { return }
         Task { await reminders.refresh() }
       }
+      #if os(macOS)
+        .onReceive(
+          NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+        ) { _ in
+          Task { await reminders.refresh() }
+        }
+      #endif
   }
 }
 

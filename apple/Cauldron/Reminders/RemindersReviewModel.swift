@@ -17,6 +17,7 @@ final class RemindersReviewModel {
   private(set) var lastOneOffListTitle: String?
   private(set) var isSubmitting = false
   var saveErrorListTitle: String?
+  private var errorProtectedListID: String?
 
   init(
     ingredients: [Ingredient],
@@ -92,6 +93,7 @@ final class RemindersReviewModel {
       lastOneOffListTitle = title
     }
     saveErrorListTitle = nil
+    errorProtectedListID = nil
   }
 
   /// Applies a list selection from the inline setup or missing-list recovery picker while keeping
@@ -102,6 +104,7 @@ final class RemindersReviewModel {
     } else {
       reminders.selectDefault(listID: list.id)
       saveErrorListTitle = nil
+      errorProtectedListID = nil
     }
   }
 
@@ -119,6 +122,7 @@ final class RemindersReviewModel {
   ) {
     if oldPhase != newPhase {
       saveErrorListTitle = nil
+      errorProtectedListID = nil
     }
     recordOneOffTitleIfNeeded(in: reminders)
   }
@@ -129,7 +133,12 @@ final class RemindersReviewModel {
     in reminders: RemindersService
   ) {
     if oldID != newID {
-      saveErrorListTitle = nil
+      if let protectedID = errorProtectedListID, newID == protectedID {
+        errorProtectedListID = nil
+      } else {
+        saveErrorListTitle = nil
+        errorProtectedListID = nil
+      }
     }
     recordOneOffTitleIfNeeded(in: reminders)
   }
@@ -150,6 +159,7 @@ final class RemindersReviewModel {
 
     isSubmitting = true
     saveErrorListTitle = nil
+    errorProtectedListID = nil
 
     let payloads = drafts.map { ReminderPayload(title: $0.title, notes: $0.notes) }
     do {
@@ -159,10 +169,12 @@ final class RemindersReviewModel {
     } catch {
       await reminders.refresh()
       isSubmitting = false
-      if activeList(in: reminders) != nil {
+      if let resolved = activeList(in: reminders) {
         saveErrorListTitle = target.title
+        errorProtectedListID = resolved.id
       } else {
         saveErrorListTitle = nil
+        errorProtectedListID = nil
       }
       return nil
     }

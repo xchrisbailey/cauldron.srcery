@@ -4,29 +4,77 @@ import Foundation
 
 /// Live EventKit-backed Reminders store owning a single long-lived `EKEventStore`.
 actor LiveRemindersStore: RemindersStore {
-  private let store = EKEventStore()
+  struct Hooks: Sendable {
+    let authorizationStatus: @Sendable () -> EKAuthorizationStatus
+    let requestFullAccess: (@Sendable () async throws -> Bool)?
+    let resetStore: (@Sendable () -> Void)?
+    let writableLists: (@Sendable () -> [RemindersListSummary])?
+    let addReminders: (@Sendable ([ReminderPayload], String) throws(RemindersError) -> Void)?
+
+    init(
+      authorizationStatus: @escaping @Sendable () -> EKAuthorizationStatus,
+      requestFullAccess: (@Sendable () async throws -> Bool)? = nil,
+      resetStore: (@Sendable () -> Void)? = nil,
+      writableLists: (@Sendable () -> [RemindersListSummary])? = nil,
+      addReminders: (@Sendable ([ReminderPayload], String) throws(RemindersError) -> Void)? = nil
+    ) {
+      self.authorizationStatus = authorizationStatus
+      self.requestFullAccess = requestFullAccess
+      self.resetStore = resetStore
+      self.writableLists = writableLists
+      self.addReminders = addReminders
+    }
+  }
+
+  private var store: EKEventStore?
+  private let hooks: Hooks?
+  private var lastAuthorizationStatus: EKAuthorizationStatus?
+
+  init(hooks: Hooks? = nil) {
+    self.hooks = hooks
+  }
 
   func authorizationStatus() async -> RemindersAuthorization {
-    Self.mapAuthorization(EKEventStore.authorizationStatus(for: .reminder))
+    Self.mapAuthorization(currentAuthorizationStatus())
   }
 
   func requestFullAccess() async -> RemindersAuthorization {
+    var didReset = false
     do {
-      let granted = try await store.requestFullAccessToReminders()
+      let granted: Bool
+      if let hooks {
+        if let request = hooks.requestFullAccess {
+          granted = try await request()
+        } else {
+          granted = false
+        }
+      } else {
+        granted = try await eventStore().requestFullAccessToReminders()
+      }
       if granted {
         // Refresh the calendar cache immediately after TCC permission flips on.
-        store.reset()
+        resetStoreCache()
+        didReset = true
       }
     } catch {
       // The status query below reflects the current TCC state.
     }
-    return Self.mapAuthorization(EKEventStore.authorizationStatus(for: .reminder))
+    let status = hooks?.authorizationStatus() ?? EKEventStore.authorizationStatus(for: .reminder)
+    if !didReset, Self.shouldResetStore(from: lastAuthorizationStatus, to: status) {
+      resetStoreCache()
+    }
+    lastAuthorizationStatus = status
+    return Self.mapAuthorization(status)
   }
 
   func writableLists() async -> [RemindersListSummary] {
-    guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else {
+    guard currentAuthorizationStatus() == .fullAccess else {
       return []
     }
+    if let hooks {
+      return hooks.writableLists?() ?? []
+    }
+    let store = eventStore()
     let defaultSourceID = store.defaultCalendarForNewReminders()?.source?.sourceIdentifier
     return store.calendars(for: .reminder).compactMap { calendar in
       guard calendar.allowsContentModifications else { return nil }
@@ -46,9 +94,16 @@ actor LiveRemindersStore: RemindersStore {
   func addReminders(_ payloads: [ReminderPayload], toListID listID: String)
     async throws(RemindersError)
   {
-    guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else {
+    guard currentAuthorizationStatus() == .fullAccess else {
       throw .accessDenied
     }
+    if let hooks {
+      if let addReminders = hooks.addReminders {
+        try addReminders(payloads, listID)
+      }
+      return
+    }
+    let store = eventStore()
     guard let calendar = store.calendar(withIdentifier: listID),
       calendar.allowsContentModifications
     else {
@@ -65,7 +120,7 @@ actor LiveRemindersStore: RemindersStore {
       }
       try store.commit()
     } catch {
-      store.reset()
+      resetStoreCache()
       throw .saveFailed
     }
   }
@@ -82,6 +137,38 @@ actor LiveRemindersStore: RemindersStore {
         task.cancel()
       }
     }
+  }
+
+  private func eventStore() -> EKEventStore {
+    if let store { return store }
+    let created = EKEventStore()
+    store = created
+    return created
+  }
+
+  private func resetStoreCache() {
+    if let hooks {
+      hooks.resetStore?()
+    } else {
+      eventStore().reset()
+    }
+  }
+
+  private func currentAuthorizationStatus() -> EKAuthorizationStatus {
+    let status = hooks?.authorizationStatus() ?? EKEventStore.authorizationStatus(for: .reminder)
+    if Self.shouldResetStore(from: lastAuthorizationStatus, to: status) {
+      resetStoreCache()
+    }
+    lastAuthorizationStatus = status
+    return status
+  }
+
+  static func shouldResetStore(
+    from previous: EKAuthorizationStatus?,
+    to current: EKAuthorizationStatus
+  ) -> Bool {
+    guard let previous else { return false }
+    return previous != .fullAccess && current == .fullAccess
   }
 
   static func mapAuthorization(_ status: EKAuthorizationStatus) -> RemindersAuthorization {

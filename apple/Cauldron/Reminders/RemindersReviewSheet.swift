@@ -1,3 +1,6 @@
+#if os(macOS)
+  import AppKit
+#endif
 import Bedrock
 import CauldronKit
 import SwiftUI
@@ -62,6 +65,10 @@ struct RemindersReviewSheet: View {
     model.selection.selectedCount == 0 || isSubmitLocked || activeList == nil
   }
 
+  private var toggleDisabled: Bool {
+    model.selection.totalCount == 0 || isSubmitLocked
+  }
+
   private var ctaTitle: String {
     let count = model.selection.selectedCount
     guard count > 0 else {
@@ -112,6 +119,15 @@ struct RemindersReviewSheet: View {
         await service.refresh()
       }
     }
+    #if os(macOS)
+      .onReceive(
+        NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+      ) { _ in
+        Task {
+          await service.refresh()
+        }
+      }
+    #endif
     .onChange(of: phase) { oldPhase, newPhase in
       model.handlePhaseTransition(from: oldPhase, to: newPhase, in: service)
     }
@@ -154,10 +170,7 @@ struct RemindersReviewSheet: View {
         model.selectRecoveryList(list, in: service)
       }
     case .checklist:
-      VStack(spacing: 0) {
-        topControls
-        checklistForm
-      }
+      checklistForm
     }
   }
 
@@ -180,10 +193,6 @@ struct RemindersReviewSheet: View {
       .disabled(isSubmitLocked)
       selectionBar
     }
-    .padding(.horizontal, Space.s4)
-    .padding(.top, Space.s3)
-    .padding(.bottom, Space.s1)
-    .background(Brand.Colors.bg)
   }
 
   private var metadataBar: some View {
@@ -223,35 +232,59 @@ struct RemindersReviewSheet: View {
   }
 
   private var selectionBar: some View {
-    HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
+    ViewThatFits(in: .horizontal) {
+      HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
+        selectedCountLabel
+          .fixedSize(horizontal: true, vertical: false)
+        Spacer(minLength: Space.s2)
+        toggleAllButton
+          .fixedSize(horizontal: true, vertical: false)
+      }
+      VStack(alignment: .leading, spacing: Space.s2) {
+        selectedCountLabel
+        toggleAllButton
+      }
+    }
+  }
+
+  private var selectedCountLabel: some View {
+    Text(
+      verbatim: Copy.reminders.sheet.selectedCount(
+        model.selection.selectedCount,
+        total: model.selection.totalCount
+      ).text
+    )
+    .bedrockType(.callout)
+    .foregroundStyle(Brand.Colors.textMuted)
+    .monospacedDigit()
+  }
+
+  private var toggleAllButton: some View {
+    Button(action: model.toggleAll) {
       Text(
-        verbatim: Copy.reminders.sheet.selectedCount(
-          model.selection.selectedCount,
-          total: model.selection.totalCount
-        ).text
+        verbatim: model.selection.allSelected
+          ? Copy.reminders.sheet.deselectAll.text
+          : Copy.reminders.sheet.selectAll.text
       )
       .bedrockType(.callout)
-      .foregroundStyle(Brand.Colors.textMuted)
-      .monospacedDigit()
-      Spacer(minLength: Space.s2)
-      Button(action: model.toggleAll) {
-        Text(
-          verbatim: model.selection.allSelected
-            ? Copy.reminders.sheet.deselectAll.text
-            : Copy.reminders.sheet.selectAll.text
-        )
-        .bedrockType(.callout)
-        .foregroundStyle(Brand.Colors.primaryText)
-        .frame(minWidth: 44, minHeight: 44)
-        .contentShape(.rect)
-      }
-      .buttonStyle(.plain)
-      .disabled(model.selection.totalCount == 0 || isSubmitLocked)
+      .foregroundStyle(Brand.Colors.primaryText)
+      .multilineTextAlignment(.leading)
+      .frame(minWidth: 44, minHeight: 44)
+      .contentShape(.rect)
     }
+    .buttonStyle(.borderless)
+    .disabled(toggleDisabled)
+    .opacity(toggleDisabled ? 0.4 : 1)
   }
 
   private var checklistForm: some View {
     Form {
+      Section {
+        topControls
+          .listRowBackground(Color.clear)
+          .listRowSeparator(.hidden)
+          .listRowInsets(EdgeInsets(top: Space.s2, leading: 0, bottom: 0, trailing: 0))
+      }
       ForEach(model.selection.sections) { section in
         Section {
           ForEach(section.rows) { row in

@@ -1,6 +1,10 @@
+#if os(macOS)
+  import AppKit
+#endif
 import CauldronKit
 import EventKit
 import Foundation
+import SwiftUI
 import Synchronization
 import Testing
 
@@ -300,7 +304,132 @@ struct RemindersServiceTests {
     #expect(LiveRemindersStore.mapAuthorization(.denied) == .denied)
     #expect(LiveRemindersStore.mapAuthorization(.restricted) == .restricted)
     #expect(LiveRemindersStore.mapAuthorization(.writeOnly) == .denied)
+
+    #expect(!LiveRemindersStore.shouldResetStore(from: nil, to: .fullAccess))
+    #expect(!LiveRemindersStore.shouldResetStore(from: .fullAccess, to: .fullAccess))
+    #expect(LiveRemindersStore.shouldResetStore(from: .notDetermined, to: .fullAccess))
+    #expect(LiveRemindersStore.shouldResetStore(from: .denied, to: .fullAccess))
+    #expect(LiveRemindersStore.shouldResetStore(from: .restricted, to: .fullAccess))
+    #expect(LiveRemindersStore.shouldResetStore(from: .writeOnly, to: .fullAccess))
+    #expect(!LiveRemindersStore.shouldResetStore(from: .fullAccess, to: .denied))
+    #expect(!LiveRemindersStore.shouldResetStore(from: .denied, to: .denied))
   }
+
+  @Test func liveStoreResetsCacheOnceWhenExternalAuthorizationTransitionsToFullAccess() async {
+    let groceries = list(id: "g1", title: "Groceries")
+    let status = Mutex<EKAuthorizationStatus>(.denied)
+    let events = Mutex<[String]>([])
+    let store = LiveRemindersStore(
+      hooks: LiveRemindersStore.Hooks(
+        authorizationStatus: { status.withLock { $0 } },
+        requestFullAccess: {
+          status.withLock { $0 = .fullAccess }
+          return true
+        },
+        resetStore: { events.withLock { $0.append("reset") } },
+        writableLists: {
+          events.withLock { $0.append("lists") }
+          return [groceries]
+        }
+      )
+    )
+    let service = RemindersService(store: store, preferences: InMemoryTargetListStore())
+
+    // Initial denied refresh must not reset.
+    await service.refresh()
+    #expect(service.authorization == .denied)
+    #expect(events.withLock { $0 }.isEmpty)
+
+    // External TCC flip from .denied -> .fullAccess must call reset() once before reading lists.
+    status.withLock { $0 = .fullAccess }
+    await service.refresh()
+    #expect(service.authorization == .authorized)
+    #expect(service.writableLists == [groceries])
+    #expect(events.withLock { $0 } == ["reset", "lists"])
+
+    // Subsequent refresh while already .fullAccess must not reset redundantly.
+    await service.refresh()
+    #expect(events.withLock { $0 } == ["reset", "lists", "lists"])
+
+    // Transitions from .notDetermined, .restricted, and .writeOnly -> .fullAccess also reset once.
+    for prior: EKAuthorizationStatus in [.notDetermined, .restricted, .writeOnly] {
+      events.withLock { $0.removeAll() }
+      status.withLock { $0 = prior }
+      await service.refresh()
+      #expect(events.withLock { $0 }.isEmpty)
+
+      status.withLock { $0 = .fullAccess }
+      await service.refresh()
+      #expect(events.withLock { $0 } == ["reset", "lists"])
+    }
+
+    // Explicit requestAccess resets once without double-resetting in its trailing refresh().
+    events.withLock { $0.removeAll() }
+    status.withLock { $0 = .notDetermined }
+    await service.refresh()
+    let granted = await service.requestAccess()
+    #expect(granted == .authorized)
+    #expect(events.withLock { $0 } == ["reset", "lists"])
+  }
+
+  #if os(macOS)
+    @Test func macDidBecomeActiveNotificationRefreshesSceneAndReviewSheetServices() async {
+      let groceries = list(id: "g1", title: "Groceries")
+
+      let sceneStore = InMemoryRemindersStore(authorization: .denied, lists: [groceries])
+      let sceneService = RemindersService(store: sceneStore, preferences: InMemoryTargetListStore())
+      let sceneWindow = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 200, height: 200),
+        styleMask: [.borderless],
+        backing: .buffered,
+        defer: false
+      )
+      sceneWindow.isReleasedWhenClosed = false
+      defer { sceneWindow.close() }
+      sceneWindow.contentView = NSHostingView(
+        rootView: Text(verbatim: "Scene").remindersScene(sceneService)
+      )
+      sceneWindow.contentView?.layoutSubtreeIfNeeded()
+
+      let sheetStore = InMemoryRemindersStore(authorization: .denied, lists: [groceries])
+      let sheetService = RemindersService(store: sheetStore, preferences: InMemoryTargetListStore())
+      let model = RemindersReviewModel(
+        ingredients: [],
+        recipeTitle: "Soup",
+        servings: 2,
+        scale: .servings(2),
+        unitChoice: .asWritten,
+        canRewriteIngredients: true
+      )
+      let sheetWindow = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 460, height: 540),
+        styleMask: [.borderless],
+        backing: .buffered,
+        defer: false
+      )
+      sheetWindow.isReleasedWhenClosed = false
+      defer { sheetWindow.close() }
+      sheetWindow.contentView = NSHostingView(
+        rootView: RemindersReviewSheet(model: model).environment(sheetService)
+      )
+      sheetWindow.contentView?.layoutSubtreeIfNeeded()
+
+      await sceneService.refresh()
+      await sheetService.refresh()
+      #expect(sceneService.authorization == .denied)
+      #expect(sheetService.authorization == .denied)
+
+      await sceneStore.setAuthorization(.authorized)
+      await sheetStore.setAuthorization(.authorized)
+      NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+
+      await waitUntil {
+        sceneService.authorization == .authorized && sheetService.authorization == .authorized
+      }
+      #expect(sceneService.writableLists == [groceries])
+      #expect(sheetService.writableLists == [groceries])
+    }
+  #endif
 
   @Test func inMemoryStoreSupportsAddSuspensionHookAndInMemoryLaunchMode() async throws {
     let groceries = list(id: "g1", title: "Groceries")

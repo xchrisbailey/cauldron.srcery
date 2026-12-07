@@ -47,6 +47,12 @@ public struct RemindersReviewSelection: Sendable, Hashable {
     self.selectedIDs = initialSelection
   }
 
+  public static func hasSendableIngredients(_ ingredients: [Ingredient]) -> Bool {
+    ingredients.contains {
+      ReminderIngredientPreview.resolvedItemText(item: $0.item, original: $0.original) != nil
+    }
+  }
+
   public var selectedCount: Int {
     selectedIDs.count
   }

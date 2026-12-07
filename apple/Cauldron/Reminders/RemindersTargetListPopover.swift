@@ -59,6 +59,7 @@ struct RemindersTargetListPopover: View {
           Text(verbatim: list.title)
             .bedrockType(.body)
             .foregroundStyle(Brand.Colors.text)
+            .multilineTextAlignment(.leading)
           Spacer(minLength: Space.s2)
           if list.id == activeList?.id {
             Image(systemName: "checkmark")

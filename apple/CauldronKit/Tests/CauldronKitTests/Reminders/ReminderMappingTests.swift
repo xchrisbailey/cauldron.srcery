@@ -100,6 +100,30 @@ struct ReminderMappingTests {
         == "1–2 cups"
     )
 
+    let halfToThreeQuarters = makeIngredient(
+      quantity: Quantity(min: 0.5, max: 0.75), unit: .cup, item: "stock")
+    #expect(
+      ReminderIngredientPreview(
+        ingredient: halfToThreeQuarters, recipeTitle: "Soup", factor: 1, system: .asWritten)?
+        .measure == "½–¾ cup"
+    )
+
+    let halfToOne = makeIngredient(
+      quantity: Quantity(min: 0.5, max: 1), unit: .cup, item: "milk")
+    #expect(
+      ReminderIngredientPreview(
+        ingredient: halfToOne, recipeTitle: "Sauce", factor: 1, system: .asWritten)?.measure
+        == "½–1 cup"
+    )
+
+    let threeQuartersToOneAndHalf = makeIngredient(
+      quantity: Quantity(min: 0.75, max: 1.5), unit: .cup, item: "cream")
+    #expect(
+      ReminderIngredientPreview(
+        ingredient: threeQuartersToOneAndHalf, recipeTitle: "Soup", factor: 1, system: .asWritten)?
+        .measure == "¾–1 ½ cups"
+    )
+
     #expect(ReminderIngredientPreview.cupUnit(forAmount: "0.5") == "cup")
     #expect(ReminderIngredientPreview.cupUnit(forAmount: "1") == "cup")
     #expect(ReminderIngredientPreview.cupUnit(forAmount: "⅛") == "cup")
@@ -107,7 +131,17 @@ struct ReminderMappingTests {
     #expect(ReminderIngredientPreview.cupUnit(forAmount: "1 ½") == "cups")
     #expect(ReminderIngredientPreview.cupUnit(forAmount: "2") == "cups")
     #expect(ReminderIngredientPreview.cupUnit(forAmount: "0") == "cups")
+    #expect(ReminderIngredientPreview.cupUnit(forAmount: "½–¾") == "cup")
+    #expect(ReminderIngredientPreview.cupUnit(forAmount: "½–1") == "cup")
+    #expect(ReminderIngredientPreview.cupUnit(forAmount: "½ - ¾") == "cup")
+    #expect(ReminderIngredientPreview.cupUnit(forAmount: "½—1") == "cup")
+    #expect(ReminderIngredientPreview.cupUnit(forAmount: "½ to 1") == "cup")
+    #expect(ReminderIngredientPreview.cupUnit(forAmount: "0.25–0.75") == "cup")
     #expect(ReminderIngredientPreview.cupUnit(forAmount: "1–2") == "cups")
+    #expect(ReminderIngredientPreview.cupUnit(forAmount: "1.5–2") == "cups")
+    #expect(ReminderIngredientPreview.cupUnit(forAmount: "¾–1 ½") == "cups")
+    #expect(ReminderIngredientPreview.cupUnit(forAmount: "½ to 2") == "cups")
+    #expect(ReminderIngredientPreview.cupUnit(forAmount: "0.5–1.5") == "cups")
   }
 
   // MARK: - Container alt measures
@@ -225,6 +259,18 @@ struct ReminderMappingTests {
     #expect(
       ReminderIngredientPreview(
         ingredient: tinySalt, recipeTitle: "Sauce", factor: 1.0 / 32, system: .asWritten)?.measure
+        == "pinch"
+    )
+
+    let tinyDualSalt = makeIngredient(
+      quantity: Quantity(min: 0.25, max: nil),
+      unit: .tsp,
+      item: "cayenne",
+      alt: AltMeasure(quantity: Quantity(min: 1.25, max: nil), unit: .ml)
+    )
+    #expect(
+      ReminderIngredientPreview(
+        ingredient: tinyDualSalt, recipeTitle: "Sauce", factor: 0.1, system: .asWritten)?.measure
         == "pinch"
     )
 
@@ -402,5 +448,26 @@ struct ReminderMappingTests {
     #expect(cream.measure == "1 cup")
     #expect(cream.itemText == "cream")
     #expect(cream.draft == ReminderDraft(title: "Cream", notes: "1 cup · Pasta"))
+  }
+
+  @Test func hasSendableIngredientsRejectsEmptyAndBlankOnlyRecords() {
+    #expect(!RemindersReviewSelection.hasSendableIngredients([]))
+    #expect(
+      !RemindersReviewSelection.hasSendableIngredients([
+        makeIngredient(item: "   ", original: "\n\t "),
+        makeIngredient(quantity: Quantity(min: 1, max: nil), unit: .cup, item: "", original: "  "),
+      ])
+    )
+    #expect(
+      RemindersReviewSelection.hasSendableIngredients([
+        makeIngredient(item: "   ", original: "  "),
+        makeIngredient(item: "  ", original: "sea salt"),
+      ])
+    )
+    #expect(
+      RemindersReviewSelection.hasSendableIngredients([
+        makeIngredient(item: "flour")
+      ])
+    )
   }
 }

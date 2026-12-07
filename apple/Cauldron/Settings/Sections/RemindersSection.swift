@@ -8,6 +8,8 @@ struct RemindersSection: View {
   @Environment(RemindersService.self) private var reminders: RemindersService?
   @Environment(\.openURL) private var openURL
   @State private var fallback = RemindersService.inMemory()
+  @State private var accessTask: Task<Void, Never>?
+  @State private var accessRequestID: UUID?
 
   private var service: RemindersService {
     reminders ?? fallback
@@ -19,6 +21,7 @@ struct RemindersSection: View {
       case .notDetermined:
         Button(Copy.reminders.settings.allowAccess.text, action: requestAccess)
           .bedrockType(.body)
+          .disabled(accessTask != nil)
       case .authorized:
         if service.writableLists.isEmpty {
           Text(verbatim: Copy.reminders.settings.noLists.text)
@@ -57,10 +60,24 @@ struct RemindersSection: View {
         .bedrockType(.caption)
     }
     .brandFormRows()
+    .onDisappear {
+      accessTask?.cancel()
+      accessTask = nil
+      accessRequestID = nil
+    }
   }
 
   private func requestAccess() {
-    Task {
+    guard accessTask == nil else { return }
+    let requestID = UUID()
+    accessRequestID = requestID
+    accessTask = Task {
+      defer {
+        if accessRequestID == requestID {
+          accessTask = nil
+          accessRequestID = nil
+        }
+      }
       await service.requestAccess()
     }
   }
