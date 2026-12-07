@@ -92,8 +92,7 @@ struct RecipeDetailView: View {
     _ownState = State(initialValue: RecipeDetailState(servings: recipe.servings))
     #if os(macOS)
       _commands = State(
-        initialValue: RecipeCommands(
-          isBanished: recipe.isBanished, canOpenInWindow: !inOwnWindow))
+        initialValue: Self.makeCommands(for: recipe, inOwnWindow: inOwnWindow))
     #endif
   }
 
@@ -111,6 +110,25 @@ struct RecipeDetailView: View {
   static func canAddToReminders(_ recipe: RecipeRecord) -> Bool {
     !recipe.isBanished && !recipe.ingredients.isEmpty
   }
+
+  static func openReminders(for recipe: RecipeRecord, state: RecipeDetailState) {
+    guard canAddToReminders(recipe) else { return }
+    state.showingReminders = true
+  }
+
+  #if os(macOS)
+    static func makeCommands(for recipe: RecipeRecord, inOwnWindow: Bool) -> RecipeCommands {
+      RecipeCommands(
+        isBanished: recipe.isBanished,
+        canOpenInWindow: !inOwnWindow,
+        canSendToReminders: !recipe.ingredients.isEmpty)
+    }
+
+    static func syncCommands(_ commands: RecipeCommands, for recipe: RecipeRecord) {
+      commands.isBanished = recipe.isBanished
+      commands.canSendToReminders = !recipe.ingredients.isEmpty
+    }
+  #endif
 
   private var remindersDisabled: Bool {
     !Self.canAddToReminders(recipe)
@@ -176,7 +194,8 @@ struct RecipeDetailView: View {
     .sheet(item: $detailState.copy) { RecipeCopySheet(copy: $0) }
     #if os(macOS)
       .focusedSceneValue(commands)
-      .onChange(of: recipe.isBanished) { _, banished in commands.isBanished = banished }
+      .onChange(of: recipe.isBanished) { _, _ in Self.syncCommands(commands, for: recipe) }
+      .onChange(of: recipe.ingredientsData) { _, _ in Self.syncCommands(commands, for: recipe) }
       .onChange(of: commands.editCount) { detailState.editing = true }
       .onChange(of: commands.brewCount) {
         openWindow(value: BrewRequest(recipeID: recipe.id, scale: detailState.scale))
@@ -186,6 +205,7 @@ struct RecipeDetailView: View {
       }
       .onChange(of: commands.duplicateCount) { makeCopy() }
       .onChange(of: commands.printCount) { RecipePrinting.print(printout) }
+      .onChange(of: commands.remindersCount) { openReminders() }
     #endif
   }
 
@@ -455,8 +475,7 @@ struct RecipeDetailView: View {
   }
 
   private func openReminders() {
-    guard !remindersDisabled else { return }
-    detailState.showingReminders = true
+    Self.openReminders(for: recipe, state: detailState)
   }
 
   private func showRemindersSent(count: Int, listTitle: String) {

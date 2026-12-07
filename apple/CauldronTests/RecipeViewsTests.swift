@@ -84,6 +84,29 @@ import UniformTypeIdentifiers
       #expect(state.editing)
     }
 
+    @Test func recipeDetailUpdatesRemindersAvailabilityAcrossIngredientEdits() throws {
+      let container = try CauldronStore.container(.inMemory)
+      let context = ModelContext(container)
+      let recipe = RecipeRecord(title: "Broth")
+      context.insert(recipe)
+
+      #expect(!RecipeDetailView.canAddToReminders(recipe))
+      let emptyView = RecipeDetailView(recipe: recipe) {}.modelContainer(container)
+        .frame(width: 600, height: 800)
+      #expect(ImageRenderer(content: emptyView).cgImage != nil)
+
+      recipe.ingredients = [
+        Ingredient(
+          section: nil, quantity: Quantity(min: 2, max: nil), unit: .cup, item: "water",
+          note: nil, optional: false, alt: nil, original: "2 cups water", itemKey: "water")
+      ]
+      #expect(RecipeDetailView.canAddToReminders(recipe))
+      let populatedView = RecipeDetailView(recipe: recipe, inOwnWindow: true) {}
+        .modelContainer(container)
+        .frame(width: 600, height: 800)
+      #expect(ImageRenderer(content: populatedView).cgImage != nil)
+    }
+
     @Test func theNoticeBannerRendersWithAndWithoutUndo() throws {
       let (_, recipes) = try seeded()
       for notice in [RecipeNotice.banished(recipes[0]), .restored] {

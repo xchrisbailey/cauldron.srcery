@@ -74,15 +74,19 @@ struct MacCommandsTests {
 
   @Test func theRecipeMenuNeedsAnOpenRecipe() {
     var front = FrontWindow(recipe: recipeCommands())
-    let recipeItems: [MenuCommand] = [.editRecipe, .brewRecipe, .openRecipeInWindow]
+    let recipeItems: [MenuCommand] = [
+      .editRecipe, .brewRecipe, .addToReminders, .openRecipeInWindow,
+    ]
     #expect(recipeItems.allSatisfy(front.isEnabled))
 
     front.recipe = recipeCommands(banished: true)
     #expect(front.isEnabled(.editRecipe) && front.isEnabled(.brewRecipe))
+    #expect(!front.isEnabled(.addToReminders))
 
     front.recipe = recipeCommands(inOwnWindow: true)
     #expect(!front.isEnabled(.openRecipeInWindow), "its own window is already open")
     #expect(front.isEnabled(.editRecipe))
+    #expect(front.isEnabled(.addToReminders))
 
     front.recipe = nil
     #expect(!recipeItems.contains(where: front.isEnabled))
@@ -96,7 +100,7 @@ struct MacCommandsTests {
     let front = FrontWindow(library: library, recipe: recipe)
     for command in [
       MenuCommand.newRecipe, .importRecipe, .findRecipes, .summonRecipe, .editRecipe,
-      .brewRecipe, .openRecipeInWindow,
+      .brewRecipe, .addToReminders, .openRecipeInWindow,
     ] {
       front.perform(command)
     }
@@ -106,19 +110,23 @@ struct MacCommandsTests {
     #expect(library.findCount == 1)
     #expect(recipe.editCount == 1)
     #expect(recipe.brewCount == 1)
+    #expect(recipe.remindersCount == 1)
     #expect(recipe.openInWindowCount == 1)
   }
 
   @Test func aCommandTheWindowCantAnswerDoesNothing() {
-    let recipe = RecipeCommands(isBanished: true, canDuplicate: false, canPrint: false)
+    let recipe = RecipeCommands(
+      isBanished: true, canDuplicate: false, canPrint: false, canSendToReminders: false)
     let front = FrontWindow(recipe: recipe)
     front.perform(.newRecipe)
     front.perform(.findRecipes)
-    // A banished recipe can't be copied, and this one has no way to be.
+    // A banished recipe can't be copied or added to Reminders, and this one has no way to be.
+    front.perform(.addToReminders)
     front.perform(.duplicateRecipe)
     front.perform(.printRecipe)
     #expect(recipe.editCount == 0)
     #expect(recipe.brewCount == 0)
+    #expect(recipe.remindersCount == 0)
     #expect(recipe.duplicateCount == 0)
     #expect(recipe.printCount == 0)
     #expect(recipe.openInWindowCount == 0)
