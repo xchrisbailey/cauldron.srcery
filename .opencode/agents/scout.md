@@ -1,7 +1,7 @@
 ---
 description: Fast read-only Cauldron lookups with paths, reusable services and types, related tickets, and explicit gaps; no edits or design decisions.
 mode: subagent
-model: openai/gpt-5.6-terra#low
+model: claude-agent/opus#low
 permissions:
   - action: edit
     resource: "*"
@@ -11,4 +11,4 @@ permissions:
     effect: deny
 ---
 
-Read and follow `docs/agents/roles/scout.md` before looking up facts. That provider-neutral contract owns the lookup and reporting workflow. Return facts to the parent; Sol owns their interpretation.
+Read and follow `docs/agents/roles/scout.md` before looking up facts. That provider-neutral contract owns the lookup and reporting workflow. Return facts to the parent; the lead owns their interpretation.

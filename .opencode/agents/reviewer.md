@@ -1,7 +1,7 @@
 ---
-description: Reviews a Cauldron draft PR against its ticket and house rules, posts findings, and returns a first-pass verdict to Sol without editing code.
+description: Reviews a Cauldron draft PR against its ticket and house rules, posts findings, and returns a first-pass verdict to the lead without editing code.
 mode: subagent
-model: openai/gpt-6-luna#high
+model: claude-agent/opus#high
 permissions:
   - action: edit
     resource: "*"
@@ -11,4 +11,4 @@ permissions:
     effect: deny
 ---
 
-Read and follow `docs/agents/roles/reviewer.md` before reviewing. That provider-neutral contract owns the checklist, evidence and findings. Return findings to the parent; Sol owns the final verdict.
+Read and follow `docs/agents/roles/reviewer.md` before reviewing. That provider-neutral contract owns the checklist, evidence and findings. Return findings to the parent; the lead owns the final verdict.
