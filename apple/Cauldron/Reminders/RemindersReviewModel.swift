@@ -61,12 +61,77 @@ final class RemindersReviewModel {
     return reminders.resolvedList
   }
 
+  func phase(in reminders: RemindersService) -> RemindersReviewPhase {
+    switch reminders.authorization {
+    case .notDetermined:
+      return .setup
+    case .denied:
+      return .denied
+    case .restricted:
+      return .restricted
+    case .authorized:
+      if reminders.writableLists.isEmpty {
+        return .noLists
+      }
+      if activeList(in: reminders) != nil {
+        return .checklist
+      }
+      if oneOffListID != nil {
+        return .pickOneOff(missingTitle: lastOneOffListTitle)
+      }
+      if case .missing(let fallbackTitle) = reminders.resolution {
+        return .pickDefault(missingTitle: fallbackTitle)
+      }
+      return .pickDefault(missingTitle: nil)
+    }
+  }
+
   func selectOneOffList(_ listID: String, title: String? = nil) {
     oneOffListID = listID
     if let title {
       lastOneOffListTitle = title
     }
     saveErrorListTitle = nil
+  }
+
+  /// Applies a list selection from the inline setup or missing-list recovery picker while keeping
+  /// one-off overrides isolated from this device's saved Settings default.
+  func selectRecoveryList(_ list: RemindersListSummary, in reminders: RemindersService) {
+    if oneOffListID != nil {
+      selectOneOffList(list.id, title: list.title)
+    } else {
+      reminders.selectDefault(listID: list.id)
+      saveErrorListTitle = nil
+    }
+  }
+
+  func recordOneOffTitleIfNeeded(in reminders: RemindersService) {
+    guard let oneOffListID,
+      let current = reminders.writableLists.first(where: { $0.id == oneOffListID })
+    else { return }
+    lastOneOffListTitle = current.title
+  }
+
+  func handlePhaseTransition(
+    from oldPhase: RemindersReviewPhase,
+    to newPhase: RemindersReviewPhase,
+    in reminders: RemindersService
+  ) {
+    if oldPhase != newPhase {
+      saveErrorListTitle = nil
+    }
+    recordOneOffTitleIfNeeded(in: reminders)
+  }
+
+  func handleActiveListTransition(
+    from oldID: String?,
+    to newID: String?,
+    in reminders: RemindersService
+  ) {
+    if oldID != newID {
+      saveErrorListTitle = nil
+    }
+    recordOneOffTitleIfNeeded(in: reminders)
   }
 
   func toggleAll() {
@@ -77,6 +142,9 @@ final class RemindersReviewModel {
   func submit(using reminders: RemindersService) async -> (count: Int, listTitle: String)? {
     guard !isSubmitting else { return nil }
     guard let target = activeList(in: reminders) else { return nil }
+    if oneOffListID == target.id {
+      lastOneOffListTitle = target.title
+    }
     let drafts = selection.drafts(for: unitChoice)
     guard !drafts.isEmpty else { return nil }
 
@@ -89,8 +157,13 @@ final class RemindersReviewModel {
       isSubmitting = false
       return (count: payloads.count, listTitle: target.title)
     } catch {
+      await reminders.refresh()
       isSubmitting = false
-      saveErrorListTitle = target.title
+      if activeList(in: reminders) != nil {
+        saveErrorListTitle = target.title
+      } else {
+        saveErrorListTitle = nil
+      }
       return nil
     }
   }

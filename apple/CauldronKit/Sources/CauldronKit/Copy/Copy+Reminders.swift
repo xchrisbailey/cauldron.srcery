@@ -21,6 +21,12 @@ extension Copy {
     public struct Sheet: Sendable {
       public let title = plain("Add to Reminders")
       public let cancel = plain("Cancel")
+      public let setupTitle = plain("Allow access to Reminders")
+      public let setupBody = plain(
+        "Cauldron needs access to your Reminders lists so you can pick one and add ingredients. Nothing is added until you confirm."
+      )
+      public let setupButton = plain("Allow access to Reminders")
+      public let chooseListPrompt = plain("Choose a Reminders list for this device.")
       public let listAccessibilityLabel = plain("Reminders list")
       public let oneOffHint = plain("For this send only")
       public let partialReadNotice = plain(
@@ -38,6 +44,10 @@ extension Copy {
 
       public func addItems(_ count: Int, to list: String) -> CopyString {
         plain(count == 1 ? "Add 1 item to \(list)" : "Add \(count) items to \(list)")
+      }
+
+      public func missingList(_ list: String) -> CopyString {
+        plain("\(list) isn't available anymore. Pick another list to continue.")
       }
 
       public func saveFailed(_ list: String) -> CopyString {

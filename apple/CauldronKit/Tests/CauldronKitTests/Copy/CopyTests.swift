@@ -81,8 +81,24 @@ struct CopyTests {
 
   @Test func remindersIsNativeOnlyAndPlain() {
     let reminders = catalogue.strings.filter { $0.key.hasPrefix("reminders.") }
-    #expect(reminders.count == 20)
+    #expect(reminders.count == 24)
     #expect(reminders.values.allSatisfy { $0.tone == .plain })
+
+    #expect(Copy.reminders.sheet.setupTitle == .plain("Allow access to Reminders"))
+    #expect(
+      Copy.reminders.sheet.setupBody
+        == .plain(
+          "Cauldron needs access to your Reminders lists so you can pick one and add ingredients. Nothing is added until you confirm."
+        )
+    )
+    #expect(Copy.reminders.sheet.setupButton == .plain("Allow access to Reminders"))
+    #expect(
+      Copy.reminders.sheet.chooseListPrompt == .plain("Choose a Reminders list for this device.")
+    )
+
+    let sheetMissing = Copy.reminders.sheet.missingList("Groceries")
+    #expect(
+      sheetMissing == .plain("Groceries isn't available anymore. Pick another list to continue."))
 
     let missing = Copy.reminders.settings.missingList("Groceries")
     #expect(missing.tone == .plain)
@@ -305,6 +321,7 @@ struct CopyWordingTests {
     all["reminders.sheet.selectedCount"] = Copy.reminders.sheet.selectedCount(2, total: 5)
     all["reminders.sheet.addItems(1)"] = Copy.reminders.sheet.addItems(1, to: "Groceries")
     all["reminders.sheet.addItems(4)"] = Copy.reminders.sheet.addItems(4, to: "Groceries")
+    all["reminders.sheet.missingList"] = Copy.reminders.sheet.missingList("Groceries")
     all["reminders.sheet.saveFailed"] = Copy.reminders.sheet.saveFailed("Groceries")
     return all
   }

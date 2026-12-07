@@ -332,6 +332,397 @@ import Testing
       #expect(await model.submit(using: service) == nil)
     }
 
+    @Test func submitAccessDeniedRefreshesServiceClearsSaveErrorAndPreservesUserEdits() async {
+      let groceries = list(id: "g1", title: "Groceries")
+      let store = InMemoryRemindersStore(authorization: .authorized, lists: [groceries])
+      let service = RemindersService(
+        store: store,
+        preferences: InMemoryTargetListStore(initial: RemindersTargetList(groceries))
+      )
+      await service.refresh()
+
+      let model = RemindersReviewModel(
+        ingredients: [
+          makeIngredient(quantity: Quantity(min: 1, max: nil), unit: .cup, item: "flour"),
+          makeIngredient(item: "cinnamon", optional: true),
+        ],
+        recipeTitle: "Crepes",
+        servings: 4,
+        scale: .servings(4),
+        unitChoice: .asWritten,
+        canRewriteIngredients: true
+      )
+      model.unitChoice = .metric
+      model.selection.toggle(rowID: 1)
+
+      // Revoke TCC permission mid-sheet without an explicit refresh before submit.
+      await store.setAuthorization(.denied)
+
+      let result = await model.submit(using: service)
+      #expect(result == nil)
+      #expect(!model.isSubmitting)
+      #expect(service.authorization == .denied)
+      #expect(model.activeList(in: service) == nil)
+      #expect(model.saveErrorListTitle == nil)
+      #expect(model.unitChoice == .metric)
+      #expect(model.selection.selectedCount == 2)
+    }
+
+    @Test func submitListUnavailableRefreshesServiceToMissingAndClearsSaveError() async {
+      let groceries = list(id: "g1", title: "Groceries")
+      let market = list(id: "g2", title: "Market")
+      let store = InMemoryRemindersStore(authorization: .authorized, lists: [groceries, market])
+      let service = RemindersService(
+        store: store,
+        preferences: InMemoryTargetListStore(initial: RemindersTargetList(groceries))
+      )
+      await service.refresh()
+
+      let model = RemindersReviewModel(
+        ingredients: [
+          makeIngredient(quantity: Quantity(min: 1, max: nil), unit: .cup, item: "flour"),
+          makeIngredient(item: "salt", optional: true),
+        ],
+        recipeTitle: "Crepes",
+        servings: 4,
+        scale: .servings(4),
+        unitChoice: .asWritten,
+        canRewriteIngredients: true
+      )
+      model.unitChoice = .us
+      model.selection.toggle(rowID: 1)
+
+      // List becomes read-only mid-sheet before submit runs.
+      await store.setLists([list(id: "g1", title: "Groceries", isWritable: false), market])
+
+      let result = await model.submit(using: service)
+      #expect(result == nil)
+      #expect(!model.isSubmitting)
+      #expect(service.resolution == .missing(fallbackTitle: "Groceries"))
+      #expect(model.activeList(in: service) == nil)
+      #expect(model.saveErrorListTitle == nil)
+      #expect(model.unitChoice == .us)
+      #expect(model.selection.selectedCount == 2)
+    }
+
+    @Test func submitSaveFailedWhenListDisappearsMidCommitTransitionsToMissing() async {
+      let groceries = list(id: "g1", title: "Groceries")
+      let market = list(id: "g2", title: "Market")
+      let store = InMemoryRemindersStore(
+        authorization: .authorized,
+        lists: [groceries, market],
+        nextSaveError: .saveFailed
+      )
+      await store.setOnAddSuspend {
+        await store.setLists([market])
+      }
+      let service = RemindersService(
+        store: store,
+        preferences: InMemoryTargetListStore(initial: RemindersTargetList(groceries))
+      )
+      await service.refresh()
+
+      let model = RemindersReviewModel(
+        ingredients: [makeIngredient(item: "oats")],
+        recipeTitle: "Porridge",
+        servings: 2,
+        scale: .servings(2),
+        unitChoice: .asWritten,
+        canRewriteIngredients: true
+      )
+      model.unitChoice = .metric
+
+      let result = await model.submit(using: service)
+      #expect(result == nil)
+      #expect(!model.isSubmitting)
+      #expect(service.resolution == .missing(fallbackTitle: "Groceries"))
+      #expect(model.activeList(in: service) == nil)
+      #expect(model.saveErrorListTitle == nil)
+      #expect(model.unitChoice == .metric)
+    }
+
+    private func waitUntil(
+      timeout: Duration = .seconds(2),
+      _ condition: @MainActor () -> Bool
+    ) async {
+      let clock = ContinuousClock()
+      let deadline = clock.now + timeout
+      while !condition(), clock.now < deadline {
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(10))
+      }
+    }
+
+    @Test func notDeterminedSetupGrantsAccessThenInlineDefaultPickTransitionsToChecklist() async {
+      let groceries = list(id: "g1", title: "Groceries")
+      let market = list(id: "g2", title: "Market")
+      let store = InMemoryRemindersStore(
+        authorization: .notDetermined,
+        requestGrantResult: .authorized,
+        lists: [groceries, market]
+      )
+      let prefs = InMemoryTargetListStore()
+      let service = RemindersService(store: store, preferences: prefs)
+      await service.refresh()
+
+      let model = RemindersReviewModel(
+        ingredients: [
+          makeIngredient(quantity: Quantity(min: 250, max: nil), unit: .ml, item: "milk"),
+          makeIngredient(item: "cardamom", optional: true),
+        ],
+        recipeTitle: "Buns",
+        servings: 12,
+        scale: .servings(12),
+        unitChoice: .asWritten,
+        canRewriteIngredients: true
+      )
+      model.unitChoice = .us
+      model.selection.toggle(rowID: 1)
+
+      // Opening in .notDetermined never auto-requests access and shows setup first.
+      #expect(service.authorization == .notDetermined)
+      #expect(model.phase(in: service) == .setup)
+      #expect(model.activeList(in: service) == nil)
+
+      // Granting access with unset default transitions straight to the inline default picker.
+      let granted = await service.requestAccess()
+      #expect(granted == .authorized)
+      #expect(service.resolution == .unset)
+      #expect(model.phase(in: service) == .pickDefault(missingTitle: nil))
+
+      // Picking a list saves it as this device's default and enters the checklist with edits intact.
+      model.selectRecoveryList(groceries, in: service)
+      #expect(service.savedTarget == RemindersTargetList(groceries))
+      #expect(prefs.load() == RemindersTargetList(groceries))
+      #expect(model.oneOffListID == nil)
+      #expect(model.phase(in: service) == .checklist)
+      #expect(model.activeList(in: service)?.id == "g1")
+      #expect(model.unitChoice == .us)
+      #expect(model.selection.selectedCount == 2)
+
+      let sent = await model.submit(using: service)
+      #expect(sent?.count == 2)
+      #expect(sent?.listTitle == "Groceries")
+    }
+
+    @Test func deniedRestrictedEmptyListsAndMissingDefaultRecoveryTransitions() async {
+      let groceries = list(id: "g1", title: "Groceries")
+      let market = list(id: "g2", title: "Market")
+      let model = RemindersReviewModel(
+        ingredients: [
+          makeIngredient(quantity: Quantity(min: 1, max: nil), unit: .cup, item: "flour"),
+          makeIngredient(item: "nutmeg", optional: true),
+        ],
+        recipeTitle: "Cake",
+        servings: 8,
+        scale: .servings(8),
+        unitChoice: .metric,
+        canRewriteIngredients: true
+      )
+      model.selection.toggle(rowID: 1)
+
+      for (auth, expectedPhase) in [
+        (RemindersAuthorization.denied, RemindersReviewPhase.denied),
+        (.restricted, .restricted),
+      ] {
+        let service = RemindersService(
+          store: InMemoryRemindersStore(authorization: auth, lists: [groceries]),
+          preferences: InMemoryTargetListStore()
+        )
+        await service.refresh()
+        #expect(model.phase(in: service) == expectedPhase)
+        #expect(model.activeList(in: service) == nil)
+        #expect(await model.submit(using: service) == nil)
+      }
+
+      // Authorized with 0 writable lists (read-only lists do not count).
+      let noListsService = RemindersService(
+        store: InMemoryRemindersStore(
+          authorization: .authorized,
+          lists: [list(id: "ro", title: "Holidays", isWritable: false)]
+        ),
+        preferences: InMemoryTargetListStore()
+      )
+      await noListsService.refresh()
+      #expect(model.phase(in: noListsService) == .noLists)
+      #expect(model.activeList(in: noListsService) == nil)
+      #expect(await model.submit(using: noListsService) == nil)
+
+      // Missing default list prompts with fallbackTitle and saves the replacement as default.
+      let prefs = InMemoryTargetListStore(
+        initial: RemindersTargetList(
+          calendarIdentifier: "gone", title: "Weekly Shop", sourceTitle: "iCloud")
+      )
+      let missingService = RemindersService(
+        store: InMemoryRemindersStore(authorization: .authorized, lists: [groceries, market]),
+        preferences: prefs
+      )
+      await missingService.refresh()
+      #expect(model.phase(in: missingService) == .pickDefault(missingTitle: "Weekly Shop"))
+
+      model.selectRecoveryList(market, in: missingService)
+      #expect(missingService.savedTarget == RemindersTargetList(market))
+      #expect(prefs.load() == RemindersTargetList(market))
+      #expect(model.phase(in: missingService) == .checklist)
+      #expect(model.activeList(in: missingService)?.id == "g2")
+      #expect(model.unitChoice == .metric)
+      #expect(model.selection.selectedCount == 2)
+    }
+
+    @Test func midSheetOneOffDeletionWarnsSpecificallyAndLeavesSettingsDefaultUntouched() async {
+      let groceries = list(id: "g1", title: "Groceries")
+      let costco = list(
+        id: "costco",
+        title: "Costco",
+        sourceID: "work",
+        sourceTitle: "Work",
+        isDefaultSource: false
+      )
+      let target = list(id: "t1", title: "Target")
+      let store = InMemoryRemindersStore(
+        authorization: .authorized,
+        lists: [groceries, costco, target]
+      )
+      let prefs = InMemoryTargetListStore(initial: RemindersTargetList(groceries))
+      let service = RemindersService(store: store, preferences: prefs)
+      service.startObserving()
+      await service.refresh()
+
+      let model = RemindersReviewModel(
+        ingredients: [
+          makeIngredient(quantity: Quantity(min: 200, max: nil), unit: .g, item: "oats"),
+          makeIngredient(item: "raisins", optional: true),
+        ],
+        recipeTitle: "Granola",
+        servings: 6,
+        scale: .servings(6),
+        unitChoice: .asWritten,
+        canRewriteIngredients: true
+      )
+      model.unitChoice = .us
+      model.selection.toggle(rowID: 1)
+
+      model.selectOneOffList("costco", title: "Costco")
+      #expect(model.phase(in: service) == .checklist)
+      #expect(model.activeList(in: service)?.id == "costco")
+
+      // Rename Costco via store change, then delete it while Groceries stays valid.
+      let renamedCostco = list(
+        id: "costco",
+        title: "Costco Bulk",
+        sourceID: "work",
+        sourceTitle: "Work",
+        isDefaultSource: false
+      )
+      await store.setLists([groceries, renamedCostco, target])
+      await store.emitChange()
+      await waitUntil {
+        service.writableLists.first(where: { $0.id == "costco" })?.title == "Costco Bulk"
+      }
+      model.recordOneOffTitleIfNeeded(in: service)
+      #expect(model.lastOneOffListTitle == "Costco Bulk")
+
+      await store.setLists([groceries, target])
+      await store.emitChange()
+      await waitUntil { service.writableLists.count == 2 }
+
+      // Settings default Groceries is still valid, yet the sheet MUST NOT fall back to it.
+      #expect(service.resolvedList == groceries)
+      #expect(service.savedTarget == RemindersTargetList(groceries))
+      #expect(model.activeList(in: service) == nil)
+      #expect(model.phase(in: service) == .pickOneOff(missingTitle: "Costco Bulk"))
+      #expect(await model.submit(using: service) == nil)
+
+      // Picking a replacement updates only the one-off override and leaves savedTarget intact.
+      model.selectRecoveryList(target, in: service)
+      #expect(model.oneOffListID == "t1")
+      #expect(model.activeList(in: service)?.id == "t1")
+      #expect(model.phase(in: service) == .checklist)
+      #expect(service.savedTarget == RemindersTargetList(groceries))
+      #expect(prefs.load() == RemindersTargetList(groceries))
+      #expect(model.unitChoice == .us)
+      #expect(model.selection.selectedCount == 2)
+
+      // Even switching back to Groceries as a replacement keeps one-off isolation intact.
+      model.selectOneOffList("costco-gone", title: "Costco Bulk")
+      #expect(model.phase(in: service) == .pickOneOff(missingTitle: "Costco Bulk"))
+      model.selectRecoveryList(groceries, in: service)
+      #expect(model.oneOffListID == "g1")
+      #expect(model.activeList(in: service)?.id == "g1")
+      #expect(service.savedTarget == RemindersTargetList(groceries))
+      #expect(prefs.load() == RemindersTargetList(groceries))
+    }
+
+    @Test func midSheetRevocationAndForegroundResumePreservesEditsAndClearsSaveError() async {
+      let groceries = list(id: "g1", title: "Groceries")
+      let store = InMemoryRemindersStore(
+        authorization: .authorized,
+        lists: [groceries],
+        nextSaveError: .saveFailed
+      )
+      let service = RemindersService(
+        store: store,
+        preferences: InMemoryTargetListStore(initial: RemindersTargetList(groceries))
+      )
+      service.startObserving()
+      await service.refresh()
+
+      let model = RemindersReviewModel(
+        ingredients: [
+          makeIngredient(quantity: Quantity(min: 1, max: nil), unit: .cup, item: "sugar"),
+          makeIngredient(item: "vanilla", optional: true),
+        ],
+        recipeTitle: "Custard",
+        servings: 4,
+        scale: .servings(4),
+        unitChoice: .asWritten,
+        canRewriteIngredients: true
+      )
+      model.unitChoice = .metric
+      model.selection.toggle(rowID: 1)
+
+      // Transient save failure leaves checklist open with inline error.
+      #expect(await model.submit(using: service) == nil)
+      #expect(model.saveErrorListTitle == "Groceries")
+      #expect(model.phase(in: service) == .checklist)
+
+      // Permission revoked via store change transitions to .denied and clears stale save error.
+      await store.setAuthorization(.denied)
+      await store.emitChange()
+      await waitUntil { service.authorization == .denied }
+      model.handlePhaseTransition(from: .checklist, to: model.phase(in: service), in: service)
+      #expect(model.phase(in: service) == .denied)
+      #expect(model.saveErrorListTitle == nil)
+      #expect(model.unitChoice == .metric)
+      #expect(model.selection.selectedCount == 2)
+
+      // Returning to foreground re-authorizes and resumes checklist with edits intact.
+      await store.setAuthorization(.authorized)
+      await service.refresh()
+      model.handlePhaseTransition(from: .denied, to: model.phase(in: service), in: service)
+      #expect(model.phase(in: service) == .checklist)
+      #expect(model.activeList(in: service)?.id == "g1")
+      #expect(model.saveErrorListTitle == nil)
+      #expect(model.unitChoice == .metric)
+      #expect(model.selection.selectedCount == 2)
+
+      let sent = await model.submit(using: service)
+      #expect(sent?.count == 2)
+      #expect(sent?.listTitle == "Groceries")
+
+      // If commit fails with .saveFailed because permission vanished mid-commit, transition to .denied.
+      await store.setNextSaveError(.saveFailed)
+      await store.setOnAddSuspend {
+        await store.setAuthorization(.denied)
+      }
+      let postRevoke = await model.submit(using: service)
+      #expect(postRevoke == nil)
+      #expect(model.phase(in: service) == .denied)
+      #expect(model.saveErrorListTitle == nil)
+      #expect(model.unitChoice == .metric)
+      #expect(model.selection.selectedCount == 2)
+    }
+
     @Test func recipeDetailEntryPointsRenderForSeededEmptyAndBanishedStates() throws {
       let container = try CauldronStore.container(.inMemory)
       let context = ModelContext(container)
@@ -438,6 +829,12 @@ import Testing
       )
       await missingService.refresh()
 
+      let unsetService = RemindersService(
+        store: InMemoryRemindersStore(authorization: .authorized, lists: [groceries, work]),
+        preferences: InMemoryTargetListStore()
+      )
+      await unsetService.refresh()
+
       let ingredients = [
         makeIngredient(
           section: "Dough",
@@ -459,6 +856,16 @@ import Testing
         canRewriteIngredients: true
       )
 
+      let missingOneOffModel = RemindersReviewModel(
+        ingredients: ingredients,
+        recipeTitle: "Buns",
+        servings: 12,
+        scale: .servings(12),
+        unitChoice: .asWritten,
+        canRewriteIngredients: true
+      )
+      missingOneOffModel.selectOneOffList("costco-gone", title: "Costco")
+
       let partialAndErrorModel = RemindersReviewModel(
         ingredients: ingredients,
         recipeTitle: "Buns",
@@ -478,7 +885,9 @@ import Testing
         ("denied", readyModel, deniedService),
         ("restricted", readyModel, restrictedService),
         ("noLists", readyModel, noListsService),
-        ("missingList", readyModel, missingService),
+        ("unsetDefault", readyModel, unsetService),
+        ("missingDefaultList", readyModel, missingService),
+        ("missingOneOffList", missingOneOffModel, readyService),
       ]
 
       for (name, model, service) in cases {
@@ -491,11 +900,57 @@ import Testing
         }
       }
 
+      for scheme in [ColorScheme.light, .dark] {
+        let setup = RemindersSetupView(isRequesting: false) {}
+          .bedrockFontSet(.geist)
+          .environment(\.colorScheme, scheme)
+        #expect(renders(setup), "setupView in \(scheme)")
+
+        for kind in [
+          RemindersRecoveryStatusView.Kind.denied,
+          .restricted,
+          .noLists,
+        ] {
+          let status = RemindersRecoveryStatusView(kind: kind)
+            .bedrockFontSet(.geist)
+            .environment(\.colorScheme, scheme)
+          #expect(renders(status), "status \(kind) in \(scheme)")
+        }
+
+        let pickerMissingMulti = RemindersInlineListPicker(
+          service: readyService,
+          missingTitle: "Weekly Shop",
+          isOneOffOverride: false
+        ) { _ in }
+        .bedrockFontSet(.geist)
+        .environment(\.colorScheme, scheme)
+        #expect(renders(pickerMissingMulti), "pickerMissingMulti in \(scheme)")
+
+        let pickerUnsetSingle = RemindersInlineListPicker(
+          service: singleSourceService,
+          missingTitle: nil,
+          isOneOffOverride: false
+        ) { _ in }
+        .bedrockFontSet(.geist)
+        .environment(\.colorScheme, scheme)
+        #expect(renders(pickerUnsetSingle), "pickerUnsetSingle in \(scheme)")
+      }
+
       let accessible = RemindersReviewSheet(model: readyModel)
         .bedrockFontSet(.geist)
         .environment(readyService)
         .environment(\.dynamicTypeSize, .accessibility3)
       #expect(renders(accessible, width: 390, height: 844))
+
+      let accessibleSetup = RemindersSetupView(isRequesting: true) {}
+        .bedrockFontSet(.geist)
+        .environment(\.dynamicTypeSize, .accessibility3)
+      #expect(renders(accessibleSetup, width: 320, height: 700))
+
+      let accessibleDenied = RemindersRecoveryStatusView(kind: .denied)
+        .bedrockFontSet(.geist)
+        .environment(\.dynamicTypeSize, .accessibility3)
+      #expect(renders(accessibleDenied, width: 320, height: 700))
 
       for (name, service) in [("multiSource", readyService), ("singleSource", singleSourceService)]
       {

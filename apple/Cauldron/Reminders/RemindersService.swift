@@ -47,6 +47,8 @@ final class RemindersService {
   @ObservationIgnored private let store: any RemindersStore
   @ObservationIgnored private let preferences: any RemindersPreferenceStore
   @ObservationIgnored private var observationTask: Task<Void, Never>?
+  @ObservationIgnored private var refreshGeneration = 0
+  @ObservationIgnored private var appliedGeneration = 0
 
   init(
     store: any RemindersStore,
@@ -93,8 +95,12 @@ final class RemindersService {
   }
 
   func refresh() async {
+    refreshGeneration &+= 1
+    let generation = refreshGeneration
     let auth = await store.authorizationStatus()
     let rawLists = auth == .authorized ? await store.writableLists() : []
+    guard generation >= appliedGeneration else { return }
+    appliedGeneration = generation
     let nextGroups = RemindersListRules.groups(from: rawLists)
     let nextWritableLists = nextGroups.flatMap(\.lists)
 

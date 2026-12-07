@@ -39,10 +39,10 @@ struct RemindersSection: View {
           RemindersListPickerRow(service: service)
         }
       case .denied:
-        Text(verbatim: deniedMessage.text)
+        Text(verbatim: RemindersSettingsLink.deniedMessage.text)
           .bedrockType(.callout)
           .foregroundStyle(Brand.Colors.textMuted)
-        Button(openSettingsLabel.text, action: openSystemSettings)
+        Button(RemindersSettingsLink.openSettingsLabel.text, action: openSystemSettings)
           .bedrockType(.body)
       case .restricted:
         Text(verbatim: Copy.reminders.settings.restricted.text)
@@ -66,32 +66,8 @@ struct RemindersSection: View {
   }
 
   private func openSystemSettings() {
-    guard let url = settingsURL else { return }
+    guard let url = RemindersSettingsLink.settingsURL else { return }
     openURL(url)
-  }
-
-  private var deniedMessage: CopyString {
-    #if os(iOS)
-      Copy.reminders.settings.deniedPhone
-    #else
-      Copy.reminders.settings.deniedMac
-    #endif
-  }
-
-  private var openSettingsLabel: CopyString {
-    #if os(iOS)
-      Copy.reminders.settings.openSettingsPhone
-    #else
-      Copy.reminders.settings.openSettingsMac
-    #endif
-  }
-
-  private var settingsURL: URL? {
-    #if os(iOS)
-      URL(string: UIApplication.openSettingsURLString)
-    #else
-      URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders")
-    #endif
   }
 }
 

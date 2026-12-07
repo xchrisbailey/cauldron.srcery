@@ -212,6 +212,29 @@ struct RemindersServiceTests {
     #expect(service.writableLists == [initial, added])
   }
 
+  @Test func storeChangesAcrossRevocationAndRecoveryKeepSavedTargetAndResolveAgain() async {
+    let groceries = list(id: "g1", title: "Groceries")
+    let store = InMemoryRemindersStore(authorization: .authorized, lists: [groceries])
+    let prefs = InMemoryTargetListStore(initial: RemindersTargetList(groceries))
+    let service = RemindersService(store: store, preferences: prefs)
+    service.startObserving()
+    await service.refresh()
+    #expect(service.resolvedList == groceries)
+
+    await store.setAuthorization(.denied)
+    await store.emitChange()
+    await waitUntil { service.authorization == .denied }
+    #expect(service.resolvedList == nil)
+    #expect(service.savedTarget == RemindersTargetList(groceries))
+    #expect(prefs.load() == RemindersTargetList(groceries))
+
+    await store.setAuthorization(.authorized)
+    await store.emitChange()
+    await waitUntil { service.authorization == .authorized && service.resolvedList == groceries }
+    #expect(service.resolvedList == groceries)
+    #expect(service.savedTarget == RemindersTargetList(groceries))
+  }
+
   @Test func addRemindersEnforcesAccessDeniedBeforeListUnavailableAndHandlesSaveErrors() async {
     let readOnly = list(id: "ro", title: "Read Only", isWritable: false)
     let writable = list(id: "g1", title: "Groceries", isWritable: true)

@@ -5,10 +5,13 @@ import SwiftUI
 /// Variant A review sheet for sending scaled, unit-converted recipe ingredients to Apple Reminders.
 struct RemindersReviewSheet: View {
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(RemindersService.self) private var reminders: RemindersService?
   @State private var fallbackReminders = RemindersService.inMemory()
   @State private var model: RemindersReviewModel
   @State private var submitTask: Task<Void, Never>?
+  @State private var accessTask: Task<Void, Never>?
   private let onSent: (_ count: Int, _ listTitle: String) -> Void
 
   init(
@@ -43,32 +46,12 @@ struct RemindersReviewSheet: View {
     model.activeList(in: service)
   }
 
-  private var nonReadyNotice: RemindersSheetNoticeBanner.Kind? {
-    switch service.authorization {
-    case .notDetermined:
-      return .notDetermined
-    case .denied:
-      return .denied
-    case .restricted:
-      return .restricted
-    case .authorized:
-      if service.writableLists.isEmpty {
-        return .noLists
-      }
-      if activeList == nil {
-        if let oneOffID = model.oneOffListID, !oneOffID.isEmpty {
-          if let title = model.lastOneOffListTitle {
-            return .missingList(title)
-          }
-          return .noListSelected
-        }
-        if case .missing(let fallbackTitle) = service.resolution {
-          return .missingList(fallbackTitle)
-        }
-        return .noListSelected
-      }
-      return nil
-    }
+  private var phase: RemindersReviewPhase {
+    model.phase(in: service)
+  }
+
+  private var isRequestingAccess: Bool {
+    accessTask != nil
   }
 
   private var isSubmitLocked: Bool {
@@ -92,35 +75,90 @@ struct RemindersReviewSheet: View {
 
   var body: some View {
     NavigationStack {
+      sheetContent
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: phase)
+        .background(Brand.Colors.bg)
+        .navigationTitle(Copy.reminders.sheet.title.text)
+        #if os(iOS)
+          .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button(action: cancel) {
+              Label {
+                Text(verbatim: Copy.reminders.sheet.cancel.text)
+              } icon: {
+                Image(systemName: "xmark")
+              }
+            }
+            .disabled(isSubmitLocked)
+          }
+        }
+    }
+    .safeAreaInset(edge: .bottom, spacing: 0) {
+      if phase == .checklist {
+        bottomBar
+      }
+    }
+    .interactiveDismissDisabled(isSubmitLocked)
+    .task {
+      service.startObserving()
+      await service.refresh()
+      model.recordOneOffTitleIfNeeded(in: service)
+    }
+    .onChange(of: scenePhase) { _, newScenePhase in
+      guard newScenePhase == .active else { return }
+      Task {
+        await service.refresh()
+      }
+    }
+    .onChange(of: phase) { oldPhase, newPhase in
+      model.handlePhaseTransition(from: oldPhase, to: newPhase, in: service)
+    }
+    .onChange(of: activeList?.id) { oldID, newID in
+      model.handleActiveListTransition(from: oldID, to: newID, in: service)
+    }
+    .onChange(of: service.writableLists) { _, _ in
+      model.recordOneOffTitleIfNeeded(in: service)
+    }
+    #if os(macOS)
+      .frame(minWidth: 460, idealWidth: 520, minHeight: 540, idealHeight: 680)
+    #endif
+  }
+
+  @ContentBuilder
+  private var sheetContent: some View {
+    switch phase {
+    case .setup:
+      RemindersSetupView(isRequesting: isRequestingAccess, onRequestAccess: requestAccess)
+    case .denied:
+      RemindersRecoveryStatusView(kind: .denied)
+    case .restricted:
+      RemindersRecoveryStatusView(kind: .restricted)
+    case .noLists:
+      RemindersRecoveryStatusView(kind: .noLists)
+    case .pickDefault(let missingTitle):
+      RemindersInlineListPicker(
+        service: service,
+        missingTitle: missingTitle,
+        isOneOffOverride: false
+      ) { list in
+        model.selectRecoveryList(list, in: service)
+      }
+    case .pickOneOff(let missingTitle):
+      RemindersInlineListPicker(
+        service: service,
+        missingTitle: missingTitle,
+        isOneOffOverride: true
+      ) { list in
+        model.selectRecoveryList(list, in: service)
+      }
+    case .checklist:
       VStack(spacing: 0) {
         topControls
         checklistForm
       }
-      .background(Brand.Colors.bg)
-      .navigationTitle(Copy.reminders.sheet.title.text)
-      #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-      #endif
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button(action: cancel) {
-            Label {
-              Text(verbatim: Copy.reminders.sheet.cancel.text)
-            } icon: {
-              Image(systemName: "xmark")
-            }
-          }
-          .disabled(isSubmitLocked)
-        }
-      }
     }
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      bottomBar
-    }
-    .interactiveDismissDisabled(isSubmitLocked)
-    #if os(macOS)
-      .frame(minWidth: 460, idealWidth: 520, minHeight: 540, idealHeight: 680)
-    #endif
   }
 
   private var topControls: some View {
@@ -214,12 +252,6 @@ struct RemindersReviewSheet: View {
 
   private var checklistForm: some View {
     Form {
-      if let nonReadyNotice {
-        Section {
-          RemindersSheetNoticeBanner(kind: nonReadyNotice)
-        }
-        .brandFormRows()
-      }
       ForEach(model.selection.sections) { section in
         Section {
           ForEach(section.rows) { row in
@@ -284,6 +316,14 @@ struct RemindersReviewSheet: View {
   private func cancel() {
     guard !isSubmitLocked else { return }
     dismiss()
+  }
+
+  private func requestAccess() {
+    guard accessTask == nil else { return }
+    accessTask = Task {
+      defer { accessTask = nil }
+      await service.requestAccess()
+    }
   }
 
   private func submit() {
