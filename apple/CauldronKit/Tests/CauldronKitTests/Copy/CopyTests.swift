@@ -281,9 +281,13 @@ struct CopyWordingTests {
     "conjure", "distill", "summon", "brew", "banish", "simmer", "divin",
   ]
 
-  /// The Magic words note names the spellbook words on purpose: it explains the switch, in
-  /// both wordings.
-  private static let namesTheMagicWords: Set<String> = ["settings.wording.magicWordsNote"]
+  /// The Magic words note and the proper app-icon names intentionally name these words in both
+  /// wordings.
+  private static let namesTheMagicWords: Set<String> = [
+    "settings.wording.magicWordsNote",
+    "settings.appIcon.porcelainBrew",
+    "settings.appIcon.openSimmer",
+  ]
 
   /// Every string of the catalogue, plus the strings built by functions: the reference calls
   /// and every provider's AI and key-help strings.

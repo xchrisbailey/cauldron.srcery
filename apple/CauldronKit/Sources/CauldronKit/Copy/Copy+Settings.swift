@@ -4,6 +4,7 @@ extension Copy {
   public struct Settings: Sendable {
     public let title = plain("Settings")
     public let appearance = Appearance()
+    public let appIcon = AppIconCopy()
     public let wording = MagicWordsSetting()
     public let iCloud = ICloud()
     public let ai = AI()
@@ -162,6 +163,32 @@ extension Copy {
       public let hint = plain("Light unless you change it. Applies to this device only.")
 
       public init() {}
+    }
+
+    public struct AppIconCopy: Sendable {
+      public let title = plain("App icon")
+      public let porcelainBrew = plain("Porcelain Brew")
+      public let cobaltEnamel = plain("Cobalt Enamel")
+      public let castIron = plain("Cast Iron")
+      public let openSimmer = plain("Open Simmer")
+      public let macNote = plain("Alternate icons apply while Cauldron is running.")
+      public let errorTitle = plain("Couldn't change app icon")
+      public let dismissError = plain("OK")
+
+      public init() {}
+
+      public func name(_ icon: AppIcon) -> CopyString {
+        switch icon {
+        case .porcelainBrew: porcelainBrew
+        case .cobaltEnamel: cobaltEnamel
+        case .castIron: castIron
+        case .openSimmer: openSimmer
+        }
+      }
+
+      public func missingAsset(_ name: String) -> CopyString {
+        plain("Couldn't load the \"\(name)\" app icon.")
+      }
     }
 
     /// The Magic words switch: off by default, it swaps the everyday words for the spellbook
