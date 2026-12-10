@@ -92,3 +92,7 @@ The #186 audit read the web app against the native one, area by area. Chris's ca
     - **Decision 10 holds:** estimates come from the chosen cloud provider. With no key or no network they are queued and finished later, never guessed on the device. A keyless on-device estimate is a separate, later spec.
     - **The queue's record comes back into use.** `AIJobRecord` and `RecipeRecord.aiJobs` were kept field for field (decision 36), so the schema doesn't change and no CloudKit deploy is needed. Only `recipeMacros` jobs run, including any left waiting from 0.3.x; a leftover `mealEstimate` job or diary entry from the Tracker is never read, changed or deleted.
     - Decision 36's "nothing shows or estimates them" no longer applies to a recipe's macros; the rest of 35 and 36 stands.
+
+## Round 12: Liquid Glass app icons (2026-12-10)
+
+41. **Porcelain Brew and three alternates replace Bubbles.** Cauldron adopts the same Icon Composer (`.icon`) workflow and Settings picker pattern as Grimoire (`docs/specs/app-icons.md`): **Porcelain Brew** (`brand/Cauldron.icon`) is the default icon, with **Cobalt Enamel**, **Cast Iron**, and **Open Simmer** available per device in Settings › App icon (`UserDefaults`, never synced in `PreferencesRecord`). Transparent-layer PNG artwork and Light/Dark `fill-specializations` replace `AppIcon.appiconset` and `brand/build.ts`'s SVG icon export; `site/build.mjs` reads static PNGs exported from `brand/Cauldron.icon` via `ictool`.

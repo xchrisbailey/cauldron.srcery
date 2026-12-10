@@ -36,6 +36,8 @@ struct SettingsView: View {
             .bedrockType(.caption)
         }
 
+        AppIconSection()
+
         Section {
           Toggle(isOn: $magicWords) {
             Text(verbatim: Copy.settings.wording.magicWords.text)

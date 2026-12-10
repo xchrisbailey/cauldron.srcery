@@ -26,6 +26,7 @@ struct CauldronApp: App {
   /// What the share extension left for the app; never picked up under test.
   @State private var sharedImports = SharedImportQueue(
     enabled: CauldronStore.launchMode == .synced || CauldronStore.launchMode == .local)
+  @State private var appIcons = AppIconController.forLaunch(mode: CauldronStore.launchMode)
 
   init() {
     #if DEBUG && os(macOS)
@@ -88,9 +89,20 @@ struct CauldronApp: App {
         #endif
         .environment(sync)
         .environment(ai)
+        .environment(appIcons)
         .environment(\.searchKeywords, keywords)
         .remindersScene(reminders)
         .sharedImports(sharedImports, ai: ai, keywords: keywords)
+        .task {
+          guard CauldronStore.launchMode == .synced || CauldronStore.launchMode == .local else {
+            return
+          }
+          #if os(macOS)
+            await appIcons.restoreOnLaunch()
+          #elseif os(iOS)
+            appIcons.reconcileWithSystem()
+          #endif
+        }
         .task {
           guard CauldronStore.launchMode == .synced || CauldronStore.launchMode == .local else {
             return
@@ -137,6 +149,9 @@ struct CauldronApp: App {
           }
           if scenePhase == .active {
             keywords.startDraining(in: container.mainContext)
+            #if os(iOS)
+              appIcons.reconcileWithSystem()
+            #endif
           } else {
             keywords.stopDraining()
           }
@@ -180,6 +195,7 @@ struct CauldronApp: App {
         SettingsView()
           .environment(sync)
           .environment(ai)
+          .environment(appIcons)
           .remindersScene(reminders)
           .frame(minWidth: 480, idealWidth: 540, minHeight: 420, idealHeight: 680)
           .cauldronAppearance()

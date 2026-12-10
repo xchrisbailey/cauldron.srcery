@@ -44,7 +44,7 @@ make project    # regenerate the project after editing project.yml; needs XcodeG
 
 [`site/`](site) is a static HTML/CSS/JavaScript page. It uses the existing brand marks and bundled Geist fonts, with no framework, dependencies, analytics, or third-party requests.
 
-[`site/assets/app`](site/assets/app) holds the app screenshots, taken from the simulator and the Mac with the sample recipes, in light and dark. The build copies the app icon from the app's asset catalog for the favicon and footer. The photographs and the video come from Wikimedia Commons; [`credits.json`](site/assets/credits.json) records each one's source and licence, and the footer credits them.
+[`site/assets/app`](site/assets/app) holds the app screenshots, taken from the simulator and the Mac with the sample recipes, in light and dark. The build copies `brand/site-icon-64.png` and `brand/site-icon-512.png` (exported from `brand/Cauldron.icon`) for the favicon and footer. The photographs and the video come from Wikimedia Commons; [`credits.json`](site/assets/credits.json) records each one's source and licence, and the footer credits them.
 
 ```sh
 node site/build.mjs
@@ -57,7 +57,7 @@ The [Pages workflow](.github/workflows/pages.yml) builds and deploys the site wh
 
 ## Brand and development notes
 
-The app and the landing page both use Chris's Bedrock design system: Geist and Geist Mono, Bedrock's colour tokens with light as the default, and Liquid Glass on the app's floating controls (decision 38 in [`docs/native/decisions.md`](docs/native/decisions.md)). The app icon is Bubbles, a paper cauldron and three coral bubbles on an indigo tile, in [`AppIcon.appiconset`](apple/Cauldron/Assets.xcassets/AppIcon.appiconset). [`brand/build.ts`](brand/build.ts) draws it, along with the older brand marks and lockups in [`brand/`](brand); to regenerate them, run `bun install && bun run build` from `brand/`.
+The app and the landing page both use Chris's Bedrock design system: Geist and Geist Mono, Bedrock's colour tokens with light as the default, and Liquid Glass on the app's floating controls (decision 38 in [`docs/native/decisions.md`](docs/native/decisions.md)). The default app icon is Porcelain Brew (`brand/Cauldron.icon`), with Cobalt Enamel, Cast Iron, and Open Simmer available as alternates in Settings (decision 41; see [`brand/README.md`](brand/README.md)). [`brand/build.ts`](brand/build.ts) draws the older SVG marks and lockups in [`brand/`](brand); to regenerate them, run `bun install && bun run build` from `brand/`.
 
 - [Contributor conventions](CLAUDE.md)
 - [Native architecture and decisions](docs/native/decisions.md)
