@@ -1,5 +1,5 @@
 {
-  "originHash" : "b34327c873282306db731101395dfd3aa9c8cbbfb15c2a483e82f8e7d58cf1c3",
+  "originHash" : "793a2029a3e9ba225b802de15398008b69847b47db3381b5c9d26afb65977a6c",
   "pins" : [
     {
       "identity" : "swiftsoup",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "7a185638b31911a9980655b70a26af1279d4917b",
         "version" : "2.14.2"
+      }
+    },
+    {
+      "identity" : "tear",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/anomalyco/tear",
+      "state" : {
+        "revision" : "0ec1fd441f5b0ab795ccaf195c20804da3d31a1a",
+        "version" : "0.3.1"
       }
     }
   ],
