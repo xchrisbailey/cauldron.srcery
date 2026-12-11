@@ -92,6 +92,26 @@ class HookTests(unittest.TestCase):
         path.write_text("\t\t1A2B /* App.swift */ = {isa = PBXBuildFile; };\n")
         self.assertEqual(self.command("lint-native", "--policy", "project").returncode, 0)
 
+    def test_project_policy_requires_the_app_to_pin_cauldronkits_packages_alike(self):
+        def resolved(path, pins):
+            target = self.root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps({"pins": [
+                {"identity": name, "state": {"revision": revision, "version": version}}
+                for name, revision, version in pins
+            ], "version": 3}))
+        resolved(hooks.KIT_RESOLVED, [("swiftsoup", "aaa", "2.14.2"), ("tear", "bbb", "0.3.1")])
+        resolved(hooks.APP_RESOLVED, [("swiftsoup", "aaa", "2.14.2")])
+        missing = self.command("lint-native", "--policy", "project")
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn("no pin for tear", missing.stderr)
+        resolved(hooks.APP_RESOLVED, [("swiftsoup", "aaa", "2.14.2"), ("tear", "ccc", "0.3.0")])
+        moved = self.command("lint-native", "--policy", "project")
+        self.assertNotEqual(moved.returncode, 0)
+        self.assertIn("tear is pinned at 0.3.0, CauldronKit at 0.3.1", moved.stderr)
+        resolved(hooks.APP_RESOLVED, [("bedrock", "ddd", None), ("swiftsoup", "aaa", "2.14.2"), ("tear", "bbb", "0.3.1")])
+        self.assertEqual(self.command("lint-native", "--policy", "project").returncode, 0)
+
     def test_copy_lint_parses_visible_literals_not_comments_metadata_or_copy_expressions(self):
         result = subprocess.run(
             ["xcrun", "--find", "swiftc"], capture_output=True, text=True,

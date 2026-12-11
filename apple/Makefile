@@ -54,10 +54,17 @@ test: test-kit test-app
 test-kit:
 	swift test --package-path CauldronKit
 
-## the tear model of the brew timers (docs/native/tear.md); needs Bun, gets tear from npm
+## the tear model of the brew timers (docs/native/tear.md); needs Bun, gets tear from npm. It must
+## pass as written and still catch its planted bug, or the model has stopped testing anything.
+TEAR := bunx @anomaly/tear@0.3.1
+BREW_MODEL := CauldronKit/.build/debug/brew-timer-model
 test-models:
 	swift build --package-path CauldronKit --product brew-timer-model
-	bunx @anomaly/tear@0.3.1 test --host CauldronKit/.build/debug/brew-timer-model --runs 300
+	$(TEAR) test --host $(BREW_MODEL) --runs 300
+	@out=$$($(TEAR) test --host $(BREW_MODEL) --plant-bug --runs 300 2>&1); status=$$?; \
+	if [ $$status -ne 1 ] || ! printf '%s' "$$out" | grep -q 'assert:not-done-early'; then \
+	  printf '%s\n' "$$out"; echo "test-models: the brew model no longer catches its planted bug"; exit 1; \
+	fi; echo "test-models: the brew model caught its planted bug (not-done-early)"
 
 test-app: test-mac test-ios
 
