@@ -5,7 +5,9 @@ import Foundation
 public struct BrewTimer: Codable, Equatable, Sendable {
   public enum State: Codable, Equatable, Sendable {
     case running(endsAt: Date)
-    case paused(remaining: Int)
+    /// The exact time left, not the whole seconds it reads as, so pausing gives nothing back.
+    /// Boards saved before #331 hold whole seconds here, which still decode.
+    case paused(remaining: TimeInterval)
     case done
   }
 
@@ -45,7 +47,7 @@ public struct BrewTimerBoard: Codable, Equatable, Sendable {
     guard let timer = timer(for: step) else { return 0 }
     switch timer.state {
     case .running(let endsAt): return max(0, Int((endsAt.timeIntervalSince(now)).rounded(.up)))
-    case .paused(let remaining): return remaining
+    case .paused(let remaining): return max(0, Int(remaining.rounded(.up)))
     case .done: return 0
     }
   }
@@ -65,14 +67,14 @@ public struct BrewTimerBoard: Codable, Equatable, Sendable {
   }
 
   public mutating func pause(step: Int, now: Date) {
-    guard var timer = timer(for: step), case .running = timer.state else { return }
-    timer.state = .paused(remaining: remaining(of: step, now: now))
+    guard var timer = timer(for: step), case .running(let endsAt) = timer.state else { return }
+    timer.state = .paused(remaining: max(0, endsAt.timeIntervalSince(now)))
     set(timer)
   }
 
   public mutating func resume(step: Int, now: Date) {
     guard var timer = timer(for: step), case .paused(let remaining) = timer.state else { return }
-    timer.state = .running(endsAt: now.addingTimeInterval(TimeInterval(remaining)))
+    timer.state = .running(endsAt: now.addingTimeInterval(remaining))
     set(timer)
   }
 

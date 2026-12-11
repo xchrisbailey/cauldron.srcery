@@ -137,9 +137,9 @@ final class BrewTimers {
             body: Copy.brewing.timerDone(board.recipeTitle, step + 1).text, fireAt: endsAt))
       }
       phase = .running(endsAt: endsAt)
-    case .paused(let remaining):
+    case .paused:
       await alerts.cancel(id: id)
-      phase = .paused(remaining: remaining)
+      phase = .paused(remaining: board.remaining(of: step, now: now()))
     case .done:
       // Its notification fired at the end, or is firing now: nothing to take back.
       phase = .finished
