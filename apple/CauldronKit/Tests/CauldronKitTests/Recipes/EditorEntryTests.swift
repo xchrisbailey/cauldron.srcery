@@ -127,11 +127,17 @@ struct EditorEntryTests {
     #expect(readStepTimerEntry(minutes: "Infinity", locale: point) == .unchanged)
   }
 
-  @Test func aTimerShowsInMinutesToOneDecimal() {
+  @Test func aTimerShowsInMinutesToTwoDecimals() {
     #expect(stepTimerMinutesText(nil, locale: point) == "")
     #expect(stepTimerMinutesText(1500, locale: point) == "25")
     #expect(stepTimerMinutesText(90, locale: point) == "1.5")
-    #expect(stepTimerMinutesText(45, locale: point) == "0.8")
+    #expect(stepTimerMinutesText(45, locale: point) == "0.75")
+    #expect(stepTimerMinutesText(20, locale: point) == "0.33")
+    #expect(stepTimerMinutesText(1, locale: point) == "0.02")
+    #expect(stepTimerMinutesText(1, locale: comma) == "0,02")
+    #expect(
+      readStepTimerEntry(minutes: stepTimerMinutesText(1, locale: point), locale: point)
+        == .set(seconds: 1))
     #expect(
       readStepTimerEntry(minutes: stepTimerMinutesText(1500, locale: point), locale: point)
         == .set(seconds: 1500))

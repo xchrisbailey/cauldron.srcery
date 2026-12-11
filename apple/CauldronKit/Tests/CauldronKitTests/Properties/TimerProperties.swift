@@ -22,18 +22,16 @@ struct TimerProperties {
   }
 
   /// The step timer field shows a timer so that it reads back the same (#332).
-  @Test func stepTimerFieldRoundTrips() {
+  @Test(.tearProperty())
+  func stepTimerFieldRoundTrips() throws {
     let locales = Gen.constantFrom(Locale(identifier: "en_US"), Locale(identifier: "de_DE"))
-    withKnownIssue("#332: the field rounds to a tenth of a minute") {
-      try checkProperty(
-        Gen.tuple(Gen.int(in: 1...600), locales), config: PropertyConfig(failureDir: "none")
-      ) { cx, pair in
-        let (seconds, locale) = pair
-        let text = stepTimerMinutesText(seconds, locale: locale)
-        let read = readStepTimerEntry(minutes: text, locale: locale)
-        try cx.assert(
-          read == .set(seconds: seconds), "\(seconds) s shows \(text) and reads \(read)")
-      }
+    try checkProperty(Gen.tuple(Gen.int(in: 1...RecipeLimits.timerSeconds), locales)) {
+      cx, pair in
+      let (seconds, locale) = pair
+      let text = stepTimerMinutesText(seconds, locale: locale)
+      let read = readStepTimerEntry(minutes: text, locale: locale)
+      try cx.assert(
+        read == .set(seconds: seconds), "\(seconds) s shows \(text) and reads \(read)")
     }
   }
 }
