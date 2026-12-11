@@ -84,10 +84,12 @@ public func readStepTimerEntry(minutes text: String, locale: Locale) -> StepTime
   return .set(seconds: Int(min(seconds, Double(RecipeLimits.timerSeconds))))
 }
 
-/// A timer's length in minutes as the field shows it in `locale`: "25", or "1.5" for ninety
-/// seconds ("1,5" where the locale writes a decimal comma), so it reads back the same.
+/// A timer's length in minutes as the field shows it in `locale`: "25", "1.5" for ninety
+/// seconds or "0.75" for forty-five ("1,5" where the locale writes a decimal comma). Two decimal
+/// places are always within 0.3 s, so `readStepTimerEntry` reads back the same seconds, and a
+/// timer of one second shows as "0.02" rather than "0" (#332).
 public func stepTimerMinutesText(_ seconds: Int?, locale: Locale) -> String {
   guard let seconds else { return "" }
-  let text = jsString(jsRound(Double(seconds) / 60 * 10) / 10)
+  let text = jsString(jsRound(Double(seconds) / 60 * 100) / 100)
   return locale.decimalSeparator == "," ? text.replacingOccurrences(of: ".", with: ",") : text
 }
