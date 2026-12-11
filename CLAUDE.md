@@ -21,7 +21,7 @@ A personal recipe box, by srcery. It is a native iOS 27 / macOS 27 SwiftUI app w
 - **AI**: Gemini, OpenAI or Claude, called straight from the device behind the `RecipeAI` service, with the user's own key from the Keychain (decision 27; see `docs/native/ai.md`). Recipe parsing falls back to Apple's on-device model when the chosen provider can't be reached and is then marked rough.
 - **Tests**: Swift Testing (`import Testing`, `@Test`, `#expect`) for domain and app tests. The UI automation target uses XCTest solely for Apple's `XCUIApplication` API.
 - **Lint and format**: Apple `swift-format`, configured in `apple/.swift-format`.
-- **CI/CD**: GitHub Actions (`.github/workflows/ci.yml`, Xcode 27 runners) runs lint, the CauldronKit, tooling and app tests (Mac and iOS simulator, unsigned) on PRs and pushes to main, skipping jobs unrelated to the changed paths (docs/site/brand-only changes skip CI; manual `workflow_dispatch` runs everything). Its checks aren't required, and `make ready` on the Mac stays the gate. Xcode Cloud ships TestFlight builds on `v*` tags and does nothing else.
+- **CI/CD**: GitHub Actions (`.github/workflows/ci.yml`, Xcode 27 runners) runs lint, the CauldronKit, tooling and app tests (Mac and iOS simulator, unsigned) on every PR and push to main, skipping the jobs a change doesn't touch (manual `workflow_dispatch` runs everything). A ruleset requires its checks before anything merges into `main`, so merge with `gh pr merge --auto --squash`. `make ready` on the Mac stays the gate before a push. Xcode Cloud ships TestFlight builds on `v*` tags and does nothing else.
 
 ## Commands
 

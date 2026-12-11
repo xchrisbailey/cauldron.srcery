@@ -50,7 +50,7 @@ Run `make -C apple setup-hooks` in the owning checkout. Installation is reposito
 - Swift-aware [copy lint](copy-lint.md) checks visible literal/interpolated view titles in both staged and full-source checks. Keep exceptions attached to the specific call with a reason.
 - Pre-push requires a clean checked-out revision for native/tooling/release changes. Native changes reuse valid current-head full evidence or run the final runner once. Tooling-only changes run tooling tests. Other revisions must be validated from their own clean checkout. A release tag additionally requires that exact commit/version's successful preflight.
 - For a new destination ref, no destination comparison commit is advertised, so the gate conservatively checks introduced history instead of trusting another remote's main branch. Workers return local commits; native branch pushes wait for the lead's full-validation approval rather than triggering a full suite from every worker.
-- As with any local Git hook, deliberate `--no-verify` bypasses it; these are local guardrails, not a remote security boundary. Native CI remains intentionally absent. A shared environment that needs enforcement against bypasses should add server-side checks rather than claim the local hook is unbypassable.
+- As with any local Git hook, deliberate `--no-verify` bypasses it; these are local guardrails, not a remote security boundary. The server-side gate is CI: a ruleset on `main` requires its checks before a merge (`.github/workflows/ci.yml`).
 
 ## Release preparation
 

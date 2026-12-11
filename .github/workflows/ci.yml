@@ -3,29 +3,15 @@ name: CI
 # The same checks as `make ready`, on GitHub's Xcode 27 runners, so a PR doesn't
 # wait for the Mac. Mac UI automation stays opt-in and local (docs/native/ui-evidence.md).
 # Xcode Cloud still owns TestFlight builds on `v*` tags.
+#
+# It runs on every PR and push, with no path filters: a ruleset on main requires these checks,
+# so every PR must report them. "Detect changed areas" skips the jobs a change doesn't touch,
+# and a skipped job passes a required check, so a docs-only PR finishes in seconds.
 
 on:
   pull_request:
-    paths:
-      - 'apple/**'
-      - 'tools/**'
-      - '.githooks/**'
-      - '.claude/**'
-      - '.opencode/**'
-      - '.agents/**'
-      - 'docs/agents/**'
-      - '.github/workflows/ci.yml'
   push:
     branches: [main]
-    paths:
-      - 'apple/**'
-      - 'tools/**'
-      - '.githooks/**'
-      - '.claude/**'
-      - '.opencode/**'
-      - '.agents/**'
-      - 'docs/agents/**'
-      - '.github/workflows/ci.yml'
   workflow_dispatch:
 
 permissions:
