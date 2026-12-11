@@ -38,7 +38,7 @@
   - Coder branches come from separate worktrees, so build the stack on GitHub with `gh stack link <bottom PR> <next PR> …`, bottom first. It needs no local tracking.
   - A stack is linear. When two tickets share a base, link one into the stack and leave the other as a sibling PR based on the same branch.
   - Merge a stack with `gh stack merge <stack number> --squash --yes`. It merges every layer into `main` atomically. `gh pr merge` refuses a PR that is part of a stack.
-  - Land a sibling after its base has merged: `git rebase --onto origin/main <old base branch> <sibling branch>`, push with `--force-with-lease`, retarget with `gh pr edit <pr> --base main`, rerun `make ready`, then `gh pr merge --squash`.
+  - Land a sibling after its base has merged: `git rebase --onto origin/main <old base branch> <sibling branch>`, push with `--force-with-lease`, retarget with `gh pr edit <pr> --base main`, rerun `make ready`, then `gh pr merge --auto --squash`.
   - `gh stack merge` leaves the merged branches on the remote. Delete them afterwards.
   - When a lower layer changes before the stack merges, restack by hand the same way: rebase each higher branch onto the changed one and force-push with lease.
   - Stacked PRs are in public preview. If `gh stack` fails, skip the stack: merge the bottom PR, then rebase and retarget each PR above it in turn.
@@ -71,9 +71,9 @@
   - the ticket's "Done when";
   - the epic (#157) and the tickets it depends on;
   - `CLAUDE.md`, especially its conventions.
-- The lead confirms a successful full runner record on the current clean head: `make ready` in `apple/`, run by the lead or an explicitly assigned shepherd. Local hooks gate native pushes using that evidence; there is no native CI. A stale, zero-test, dirty or failed record does not count.
+- The lead confirms a successful full runner record on the current clean head: `make ready` in `apple/`, run by the lead or an explicitly assigned shepherd. Local hooks gate native pushes using that evidence, and CI's required checks gate the merge. A stale, zero-test, dirty or failed record does not count.
 - Some "Done when" lines need a device, a second iCloud device or TestFlight. Those are Chris's to check: list them in the PR, and don't report the ticket as verified.
 - The reviewer's first pass covers standards and acceptance criteria; plan fit and the final verdict stay with the lead.
 - Review findings go back to the same coder, which keeps its context, until the review passes.
 - **Small fixes:** a change of about 20 source lines or fewer, with a test seen red then green, may skip the reviewer pass and the worker-result JSON. The lead reviews the diff itself, and the coder's report (commit, each criterion, commands and run records) is the handoff. Say so in the PR. The adversarial pass still applies where listed above.
-- The lead reports the result to the user. Merge/push only with authorization. Before a `v*` tag, follow signed-artifact/schema preflight in `docs/native/data-model.md`; a pushed tag alone is not proof that TestFlight started or distributed a build.
+- The lead reports the result to the user. Merge/push only with authorization, and merge with `gh pr merge --auto --squash` so GitHub merges once the required checks pass. A PR that reports no checks yet isn't ready to merge. Before a `v*` tag, follow signed-artifact/schema preflight in `docs/native/data-model.md`; a pushed tag alone is not proof that TestFlight started or distributed a build.
