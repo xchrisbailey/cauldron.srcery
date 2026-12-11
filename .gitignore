@@ -26,6 +26,9 @@ DerivedData/
 xcuserdata/
 *.xcresult
 
+# tear property-test failure database (docs/native/tear.md)
+.tear-failures/
+
 # Landing page build and local design checks
 _site/
 .taste-skill/

@@ -29,7 +29,8 @@ Run these from `apple/`:
 
 - `make ready`: lint, package tests, Mac app tests, iOS app/UI tests and tooling tests. Mac UI automation is opt-in; see `docs/native/ui-evidence.md`. Run readiness before reporting work done.
 - `make format` rewrites sources; `make lint` fails on anything it would change and on lint rules.
-- `make test-kit`: `swift test` for `CauldronKit`. This is the only one that runs on Linux.
+- `make test-kit`: `swift test` for `CauldronKit`, including its tear property tests. This is the only one that runs on Linux.
+- `make test-models`: the tear model tests of `CauldronKit` (`docs/native/tear.md`). They need Bun and aren't part of `make ready`.
 - `make test-mac`, `make test-ios`: the app's tests on macOS and on the iOS simulator (`IOS_SIMULATOR` overrides the destination).
 - `make build`: build the app for both platforms. `make project`: regenerate the Xcode project from `project.yml`.
 

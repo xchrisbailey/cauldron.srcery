@@ -1,7 +1,7 @@
 # All checks for the native app. Run `make ready` before opening a PR; GitHub Actions
 # (.github/workflows/ci.yml) runs the same checks on every PR and on main.
 
-SWIFT_SOURCES := Cauldron CauldronImports CauldronShare CauldronWidgets Shared ShareSheet CauldronTests CauldronUITests CauldronKit/Package.swift CauldronKit/Sources CauldronKit/Tests
+SWIFT_SOURCES := Cauldron CauldronImports CauldronShare CauldronWidgets Shared ShareSheet CauldronTests CauldronUITests CauldronKit/Package.swift CauldronKit/Sources CauldronKit/Tests CauldronKit/Models
 ## extra xcodebuild arguments; CI sets these to build unsigned
 XCODEBUILD_FLAGS ?=
 XCODEBUILD := xcodebuild -project Cauldron.xcodeproj -scheme Cauldron -skipPackagePluginValidation $(XCODEBUILD_FLAGS)
@@ -9,7 +9,7 @@ IOS_SIMULATOR ?= platform=iOS Simulator,name=iPhone 17,OS=27.0
 PLATFORM ?= macos
 CONFIGURATION ?= Debug
 
-.PHONY: ready format lint lint-store lint-buttons lint-colors lint-copy lint-project test test-kit test-app test-mac test-ios build project test-focused tooling-test setup-hooks workflow-status release-build release-preflight
+.PHONY: ready format lint lint-store lint-buttons lint-colors lint-copy lint-project test test-kit test-models test-app test-mac test-ios build project test-focused tooling-test setup-hooks workflow-status release-build release-preflight
 
 ## standard readiness; Mac UI automation is opt-in (docs/native/ui-evidence.md)
 ready:
@@ -53,6 +53,11 @@ test: test-kit test-app
 ## CauldronKit only. This is the one that also runs on Linux.
 test-kit:
 	swift test --package-path CauldronKit
+
+## the tear model of the brew timers (docs/native/tear.md); needs Bun, gets tear from npm
+test-models:
+	swift build --package-path CauldronKit --product brew-timer-model
+	bunx @anomaly/tear@0.3.1 test --host CauldronKit/.build/debug/brew-timer-model --runs 300
 
 test-app: test-mac test-ios
 

@@ -1,5 +1,5 @@
 {
-  "originHash" : "5bffaf416580e854c5e7025e0a6f89c9b02b1904ed11a0a12685d13103197f97",
+  "originHash" : "3cd900a96c8461ff6f3e8324e1f927c5665a1031be6b162e0db9bad6c80fd7d4",
   "pins" : [
     {
       "identity" : "bedrock",
@@ -17,6 +17,15 @@
       "state" : {
         "revision" : "7a185638b31911a9980655b70a26af1279d4917b",
         "version" : "2.14.2"
+      }
+    },
+    {
+      "identity" : "tear",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/anomalyco/tear",
+      "state" : {
+        "revision" : "0ec1fd441f5b0ab795ccaf195c20804da3d31a1a",
+        "version" : "0.3.1"
       }
     }
   ],
