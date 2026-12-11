@@ -29,6 +29,12 @@ class AgentContractTests(unittest.TestCase):
         for scenario in ("partial-worker", "zero-test-success", "clean-mechanical-integration"):
             self.assertTrue((expected.parent / "evals" / scenario / "prompt.md").is_file())
 
+    def test_tear_skill_is_mounted_from_one_body(self):
+        expected = (ROOT / ".agents/skills/tear/SKILL.md").resolve()
+        self.assertRegex(expected.read_text(), r"(?m)^name: tear$")
+        for provider in (".claude", ".opencode"):
+            self.assertEqual((ROOT / provider / "skills/tear/SKILL.md").resolve(), expected)
+
 
 if __name__ == "__main__":
     unittest.main()

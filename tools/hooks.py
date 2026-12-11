@@ -36,6 +36,8 @@ COLOR_PATTERN = re.compile(
 )
 COLOR_HOME = "apple/Shared/BrandColors.swift"
 BUTTON_TARGETS = {"Cauldron", "CauldronImports", "CauldronShare", "CauldronWidgets", "ShareSheet"}
+KIT_RESOLVED = "apple/CauldronKit/Package.resolved"
+APP_RESOLVED = "apple/Cauldron.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 COPY_ROOTS = ("apple/Cauldron/", "apple/CauldronImports/", "apple/CauldronShare/",
               "apple/CauldronWidgets/", "apple/ShareSheet/", "apple/Shared/")
 
@@ -77,6 +79,30 @@ def native_policy(path: str, text: str, policy: str = "all") -> list[str]:
     return errors
 
 
+def package_pin_errors(root: Path) -> list[str]:
+    # Xcode and Xcode Cloud build CauldronKit with the app's pins, `swift test` with CauldronKit's
+    # own. A package pinned differently (or only in one) means the app builds what wasn't tested.
+    kit, app = root / KIT_RESOLVED, root / APP_RESOLVED
+    if not kit.is_file() or not app.is_file():
+        return []
+
+    def pins(path: Path) -> dict[str, dict]:
+        return {pin["identity"]: pin.get("state", {}) for pin in json.loads(path.read_text()).get("pins", [])}
+
+    app_pins = pins(app)
+    errors = []
+    for identity, state in sorted(pins(kit).items()):
+        theirs = app_pins.get(identity)
+        if theirs is None:
+            errors.append(f"{APP_RESOLVED}: no pin for {identity}; run `xcodebuild -resolvePackageDependencies` and commit it")
+        elif theirs.get("revision") != state.get("revision"):
+            errors.append(
+                f"{APP_RESOLVED}: {identity} is pinned at {theirs.get('version') or theirs.get('revision')}, "
+                f"CauldronKit at {state.get('version') or state.get('revision')}; resolve both and commit them"
+            )
+    return errors
+
+
 def lint_native(policy: str) -> None:
     root = repository()
     errors = []
@@ -84,6 +110,8 @@ def lint_native(policy: str) -> None:
         if any(part in {".build", ".swiftpm", "DerivedData"} for part in path.parts):
             continue
         errors.extend(native_policy(str(path.relative_to(root)), path.read_text(), policy))
+    if policy in {"all", "project"}:
+        errors.extend(package_pin_errors(root))
     if errors:
         raise WorkflowError("\n".join(errors))
     if policy in {"all", "copy"}:

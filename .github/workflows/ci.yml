@@ -178,6 +178,13 @@ jobs:
         if: needs.changes.outputs.kit == 'true'
         working-directory: apple
         run: swift test --package-path CauldronKit -Xswiftc -O --no-parallel
+      - name: Set up Bun for tear
+        if: needs.changes.outputs.kit == 'true'
+        uses: oven-sh/setup-bun@v2
+      - name: CauldronKit models
+        if: needs.changes.outputs.kit == 'true'
+        working-directory: apple
+        run: make test-models
       - name: Tooling tests
         if: needs.changes.outputs.tooling == 'true'
         working-directory: apple
