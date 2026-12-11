@@ -73,11 +73,9 @@ final class BrewApp: TearHostApp {
   }
 }
 
-/// What the board doesn't keep: how long each step's timer has run since it was started, and
-/// whether it has been paused since.
+/// What the board doesn't keep: how long each step's timer has run since it was started.
 struct BrewModelState: Sendable, Equatable, Encodable {
   var elapsedMs = [0, 0]
-  var paused = [false, false]
 }
 
 struct BrewTimerModel: TearTest {
@@ -116,11 +114,10 @@ struct BrewTimerModel: TearTest {
     switch action {
     case .start(let step, _):
       let state = app.timer(step)?.state
-      if state == nil || state == .done { w.state.restart(step) }
-    case .reset(let step): w.state.restart(step)
-    case .pause(let step): if isRunning(step) { w.state.paused[step] = true }
+      if state == nil || state == .done { w.state.elapsedMs[step] = 0 }
+    case .reset(let step): w.state.elapsedMs[step] = 0
     case .wait(let ms): for step in 0..<2 where isRunning(step) { w.state.elapsedMs[step] += ms }
-    case .resume, .addMinute: break
+    case .pause, .resume, .addMinute: break
     }
     _ = w.send("brew", action)
   }
@@ -138,20 +135,10 @@ struct BrewTimerModel: TearTest {
       }
       // Time left reads in whole seconds, rounded up: under a second of slack.
       let left = app.remaining(step) * 1000
-      if left + elapsed >= budget + 1000 && w.state.paused[step] {
-        throw TestFailure.knownBug("pause-rounds-up", issue: "#331")
-      }
       try assert(
         left + elapsed < budget + 1000, "no-time-gained",
         "step \(step): \(left) ms left after \(elapsed) ms of \(budget) ms")
     }
-  }
-}
-
-extension BrewModelState {
-  mutating func restart(_ step: Int) {
-    elapsedMs[step] = 0
-    paused[step] = false
   }
 }
 

@@ -17,7 +17,7 @@ CauldronKit uses [tear](https://github.com/anomalyco/tear) for two kinds of test
 
 ```sh
 make -C apple test-models                       # 300 random runs
-bunx @anomaly/tear@0.3.1 test --host apple/CauldronKit/.build/debug/brew-timer-model --plant-bug   # check that the model catches its planted bug
+bunx @anomaly/tear@0.3.1 test --host apple/CauldronKit/.build/debug/brew-timer-model --plant-bug --runs 300   # check that the model still catches its planted bug
 ```
 
 Models need Bun (tear's CLI comes from npm) and aren't part of `make ready`. A failure prints the shrunk steps and a `--replay tpbt1_…` command. A known, filed bug ends a run with `TestFailure.knownBug(name, issue:)` so exploration continues past it; `--masks run` makes those fail.

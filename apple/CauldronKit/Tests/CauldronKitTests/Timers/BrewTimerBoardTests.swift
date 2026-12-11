@@ -36,6 +36,16 @@ struct BrewTimerBoardTests {
     #expect(board.timer(for: 0)?.state == .running(endsAt: at(1_500)))
   }
 
+  @Test func pausingAndResumingGivesNoTimeBack() {
+    var board = board()
+    board.start(step: 0, seconds: 5, now: t0)
+    board.pause(step: 0, now: at(0.4))
+    // Still reads whole seconds, rounded up, while paused.
+    #expect(board.remaining(of: 0, now: at(0.4)) == 5)
+    board.resume(step: 0, now: at(0.4))
+    #expect(board.remaining(of: 0, now: at(1.2)) == 4)
+  }
+
   @Test func pausingOrResumingTheWrongStateChangesNothing() {
     var board = board()
     board.pause(step: 0, now: t0)
@@ -138,5 +148,18 @@ struct BrewTimerBoardTests {
     let again = try JSONDecoder().decode(BrewTimerBoard.self, from: data)
     #expect(again == board)
     #expect(again.remaining(of: 0, now: at(100)) == 500)
+  }
+
+  @Test func aBoardSavedWithWholeSecondsLeftStillLoads() throws {
+    // What a build before #331 saved: a paused timer's time left as an integer.
+    let json = """
+      {"recipeID":"6F9619FF-8B86-D011-B42D-00C04FC964FF","recipeTitle":"Soup",
+       "timers":[{"step":1,"totalSeconds":60,"state":{"paused":{"remaining":50}}},
+                 {"step":2,"totalSeconds":30,"state":{"done":{}}}]}
+      """
+    let board = try JSONDecoder().decode(BrewTimerBoard.self, from: Data(json.utf8))
+    #expect(board.timer(for: 1)?.state == .paused(remaining: 50))
+    #expect(board.remaining(of: 1, now: t0) == 50)
+    #expect(board.timer(for: 2)?.state == .done)
   }
 }
