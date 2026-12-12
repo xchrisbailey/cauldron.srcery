@@ -151,7 +151,7 @@ Cauldron is a native SwiftUI recipe box for iOS 27 and macOS 27. `CLAUDE.md` hol
 - **Wording:** everyday words by default. The magic verbs (Conjure, Distill, Summon, Brew, Banish, Divine) only appear with the Magic words switch on (#292), and errors stay in everyday words either way. Every string still comes from the copy module in `CauldronKit`.
 - **TypeScript:** the one file, `brand/build.ts`, is a Bun asset script with no lint setup.
 - **Lint and format** are Apple `swift-format` (`make format`, `make lint`), not Oxlint.
-- **Before finishing (A8):** `make ready` in `apple/` on the Mac. Cloud sessions can't build Swift; say which checks ran where.
+- **Before finishing (A8):** focused checks for what changed on the Mac (`make lint`, `make test-kit`, `make test-focused`), then CI's required checks on the PR, which run the full suite. `make ready` is for release preflight. Cloud sessions can't build Swift; say which checks ran where.
 - **Workflow (A2):** Matt Pocock's skills are set up; the tracker, labels and domain docs are in `docs/agents/`. Epics and tickets live on GitHub, and a ticket closes when its work merges.
 
 ### OpenCode

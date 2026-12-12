@@ -324,56 +324,78 @@ class HookTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("new revision fails", result.stderr)
 
-    def test_native_push_reuses_only_current_nonzero_full_evidence(self):
-        path = self.root / "apple/Cauldron/Feature.swift"
-        path.parent.mkdir(parents=True)
-        path.write_text("let feature = 1\n")
+    def fake_make(self, lint="true", test_kit="true"):
+        # A stand-in for apple/Makefile that leaves a mark for each target the hook ran.
+        makefile = self.root / "apple/Makefile"
+        makefile.parent.mkdir(parents=True, exist_ok=True)
+        makefile.write_text(
+            f"lint:\n\ttouch ../.git/ran-lint && {lint}\n"
+            f"test-kit:\n\ttouch ../.git/ran-test-kit && {test_kit}\n"
+            "ready:\n\ttouch ../.git/ran-ready\n"
+        )
+        self.git("add", "apple/Makefile")
+        self.git("commit", "-m", "makefile")
+
+    def ran(self, target):
+        return (self.root / ".git" / f"ran-{target}").exists()
+
+    def commit_native(self, path="apple/Cauldron/Feature.swift"):
+        file = self.root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("let feature = 1\n")
         self.git("add", "apple")
         self.git("commit", "-m", "native")
-        head = self.git("rev-parse", "HEAD")
-        state = {"head": head, "tree": self.git("rev-parse", "HEAD^{tree}"), "dirty": False, "worktree": str(self.root)}
-        record = {
-            "version": 1, "kind": "checks", "scope": "full", "status": "passed",
-            "before": state, "after": state, "reproducible": True, "lint": True, "tooling": True,
-            "counts": {"package": 2, "macos": 3, "ios": 4},
-        }
-        directory = self.root / ".git/cauldron/runs/example"
-        directory.mkdir(parents=True)
-        (directory / "result.json").write_text(json.dumps(record))
+        return self.git("rev-parse", "HEAD")
+
+    def test_native_push_lints_without_the_full_suite_and_refuses_a_dirty_checkout(self):
+        self.fake_make()
+        head = self.commit_native()
         update = f"refs/heads/main {head} refs/heads/main {self.base}\n"
         result = self.command("pre-push", stdin=update)
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(self.ran("lint"))
+        self.assertFalse(self.ran("test-kit"))
+        self.assertFalse(self.ran("ready"))
         (self.root / "README").write_text("uncommitted user work\n")
         result = self.command("pre-push", stdin=update)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual((self.root / "README").read_text(), "uncommitted user work\n")
 
+    def test_native_push_fails_when_lint_fails(self):
+        self.fake_make(lint="false")
+        head = self.commit_native()
+        result = self.command("pre-push", stdin=f"refs/heads/main {head} refs/heads/main {self.base}\n")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(self.ran("lint"))
+
+    def test_cauldronkit_push_also_runs_its_tests(self):
+        self.fake_make(test_kit="false")
+        head = self.commit_native("apple/CauldronKit/Sources/CauldronKit/Feature.swift")
+        result = self.command("pre-push", stdin=f"refs/heads/main {head} refs/heads/main {self.base}\n")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(self.ran("lint"))
+        self.assertTrue(self.ran("test-kit"))
+
     def test_new_branch_without_origin_main_cannot_hide_earlier_native_change(self):
-        path = self.root / "apple/Cauldron/Feature.swift"
-        path.parent.mkdir(parents=True)
-        path.write_text("let feature = 1\n")
-        self.git("add", "apple")
-        self.git("commit", "-m", "native change")
+        self.fake_make(lint="false")
+        self.commit_native()
         (self.root / "README").write_text("later documentation\n")
         self.git("add", "README")
         self.git("commit", "-m", "documentation tip")
         head = self.git("rev-parse", "HEAD")
         result = self.command("pre-push", stdin=f"refs/heads/new {head} refs/heads/new {'0' * 40}\n")
         self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(self.ran("lint"))
         self.assertEqual(self.git("rev-parse", "HEAD"), head)
 
     def test_new_destination_ref_does_not_trust_unrelated_origin_main(self):
-        path = self.root / "apple/Cauldron/Feature.swift"
-        path.parent.mkdir(parents=True)
-        path.write_text("let feature = 1\n")
-        self.git("add", "apple")
-        self.git("commit", "-m", "native on origin")
-        head = self.git("rev-parse", "HEAD")
+        self.fake_make(lint="false")
+        head = self.commit_native()
         self.git("update-ref", "refs/remotes/origin/main", head)
         result = self.command("pre-push", stdin=f"HEAD {head} refs/heads/new-on-another-remote {'0' * 40}\n")
         self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(self.ran("lint"))
         self.assertEqual(self.git("rev-parse", "HEAD"), head)
-
 
 if __name__ == "__main__":
     unittest.main()

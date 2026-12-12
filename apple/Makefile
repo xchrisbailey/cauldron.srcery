@@ -1,5 +1,5 @@
-# All checks for the native app. Run `make ready` before opening a PR; GitHub Actions
-# (.github/workflows/ci.yml) runs the same checks on every PR and on main.
+# All checks for the native app. GitHub Actions (.github/workflows/ci.yml) runs them on every PR
+# and on main, and its required checks gate merging; `make ready` runs them locally for release preflight.
 
 SWIFT_SOURCES := Cauldron CauldronImports CauldronShare CauldronWidgets Shared ShareSheet CauldronTests CauldronUITests CauldronKit/Package.swift CauldronKit/Sources CauldronKit/Tests CauldronKit/Models
 ## extra xcodebuild arguments; CI sets these to build unsigned
@@ -11,7 +11,7 @@ CONFIGURATION ?= Debug
 
 .PHONY: ready format lint lint-store lint-buttons lint-colors lint-copy lint-project test test-kit test-models test-app test-mac test-ios build project test-focused tooling-test setup-hooks workflow-status release-build release-preflight
 
-## standard readiness; Mac UI automation is opt-in (docs/native/ui-evidence.md)
+## the full suite, which release preflight needs; Mac UI automation is opt-in (docs/native/ui-evidence.md)
 ready:
 	python3 -B ../tools/checks.py ready
 

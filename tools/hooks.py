@@ -296,9 +296,11 @@ def pre_push(lines: list[str]) -> None:
         return
     current = snapshot(root)
     needs_native = False
+    needs_kit = False
     needs_tooling = False
     for ref, commit, paths in updates:
         native = any(path.startswith("apple/") for path in paths)
+        needs_kit |= any(path.startswith("apple/CauldronKit/") for path in paths)
         tooling = any(path.startswith(("tools/", ".githooks/")) for path in paths)
         release = ref.startswith("refs/tags/v")
         if native or tooling or release:
@@ -318,12 +320,13 @@ def pre_push(lines: list[str]) -> None:
                 raise WorkflowError(f"Missing or stale release preflight for {label}; run tools/release.py preflight first.")
         needs_native |= native
         needs_tooling |= tooling
-    if needs_native and not full_checks_exist(current["head"]):
-        subprocess.run([sys.executable, "-B", str(TOOLS / "checks.py"), "ready"], cwd=root,
-                       env=child_environment(), check=True)
-        if not full_checks_exist(current["head"]):
-            raise WorkflowError("Check runner did not produce current-head full validation evidence")
-    elif needs_tooling:
+    # CI's required checks are the gate for the full suite, so a native push only lints, plus
+    # CauldronKit's tests when the package changed. Release tags still need full evidence above.
+    if needs_native:
+        subprocess.run(["make", "-C", "apple", "lint"], cwd=root, env=child_environment(), check=True)
+    if needs_kit:
+        subprocess.run(["make", "-C", "apple", "test-kit"], cwd=root, env=child_environment(), check=True)
+    if needs_tooling:
         subprocess.run(
             [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tools/tests"],
             cwd=root, env=child_environment(), check=True,
