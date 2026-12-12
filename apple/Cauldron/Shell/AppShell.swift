@@ -86,6 +86,9 @@ struct AppShell: View {
           RecipesRoot(searchTab: true).foregroundStyle(Brand.Colors.text)
         }
       }
+      // Picking the search tab opens its field at once, with the keyboard up. Without this the
+      // field sat collapsed in the navigation bar over a list, until the list was pulled down.
+      .tabViewSearchActivation(.searchTabSelection)
       .tabViewStyle(.sidebarAdaptable)
       .defaultTabBarPlacement(.sidebar)
       .onChange(of: tab) { _, next in

@@ -71,7 +71,8 @@ struct CauldronApp: App {
       // Demo data, only when launched with `-seed`, and only into an empty store.
       do {
         try DebugSeed.populateIfRequested(
-          arguments: CommandLine.arguments, mode: CauldronStore.launchMode,
+          arguments: CommandLine.arguments, environment: ProcessInfo.processInfo.environment,
+          mode: CauldronStore.launchMode,
           context: ModelContext(container), today: DebugSeed.today())
       } catch {
         fatalError("Cauldron couldn't seed its data store: \(error)")
