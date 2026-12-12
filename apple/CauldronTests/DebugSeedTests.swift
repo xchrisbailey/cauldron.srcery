@@ -184,6 +184,16 @@
       #expect(try counts(context) == [0, 0])
     }
 
+    @Test func aUITestCanSeedItsInMemoryStore() throws {
+      let context = ModelContext(try CauldronStore.container(.inMemory))
+      let ran = try DebugSeed.populateIfRequested(
+        arguments: ["Cauldron", "-seed"],
+        environment: [CauldronStore.uiTestInMemoryEnvironmentKey: "1"], mode: .inMemory,
+        context: context, today: today)
+      #expect(ran)
+      #expect(try context.fetchCount(FetchDescriptor<RecipeRecord>()) == 5)
+    }
+
     @Test func launchModeIsInMemoryInThisTestRun() {
       // The app wiring leans on this: a test host never seeds from its own arguments.
       #expect(CauldronStore.launchMode == .inMemory)

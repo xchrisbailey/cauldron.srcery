@@ -28,7 +28,8 @@ tests ran.
 
 `RecipeBoxUITests` is a smoke test of the recipe box shell on iPhone: it launches with the
 in-memory contract, checks that only Recipes and Settings are offered, and opens Settings and comes
-back. The week planner's screenshot suite left with the planner (decision 35).
+back. A test that needs recipes adds `-seed` to the in-memory contract, which fills the disposable
+store with the five demo recipes; `-seed` alone never seeds an in-memory store. The week planner's screenshot suite left with the planner (decision 35).
 
 Attachments prove that a screen rendered, not that it has no clipping or accessibility defects.
 Review exported PNGs at representative narrow and wide sizes in light and dark appearance. Human
