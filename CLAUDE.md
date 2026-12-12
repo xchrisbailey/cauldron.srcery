@@ -21,13 +21,13 @@ A personal recipe box, by srcery. It is a native iOS 27 / macOS 27 SwiftUI app w
 - **AI**: Gemini, OpenAI or Claude, called straight from the device behind the `RecipeAI` service, with the user's own key from the Keychain (decision 27; see `docs/native/ai.md`). Recipe parsing falls back to Apple's on-device model when the chosen provider can't be reached and is then marked rough.
 - **Tests**: Swift Testing (`import Testing`, `@Test`, `#expect`) for domain and app tests. The UI automation target uses XCTest solely for Apple's `XCUIApplication` API.
 - **Lint and format**: Apple `swift-format`, configured in `apple/.swift-format`.
-- **CI/CD**: GitHub Actions (`.github/workflows/ci.yml`, Xcode 27 runners) runs lint, the CauldronKit, tooling and app tests (Mac and iOS simulator, unsigned) on every PR and push to main, skipping the jobs a change doesn't touch (manual `workflow_dispatch` runs everything). A ruleset requires its checks before anything merges into `main`, so merge with `gh pr merge --auto --squash`. `make ready` on the Mac stays the gate before a push. Xcode Cloud ships TestFlight builds on `v*` tags and does nothing else.
+- **CI/CD**: GitHub Actions (`.github/workflows/ci.yml`, Xcode 27 runners) runs lint, the CauldronKit, tooling and app tests (Mac and iOS simulator, unsigned) on every PR and push to main, skipping the jobs a change doesn't touch (manual `workflow_dispatch` runs everything). A ruleset requires its checks before anything merges into `main`, so merge with `gh pr merge --auto --squash`. CI is the gate for the full suite: the pre-push hook only lints, plus CauldronKit's tests when the package changed. `make ready` runs the full suite locally, which release preflight needs. Xcode Cloud ships TestFlight builds on `v*` tags and does nothing else.
 
 ## Commands
 
 Run these from `apple/`:
 
-- `make ready`: lint, package tests, Mac app tests, iOS app/UI tests and tooling tests. Mac UI automation is opt-in; see `docs/native/ui-evidence.md`. Run readiness before reporting work done.
+- `make ready`: lint, package tests, Mac app tests, iOS app/UI tests and tooling tests. Mac UI automation is opt-in; see `docs/native/ui-evidence.md`. A release tag needs a passing run on its commit. Day to day, run focused checks for what you changed and let CI run the rest.
 - `make format` rewrites sources; `make lint` fails on anything it would change and on lint rules.
 - `make test-kit`: `swift test` for `CauldronKit`, including its tear property tests. This is the only one that runs on Linux.
 - `make test-models`: the tear model tests of `CauldronKit` (`docs/native/tear.md`). They need Bun and aren't part of `make ready`.
@@ -59,7 +59,7 @@ Follow the "Depends on" line at the top of each ticket. The ingredient line pars
 
 Provider profiles in `.claude/agents/` and `.opencode/agents/` share the contracts in `docs/agents/roles/`. The main session is the lead: it owns architecture, schema, project settings/signing, and final review. Delegate bounded implementation and fact lookup through the named roles.
 
-When delegating, integrating, stacking, reviewing or merging, read `docs/agents/orchestration.md`. For check evidence, worker-result contracts and checked integration, read `docs/agents/workflow.md`. The lead owns one final complete validation; workers use focused checks unless explicitly assigned verification. Before release tags or CloudKit schema preparation, read `docs/native/data-model.md`.
+When delegating, integrating, stacking, reviewing or merging, read `docs/agents/orchestration.md`. For check evidence, worker-result contracts and checked integration, read `docs/agents/workflow.md`. The lead owns final validation, which is CI's required checks passing on the PR's head; workers use focused checks. Before release tags or CloudKit schema preparation, read `docs/native/data-model.md`.
 
 ## Agent skills
 

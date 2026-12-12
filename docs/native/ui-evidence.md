@@ -17,7 +17,7 @@ non-repository scratch/artifact directory with `xcrun xcresulttool export attach
 To show screenshots in a PR body, run `python3 -B tools/evidence.py --pr N SHOT.png ...` after the PR
 exists. It adds them to the `evidence` branch under `pr-N/` and prints Markdown image links to paste.
 
-`checks.py ready` is the standard readiness check: it runs lint, package tests, Mac app tests
+`checks.py ready` is the full local suite, which release preflight needs (CI runs the same on every PR): it runs lint, package tests, Mac app tests
 (`CauldronTests` only), iOS app tests and iOS UI tests, plus tooling tests. The Mac UI suite is
 intentionally opt-in because it requires interactive macOS automation. Run it explicitly when
 needed, for example `make -C apple test-focused PLATFORM=macos TEST=CauldronUITests/RecipeBoxUITests`.
