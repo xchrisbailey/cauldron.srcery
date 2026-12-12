@@ -19,13 +19,17 @@
     }
 
     /// Seeds when `arguments` carry `-seed`, and only into a store kept on this device: never
-    /// under test (`launchMode` is `.inMemory`), and never into a synced store, where demo
-    /// data would go up to iCloud.
+    /// into a synced store, where demo data would go up to iCloud. In memory it seeds only for a
+    /// UI test, which opts in with the explicit UI-test contract; a unit-test host never does.
     @discardableResult
     static func populateIfRequested(
-      arguments: [String], mode: CauldronStore.Mode, context: ModelContext, today: LocalDate
+      arguments: [String], environment: [String: String] = [:], mode: CauldronStore.Mode,
+      context: ModelContext, today: LocalDate
     ) throws -> Bool {
-      guard mode == .local, arguments.contains(launchArgument) else { return false }
+      guard arguments.contains(launchArgument) else { return false }
+      let uiTest =
+        mode == .inMemory && environment[CauldronStore.uiTestInMemoryEnvironmentKey] == "1"
+      guard mode == .local || uiTest else { return false }
       return try populate(context, today: today)
     }
 
