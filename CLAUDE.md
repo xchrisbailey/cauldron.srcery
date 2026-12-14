@@ -8,7 +8,7 @@ A personal recipe box, by srcery. It is a native iOS 27 / macOS 27 SwiftUI app w
 
 - `apple/Cauldron`: the multiplatform SwiftUI app (bundle ID `computer.srcery.cauldron`), one target for iPhone and Mac. `apple/CauldronTests` holds its tests.
 - `apple/CauldronKit`: a local Swift package with the domain logic: the ingredient line parser, units and scaling, recipe search, imports, dates, timers, the export format and the copy module. It imports no UIKit, AppKit, SwiftUI or SwiftData, so it builds and tests on Linux.
-- `apple/project.yml`: the source of the Xcode project. `Cauldron.xcodeproj` is generated from it with XcodeGen and committed (Xcode Cloud needs it). Source folders are synced, so a new Swift file needs no project change. Edit `project.yml` for targets, settings, capabilities and packages, run `make project`, and commit both.
+- `apple/project.yml`: the source of the Xcode project. `Cauldron.xcodeproj` is generated from it with XcodeGen and committed (Xcode Cloud needs it). Source folders are synced, so a new Swift file needs no project change. Edit `project.yml` for targets, settings, capabilities and packages, run `make project`, and commit both. For `Config/*-Info.plist`-only changes in `project.yml`, restore `Cauldron.xcodeproj/project.pbxproj` if only XcodeGen group IDs churned (`make lint-project` checks for zero `TEMP_` IDs).
 - `docs/native`: decisions, plan, and how-to notes.
 - `brand/`: the brand marks, `build.ts` (which draws `mark-*.svg` and `lockup-*.svg`), and the four Icon Composer `.icon` bundles (`Cauldron.icon`, `CobaltEnamel.icon`, `CastIron.icon`, `OpenSimmer.icon`). See `brand/README.md`.
 - The old TypeScript web app and API were removed at parity (#186). They live on at the `web-final` tag, with the conventions they were built under in that version of this file.
@@ -31,7 +31,7 @@ Run these from `apple/`:
 - `make format` rewrites sources; `make lint` fails on anything it would change and on lint rules.
 - `make test-kit`: `swift test` for `CauldronKit`, including its tear property tests. This is the only one that runs on Linux.
 - `make test-models`: the tear model tests of `CauldronKit` (`docs/native/tear.md`). They need Bun and aren't part of `make ready`.
-- `make test-mac`, `make test-ios`: the app's tests on macOS and on the iOS simulator (`IOS_SIMULATOR` overrides the destination).
+- `make test-mac`, `make test-ios`: the app's tests on macOS and on the iOS simulator (`IOS_SIMULATOR` overrides the destination). Check `CGSSessionScreenIsLocked` before running `make test-mac` locally: on a locked Mac, the host-app runner hangs at `shield(2001)`, so run `xcodebuild -project Cauldron.xcodeproj -scheme Cauldron -destination "platform=macOS" build-for-testing` locally and rely on CI (`App tests (mac)`) instead.
 - `make build`: build the app for both platforms. `make project`: regenerate the Xcode project from `project.yml`.
 
 **Where work can run.** Cloud sessions are on Linux: they build and test `CauldronKit` only (`swift build` and `swift test` in `apple/CauldronKit`) and can't build the app. Anything that touches the app target, SwiftData, the simulator, a device, signing or TestFlight runs on Chris's Mac. A ticket whose "Done when" needs a device or a second iCloud device is finished by Chris; say plainly which checks you ran and which are his.
