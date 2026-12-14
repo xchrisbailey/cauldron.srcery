@@ -71,6 +71,7 @@ struct RecipeDetailView: View {
   private let externalState: RecipeDetailState?
 
   @Environment(\.modelContext) private var context
+  @Environment(\.macroMajor) private var macroMajor: MacroMajorLauncher
   #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     @State private var commands: RecipeCommands
@@ -447,6 +448,9 @@ struct RecipeDetailView: View {
       }
     }
     .disabled(remindersDisabled)
+    if macroMajor.isAvailable() {
+      LogInMacroMajorButton(recipe: recipe)
+    }
     printItem
     #if os(macOS)
       if !inOwnWindow {

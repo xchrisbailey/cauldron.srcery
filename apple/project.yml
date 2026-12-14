@@ -115,6 +115,10 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: computer.srcery.cauldron
             CFBundleURLSchemes: [cauldron]
+        # Log in Macro Major hands a recipe's macros to Macro Major's macromajor://log link
+        # (#341). iOS answers `canOpenURL` only for schemes declared here, which is how Cauldron
+        # learns whether to show the action at all. The Mac ignores it.
+        LSApplicationQueriesSchemes: [macromajor]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: computer.srcery.cauldron

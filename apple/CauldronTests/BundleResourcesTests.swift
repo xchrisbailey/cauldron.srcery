@@ -1,3 +1,4 @@
+import CauldronKit
 import Testing
 
 @testable import Cauldron
@@ -26,5 +27,17 @@ struct BundleResourcesTests {
 
   @Test func fontLicenceIsBundled() {
     #expect(Brand.bundle.url(forResource: "OFL", withExtension: "txt") != nil)
+  }
+
+  /// iOS answers `canOpenURL` for a scheme only when the app declares it in
+  /// `LSApplicationQueriesSchemes` (project.yml), which is how Cauldron knows Macro Major is
+  /// installed. Without the entry, Log in Macro Major could never appear.
+  @Test func theMacroMajorQuerySchemeIsDeclared() {
+    #if os(iOS)
+      let schemes =
+        Bundle.main.object(forInfoDictionaryKey: "LSApplicationQueriesSchemes")
+        as? [String]
+      #expect(schemes?.contains(MacroMajorLink.scheme) == true)
+    #endif
   }
 }
