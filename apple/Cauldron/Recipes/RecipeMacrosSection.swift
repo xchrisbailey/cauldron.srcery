@@ -9,6 +9,9 @@ import SwiftUI
 struct RecipeMacrosSection: View {
   let recipe: RecipeRecord
   @Environment(RecipeAIService.self) private var ai: RecipeAIService?
+  #if os(iOS)
+    @Environment(\.macroMajor) private var macroMajor: MacroMajorLauncher
+  #endif
 
   var body: some View {
     let line = macroLine(recipe.macros)
@@ -37,6 +40,11 @@ struct RecipeMacrosSection: View {
           }
           .accessibilityElement(children: .combine)
         }
+        #if os(iOS)
+          if macroMajor.offersLogging(recipe) {
+            logInMacroMajor()
+          }
+        #endif
         if offersEstimate, let ai {
           RecipeEstimateControl(recipe: recipe, ai: ai)
         }
@@ -50,6 +58,25 @@ struct RecipeMacrosSection: View {
       }
     }
   }
+
+  #if os(iOS)
+    /// A secondary plate beside the numbers it sends, like Estimate macros. Macro Major confirms
+    /// the servings, Meal and Day, so nothing is logged until the cook says so there.
+    private func logInMacroMajor() -> some View {
+      Button {
+        macroMajor.log(recipe)
+      } label: {
+        Label {
+          Text(verbatim: Copy.recipeView.logInMacroMajor.text)
+        } icon: {
+          Image(systemName: "arrow.up.forward.app")
+        }
+      }
+      .buttonStyle(RecipeActionButtonStyle(.secondary))
+      // A plate that fills its width would stretch across a wide window.
+      .frame(maxWidth: 320)
+    }
+  #endif
 }
 
 #if DEBUG
@@ -57,6 +84,7 @@ struct RecipeMacrosSection: View {
     let container = RecipePreviewData.container()
     RecipeMacrosSection(recipe: RecipePreviewData.firstRecipe(in: container))
       .environment(RecipeAIService.offline(key: "preview"))
+      .environment(\.macroMajor, .installed)
       .modelContainer(container)
       .padding(Space.s5)
       .background(Brand.Colors.bg)
@@ -68,6 +96,7 @@ struct RecipeMacrosSection: View {
     let container = RecipePreviewData.container()
     RecipeMacrosSection(recipe: RecipePreviewData.firstRecipe(in: container))
       .environment(RecipeAIService.offline(key: "preview"))
+      .environment(\.macroMajor, .installed)
       .modelContainer(container)
       .padding(Space.s5)
       .background(Brand.Colors.bg)

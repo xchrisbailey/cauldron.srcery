@@ -184,6 +184,8 @@ extension Copy {
     public let backToRecipes = plain("Back to recipes")
     /// Beside the macros on the recipe page when the AI estimated them.
     public let macrosEstimated = plain("estimate")
+    /// Sends the recipe's per-serving macros to Macro Major, which confirms and logs them.
+    public let logInMacroMajor = plain("Log in Macro Major")
 
     public init() {}
 

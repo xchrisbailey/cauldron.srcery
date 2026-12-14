@@ -18,6 +18,9 @@ struct CauldronApp: App {
     account: LiveICloudAccount(mode: CauldronStore.launchMode))
   @State private var ai = RecipeAIService.forLaunch(mode: CauldronStore.launchMode)
   @State private var reminders = RemindersService.forLaunch(mode: CauldronStore.launchMode)
+  /// Hands a recipe's macros to Macro Major, on iPhones that have it installed. Nothing to open
+  /// on the Mac, and under test.
+  @State private var macroMajor = MacroMajorLauncher.forLaunch(mode: CauldronStore.launchMode)
   /// Writes search keywords after a save, on the device's own model and nowhere else. Under test
   /// there is no model.
   @State private var keywords = SearchKeywordRunner(
@@ -92,6 +95,7 @@ struct CauldronApp: App {
         .environment(ai)
         .environment(appIcons)
         .environment(\.searchKeywords, keywords)
+        .environment(\.macroMajor, macroMajor)
         .remindersScene(reminders)
         .sharedImports(sharedImports, ai: ai, keywords: keywords)
         .task {
@@ -174,6 +178,7 @@ struct CauldronApp: App {
             .environment(sync)
             .environment(ai)
             .environment(\.searchKeywords, keywords)
+            .environment(\.macroMajor, macroMajor)
             .remindersScene(reminders)
             .cauldronAppearance()
         }

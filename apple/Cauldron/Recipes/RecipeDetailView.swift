@@ -71,6 +71,9 @@ struct RecipeDetailView: View {
   private let externalState: RecipeDetailState?
 
   @Environment(\.modelContext) private var context
+  #if os(iOS)
+    @Environment(\.macroMajor) private var macroMajor: MacroMajorLauncher
+  #endif
   #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     @State private var commands: RecipeCommands
@@ -447,6 +450,20 @@ struct RecipeDetailView: View {
       }
     }
     .disabled(remindersDisabled)
+    #if os(iOS)
+      if macroMajor.isAvailable() {
+        Button {
+          macroMajor.log(recipe)
+        } label: {
+          Label {
+            Text(verbatim: Copy.recipeView.logInMacroMajor.text)
+          } icon: {
+            Image(systemName: "arrow.up.forward.app")
+          }
+        }
+        .disabled(macroMajor.isLoggingDisabled(recipe))
+      }
+    #endif
     printItem
     #if os(macOS)
       if !inOwnWindow {
