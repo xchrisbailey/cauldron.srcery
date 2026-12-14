@@ -109,6 +109,13 @@ import Testing
       #expect(fake.openedLinks == ["macromajor://log?name=Dal&calories=420&source=cauldron"])
     }
 
+    @Test func loggingABanishedRecipeOpensNothing() throws {
+      let (_, recipe) = try savedRecipe(banished: true)
+      let fake = FakeMacroMajor(installed: true)
+      fake.launcher.log(recipe)
+      #expect(fake.openedLinks.isEmpty)
+    }
+
     @Test func loggingARecipeWithNothingToSendOpensNothing() throws {
       let (_, recipe) = try savedRecipe(macros: .none)
       let fake = FakeMacroMajor(installed: true)

@@ -44,8 +44,8 @@ public enum MacroMajorLink {
     return components.url
   }
 
-  /// A whole number without the trailing ".0" the web app's copy also drops, so "420 kcal" is
-  /// `420` rather than `420.0`; fractions keep their digits.
+  /// A whole number without the trailing ".0", so "420 kcal" is `420` rather than `420.0`;
+  /// fractions keep their digits.
   private static func formatted(_ value: Double) -> String {
     value == value.rounded() && abs(value) < 1e15 ? String(Int(value)) : String(value)
   }

@@ -40,32 +40,41 @@ struct MacroMajorLauncher: Sendable {
     private static let live = unavailable
   #endif
 
-  /// The link for this recipe's per-serving macros, or nil when it has none to send.
+  /// The link for this recipe's per-serving macros, or nil when it has none to send. A banished
+  /// recipe offers nothing, even though its numbers remain in the store.
   func link(for recipe: RecipeRecord) -> URL? {
-    MacroMajorLink.url(
+    guard !recipe.isBanished else { return nil }
+    return MacroMajorLink.url(
       title: recipe.title, macros: recipe.macros, estimated: recipe.macrosSource == .estimated)
   }
 
-  /// Whether a recipe page offers Log in Macro Major at all. A banished recipe offers nothing.
+  /// Whether a recipe page offers Log in Macro Major at all: Macro Major is installed, and the
+  /// recipe has macros to send.
   @MainActor func offersLogging(_ recipe: RecipeRecord) -> Bool {
-    isAvailable() && !recipe.isBanished && link(for: recipe) != nil
+    isAvailable() && link(for: recipe) != nil
   }
 
   /// Whether the menu's Log in Macro Major is disabled: a banished recipe, or one with no macros.
   @MainActor func isLoggingDisabled(_ recipe: RecipeRecord) -> Bool {
-    recipe.isBanished || link(for: recipe) == nil
+    link(for: recipe) == nil
   }
 
-  /// Sends the recipe's per-serving macros to Macro Major.
+  /// Sends the recipe's per-serving macros to Macro Major, from the one link every other check
+  /// reads.
   @MainActor func log(_ recipe: RecipeRecord) {
-    guard offersLogging(recipe), let url = link(for: recipe) else { return }
+    guard isAvailable(), let url = link(for: recipe) else { return }
     open(url)
   }
 }
 
 #if DEBUG
   extension MacroMajorLauncher {
-    /// A preview's Macro Major: installed, and opening it does nothing.
-    static let installed = MacroMajorLauncher(isAvailable: { true }, open: { _ in })
+    /// A preview's Macro Major: installed on an iPhone, and opening it does nothing. The Mac has
+    /// no Macro Major, so there it stays the nothing the app itself gets.
+    #if os(iOS)
+      static let installed = MacroMajorLauncher(isAvailable: { true }, open: { _ in })
+    #else
+      static let installed = unavailable
+    #endif
   }
 #endif

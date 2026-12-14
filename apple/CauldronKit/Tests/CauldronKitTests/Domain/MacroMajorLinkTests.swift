@@ -30,7 +30,7 @@ struct MacroMajorLinkTests {
         macros: Macros(calories: 420, protein: 21, carbs: 60, fat: 6),
         estimated: false))
     let link = try parts(url)
-    #expect(link.scheme == "macromajor")
+    #expect(link.scheme == MacroMajorLink.scheme)
     #expect(link.host == "log")
     #expect(
       link.items

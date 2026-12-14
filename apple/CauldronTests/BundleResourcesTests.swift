@@ -1,3 +1,4 @@
+import CauldronKit
 import Testing
 
 @testable import Cauldron
@@ -36,7 +37,7 @@ struct BundleResourcesTests {
       let schemes =
         Bundle.main.object(forInfoDictionaryKey: "LSApplicationQueriesSchemes")
         as? [String]
-      #expect(schemes?.contains("macromajor") == true)
+      #expect(schemes?.contains(MacroMajorLink.scheme) == true)
     #endif
   }
 }
