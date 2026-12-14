@@ -3,7 +3,8 @@
 // out. It is data: don't edit it by hand, and regenerate it only from the reference. (The week,
 // Gather and tracker sections, the macro strings and the reworded tagline were edited out by
 // hand when those screens left for another app, #285. A recipe's own macro strings came back by
-// hand with their everyday and magic forms, with the recipe page's estimate mark, decision 40.)
+// hand with their everyday and magic forms, with the recipe page's estimate mark, decision 40,
+// and the Log in Macro Major action, #341.)
 
 import CauldronKit
 
@@ -324,6 +325,7 @@ enum CopyReference {
       text: "We couldn't find that recipe. It may have been deleted."),
     .init(path: "recipeView.backToRecipes", tone: .plain, text: "Back to recipes"),
     .init(path: "recipeView.macrosEstimated", tone: .plain, text: "estimate"),
+    .init(path: "recipeView.logInMacroMajor", tone: .plain, text: "Log in Macro Major"),
     .init(
       path: "recipes.conjure", tone: .voice,
       text: "New recipe",

@@ -9,6 +9,7 @@ import SwiftUI
 struct RecipeMacrosSection: View {
   let recipe: RecipeRecord
   @Environment(RecipeAIService.self) private var ai: RecipeAIService?
+  @Environment(\.macroMajor) private var macroMajor: MacroMajorLauncher
 
   var body: some View {
     let line = macroLine(recipe.macros)
@@ -37,6 +38,12 @@ struct RecipeMacrosSection: View {
           }
           .accessibilityElement(children: .combine)
         }
+        if macroMajor.offersLogging(recipe) {
+          LogInMacroMajorButton(recipe: recipe)
+            .buttonStyle(RecipeActionButtonStyle(.secondary))
+            // A plate that fills its width would stretch across a wide window.
+            .frame(maxWidth: 320)
+        }
         if offersEstimate, let ai {
           RecipeEstimateControl(recipe: recipe, ai: ai)
         }
@@ -57,6 +64,7 @@ struct RecipeMacrosSection: View {
     let container = RecipePreviewData.container()
     RecipeMacrosSection(recipe: RecipePreviewData.firstRecipe(in: container))
       .environment(RecipeAIService.offline(key: "preview"))
+      .environment(\.macroMajor, .installed)
       .modelContainer(container)
       .padding(Space.s5)
       .background(Brand.Colors.bg)
@@ -68,6 +76,7 @@ struct RecipeMacrosSection: View {
     let container = RecipePreviewData.container()
     RecipeMacrosSection(recipe: RecipePreviewData.firstRecipe(in: container))
       .environment(RecipeAIService.offline(key: "preview"))
+      .environment(\.macroMajor, .installed)
       .modelContainer(container)
       .padding(Space.s5)
       .background(Brand.Colors.bg)

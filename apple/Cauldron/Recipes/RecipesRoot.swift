@@ -655,6 +655,7 @@ private final class RecipeDetailStore {
   #Preview("Library") {
     let container = RecipePreviewData.container()
     RecipesRoot()
+      .environment(\.macroMajor, .installed)
       .modelContainer(container)
   }
 #endif
