@@ -209,46 +209,52 @@ jobs:
               sys.exit(1)
           PY
 
-  app:
-    name: App tests (${{ matrix.platform }})
+  # Separate jobs rather than a matrix so GitHub's ruleset sees exact check names
+  # ("App tests (mac)", "App tests (ios)") even when docs-only PRs skip them.
+  app-mac:
+    name: App tests (mac)
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: mac
-            # The Mac tests check that the app runs sandboxed, so it is signed ad hoc with
-            # only the sandbox entitlements (Config/CI-macOS.entitlements). Ad hoc code has
-            # no team, so the hardened runtime's library validation would refuse the test
-            # bundle; it stays on in real builds.
-            signing: >-
-              CODE_SIGNING_ALLOWED=YES
-              CODE_SIGN_STYLE=Manual
-              CODE_SIGN_IDENTITY=-
-              DEVELOPMENT_TEAM=
-              PROVISIONING_PROFILE_SPECIFIER=
-              ENABLE_HARDENED_RUNTIME=NO
-              CODE_SIGN_ENTITLEMENTS=$GITHUB_WORKSPACE/apple/Config/CI-macOS.entitlements
-            # Mac UI automation is opt-in and local (`#if os(iOS)` in CauldronUITests), so only
-            # run CauldronTests on Mac CI. GitHub's Mac runners are virtual machines that can't
-            # load Apple's on-device text recognition model, so these two Vision tests stay out
-            # on CI only; `make ready` on the Mac still runs them.
-            test_filter: >-
-              -only-testing:CauldronTests
-              '-skip-testing:CauldronTests/VisionTextReaderTests/readsALaidOutPageInReadingOrder()'
-              '-skip-testing:CauldronTests/VisionTextReaderTests/aPictureWithNoTextReadsAsEmpty()'
-          - platform: ios
-            signing: ""
-            test_filter: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .spm
+          key: spm-${{ hashFiles('apple/Cauldron.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: spm-
+      - uses: actions/cache@v4
+        with:
+          path: .cas
+          key: cas-mac-${{ env.XCODE_KEY }}-${{ hashFiles('apple/**/*.swift', 'apple/project.yml', 'apple/Cauldron.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: cas-mac-${{ env.XCODE_KEY }}-
+      - name: Tests
+        working-directory: apple
+        run: >-
+          make test-mac XCODEBUILD_FLAGS="$XCODEBUILD_FLAGS
+          CODE_SIGNING_ALLOWED=YES
+          CODE_SIGNING_STYLE=Manual
+          CODE_SIGN_IDENTITY=-
+          DEVELOPMENT_TEAM=
+          PROVISIONING_PROFILE_SPECIFIER=
+          ENABLE_HARDENED_RUNTIME=NO
+          CODE_SIGN_ENTITLEMENTS=$GITHUB_WORKSPACE/apple/Config/CI-macOS.entitlements
+          -only-testing:CauldronTests
+          '-skip-testing:CauldronTests/VisionTextReaderTests/readsALaidOutPageInReadingOrder()'
+          '-skip-testing:CauldronTests/VisionTextReaderTests/aPictureWithNoTextReadsAsEmpty()'"
+
+  app-ios:
+    name: App tests (ios)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 60
     steps:
       # Boot the iOS 27.0 simulator immediately so CoreSimulatorService warms up in parallel
       # with checkout, cache restoration, and compilation.
       - name: Pre-boot iOS simulator
         id: sim
-        if: matrix.platform == 'ios'
         run: |
           udid=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
@@ -273,12 +279,12 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cas
-          key: cas-${{ matrix.platform }}-${{ env.XCODE_KEY }}-${{ hashFiles('apple/**/*.swift', 'apple/project.yml', 'apple/Cauldron.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
-          restore-keys: cas-${{ matrix.platform }}-${{ env.XCODE_KEY }}-
+          key: cas-ios-${{ env.XCODE_KEY }}-${{ hashFiles('apple/**/*.swift', 'apple/project.yml', 'apple/Cauldron.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: cas-ios-${{ env.XCODE_KEY }}-
       - name: Tests
         working-directory: apple
         run: |
           if [ -n "${{ steps.sim.outputs.udid }}" ]; then
             export IOS_SIMULATOR="platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}"
           fi
-          make test-${{ matrix.platform }} XCODEBUILD_FLAGS="$XCODEBUILD_FLAGS ${{ matrix.signing }} ${{ matrix.test_filter }}"
+          make test-ios XCODEBUILD_FLAGS="$XCODEBUILD_FLAGS"
