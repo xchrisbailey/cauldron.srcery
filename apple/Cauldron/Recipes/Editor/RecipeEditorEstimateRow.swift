@@ -14,17 +14,23 @@ struct RecipeEditorEstimateRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: Space.s2) {
       Button(action: onEstimate) {
-        HStack(spacing: Space.s2) {
-          if estimating { ProgressView().controlSize(.small) }
-          Text(
-            verbatim: (estimating ? Copy.editor.divining : Copy.editor.divineMacros).text(wording))
+        if estimating {
+          HStack(spacing: Space.s2) {
+            ProgressView().controlSize(.small)
+            Text(verbatim: Copy.editor.divining.text(wording))
+          }
+        } else {
+          Label {
+            Text(verbatim: Copy.editor.divineMacros.text(wording))
+          } icon: {
+            Image(systemName: "sparkles")
+              .foregroundStyle(Brand.Colors.textMuted)
+          }
         }
-        .frame(minHeight: 44)
-        .contentShape(.rect)
       }
-      .buttonStyle(.borderless)
-      .bedrockType(.callout)
-      .tint(Brand.Colors.primary)
+      .buttonStyle(RecipeActionButtonStyle(.secondary))
+      // A button that fills its width would stretch across a wide window.
+      .frame(maxWidth: 320, alignment: .leading)
       .disabled(estimating)
       if status.needsAttention {
         AIStatusLine(status: status)
@@ -34,3 +40,31 @@ struct RecipeEditorEstimateRow: View {
     }
   }
 }
+
+#if DEBUG
+  #Preview("Light") {
+    VStack(alignment: .leading, spacing: Space.s4) {
+      RecipeEditorEstimateRow(estimating: false, status: .ready, onEstimate: {})
+      RecipeEditorEstimateRow(estimating: true, status: .ready, onEstimate: {})
+      RecipeEditorEstimateRow(estimating: false, status: .missingKey, onEstimate: {})
+    }
+    .environment(RecipeAIService.offline())
+    .padding(Space.s5)
+    .background(Brand.Colors.bgSurface)
+    .bedrockFontSet(.geist)
+    .environment(\.colorScheme, .light)
+  }
+
+  #Preview("Dark") {
+    VStack(alignment: .leading, spacing: Space.s4) {
+      RecipeEditorEstimateRow(estimating: false, status: .ready, onEstimate: {})
+      RecipeEditorEstimateRow(estimating: true, status: .ready, onEstimate: {})
+      RecipeEditorEstimateRow(estimating: false, status: .missingKey, onEstimate: {})
+    }
+    .environment(RecipeAIService.offline())
+    .padding(Space.s5)
+    .background(Brand.Colors.bgSurface)
+    .bedrockFontSet(.geist)
+    .environment(\.colorScheme, .dark)
+  }
+#endif
