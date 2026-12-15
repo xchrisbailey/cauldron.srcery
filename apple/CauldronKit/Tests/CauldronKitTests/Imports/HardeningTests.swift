@@ -95,25 +95,30 @@ struct DurationTests {
     expectSame(got, entry["reading"], "duration \(duration.debugDescription)")
   }
 
-  @Test(arguments: [16, 200, 5000])
-  func aLineOfShortUnitWordsThatFailsTheEndIsLinear(tokens: Int) async {
-    let line = "Prep: 1 " + String(repeating: "m ", count: tokens) + "x"
-    let text = "\(line)\n\nIngredients\n1 egg\n\nMethod\nCook it."
-    let took = await seconds {
-      _ = TextRecipe.read(text)
-    }
-    #expect(took < 0.5, "\(tokens) tokens took \(took)s")
-    var finished = false
-    let viaDistill = ContinuousClock()
-    let start = viaDistill.now
-    _ = try? await Distill.text(text, extractor: nil)
-    finished = start.duration(to: viaDistill.now) < .milliseconds(500)
-    #expect(finished)
+  // Each check times 2,000 and 16,000 tokens: milliseconds for a linear reader, and few enough
+  // that a quadratic one fails within seconds rather than hanging the suite.
+  private static func recipe(withATimeLineOf tokens: Int) -> String {
+    "Prep: 1 " + String(repeating: "m ", count: tokens) + "x"
+      + "\n\nIngredients\n1 egg\n\nMethod\nCook it."
   }
 
-  @Test func theScannerItselfIsLinear() {
-    let line = String(repeating: "1 m ", count: 250_000) + "x"
-    #expect(seconds { _ = TextRecipe.isDuration(line) } < 1)
+  // Each run checks what it read, so a run that fails fast (too large, say) fails the test
+  // instead of passing as quick.
+  @Test func aLineOfShortUnitWordsThatFailsTheEndIsLinear() async throws {
+    await expectLinear("TextRecipe.read", from: 2_000) {
+      let read = TextRecipe.read(Self.recipe(withATimeLineOf: $0))
+      #expect(read?.recipe.ingredients.map(\.line) == ["1 egg"])
+    }
+    try await expectLinear("Distill.text", from: 2_000) {
+      let distilled = try await Distill.text(Self.recipe(withATimeLineOf: $0), extractor: nil)
+      #expect(distilled.draft.ingredients.map(\.line) == ["1 egg"])
+    }
+  }
+
+  @Test func theScannerItselfIsLinear() async {
+    await expectLinear("TextRecipe.isDuration", from: 2_000) {
+      #expect(!TextRecipe.isDuration(String(repeating: "1 m ", count: $0) + "x"))
+    }
   }
 }
 
