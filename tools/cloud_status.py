@@ -230,13 +230,14 @@ def status(commit: str, version: str | None = None, tag: str | None = None,
              "builds": build_statuses}
 
 
-def setup_command(service: str) -> str:
+def setup_command(service: str, replace: bool = False) -> str:
     # Nothing after -w, so security prompts and the secret stays out of shell history and ps.
-    return f'security add-generic-password -a "$USER" -s {service} -w'
+    update = " -U" if replace else ""
+    return f'security add-generic-password{update} -a "$USER" -s {service} -w'
 
 
 def keychain_value(service: str) -> str | None:
-    """Return a generic password's value, or None when the entry is missing."""
+    """Return a generic password's value ("" when it is empty), or None when the entry is missing."""
     try:
         # Only the service name goes on the command line; the value comes back on stdout.
         result = subprocess.run(["security", "find-generic-password", "-w", "-s", service],
@@ -247,27 +248,37 @@ def keychain_value(service: str) -> str | None:
         return None
     if result.returncode:
         raise StatusError(f"Could not read Keychain entry {service} (security exited {result.returncode}).")
-    return result.stdout.rstrip("\n") or None
+    return result.stdout.rstrip("\n")
 
 
 def keychain_environment() -> dict[str, str]:
     """The status code's environment: Keychain credentials in, any stale ASC_TOKEN out."""
     env = {name: value for name, value in os.environ.items() if name != "ASC_TOKEN"}
-    missing = []
+    missing, empty = [], []
     for name, service in KEYCHAIN_SERVICES:
         value = keychain_value(service)
         if value is None:
             missing.append(service)
+        elif not value:
+            empty.append(service)
         else:
             env[name] = value
+    problems = []
     if missing:
-        steps = "\n".join(f"  {setup_command(service)}" for service in missing)
-        raise StatusError("Keychain credentials missing: " + ", ".join(missing)
-                          + ". Add each one; security prompts for the value:\n" + steps)
+        problems.append("Keychain credentials missing: " + ", ".join(missing)
+                        + ". Add each one; security prompts for the value:\n"
+                        + "\n".join(f"  {setup_command(service)}" for service in missing))
+    if empty:
+        # The entry exists, so a plain add fails with "already exists"; -U replaces it.
+        problems.append("Keychain credentials empty: " + ", ".join(empty)
+                        + ". Replace each one; security prompts for the value:\n"
+                        + "\n".join(f"  {setup_command(service, replace=True)}" for service in empty))
+    if problems:
+        raise StatusError("\n".join(problems))
     env["ASC_PRIVATE_KEY_FILE"] = os.path.expanduser(env["ASC_PRIVATE_KEY_FILE"])
     if not os.path.isfile(env["ASC_PRIVATE_KEY_FILE"]):
         raise StatusError("Keychain entry cauldron-asc-key-path does not point to a .p8 file. Replace it: "
-                          + setup_command("cauldron-asc-key-path").replace(" -a ", " -U -a ", 1))
+                          + setup_command("cauldron-asc-key-path", replace=True))
     return env
 
 

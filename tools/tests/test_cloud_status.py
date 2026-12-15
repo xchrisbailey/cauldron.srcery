@@ -266,12 +266,12 @@ class KeychainStatusTests(unittest.TestCase):
         return code, stdout.getvalue(), stderr.getvalue(), seen, environ_after
 
     def assert_no_secret_leaked(self, *texts):
-        for text in texts:
-            for value in self.secrets.values():
+        values = [*self.secrets.values(), self.key_path, "AuthKey_SENTINEL"]
+        for value in values:
+            for text in texts:
                 self.assertNotIn(value, text)
-        for call in self.calls:
-            for value in self.keychain.values():
-                self.assertNotIn(value, call)
+            for call in self.calls:
+                self.assertFalse(any(value in arg for arg in call), call)
 
     def test_keychain_credentials_replace_stale_token_for_status_only(self):
         code, out, err, seen, environ_after = self.run_main(
@@ -326,6 +326,34 @@ class KeychainStatusTests(unittest.TestCase):
         self.assertNotIn("cauldron-asc-key-id ", err)
         self.assert_no_secret_leaked(err)
 
+    def test_empty_entry_is_reported_with_replace_command(self):
+        self.keychain["cauldron-asc-issuer-id"] = ""
+        code, _, err, seen, _ = self.run_main(["--keychain", "--tag", "v1.2.3"], workflow_constant="WF-CONST")
+        self.assertEqual(code, 1)
+        self.assertNotIn("env", seen)
+        self.assertIn("empty", err)
+        self.assertIn('security add-generic-password -U -a "$USER" -s cauldron-asc-issuer-id -w\n', err + "\n")
+        self.assertNotIn('-a "$USER" -s cauldron-asc-issuer-id', err.replace(" -U -a ", " "))
+        self.assert_no_secret_leaked(err)
+
+    def test_security_failure_names_service_without_relaying_its_stderr(self):
+        stub = self.fake_run
+
+        def denied(args, **kwargs):
+            if args[:2] == ["security", "find-generic-password"] and args[4] == "cauldron-asc-key-id":
+                self.calls.append(list(args))
+                return subprocess.CompletedProcess(args, 51, "", "STDERR-SENTINEL KEYID-SENTINEL\n")
+            return stub(args, **kwargs)
+
+        with patch.object(self, "fake_run", denied):
+            code, out, err, seen, _ = self.run_main(["--keychain", "--tag", "v1.2.3"], workflow_constant="WF-CONST")
+        self.assertEqual(code, 1)
+        self.assertNotIn("env", seen)
+        self.assertIn("cauldron-asc-key-id", err)
+        self.assertIn("51", err)
+        self.assertNotIn("STDERR-SENTINEL", out + err)
+        self.assert_no_secret_leaked(out, err)
+
     def test_key_path_entry_must_name_an_existing_file(self):
         self.keychain["cauldron-asc-key-path"] = self.key_path + ".gone"
         code, _, err, seen, _ = self.run_main(["--keychain", "--tag", "v1.2.3"], workflow_constant="WF-CONST")
@@ -333,6 +361,7 @@ class KeychainStatusTests(unittest.TestCase):
         self.assertIn("cauldron-asc-key-path", err)
         self.assertNotIn(self.key_path, err)
         self.assertNotIn("env", seen)
+        self.assert_no_secret_leaked(err)
 
     def test_workflow_id_defaults_to_constant_and_flag_overrides(self):
         for extra, expected in (([], "/ciWorkflows/WF-CONST/"), (["--workflow-id", "WF-FLAG"], "/ciWorkflows/WF-FLAG/")):
@@ -341,6 +370,7 @@ class KeychainStatusTests(unittest.TestCase):
                                                       workflow_constant="WF-CONST")
                 self.assertEqual(code, 0, err)
                 self.assertTrue(any(expected in url for url in seen["urls"]), seen["urls"])
+
     def test_missing_workflow_id_names_the_constant_before_reading_keychain(self):
         code, _, err, seen, _ = self.run_main(["--keychain", "--tag", "v1.2.3"], workflow_constant=None)
         self.assertEqual(code, 1)

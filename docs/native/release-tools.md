@@ -22,6 +22,10 @@ python3 -B tools/cloud_status.py <exact-commit-sha> --build-run-id <build-run-id
 
 Authentication supports either a pre-issued bearer token in `ASC_TOKEN`, or an API key configured with `ASC_KEY_ID`, `ASC_ISSUER_ID`, and `ASC_PRIVATE_KEY_FILE` (path to the private `.p8` file). Do not put credentials in command arguments, repository files, or logs. Use an App Store Connect key with the least privileges suitable for reading Xcode Cloud data. The client itself sends GET requests only, fixes the API host to `api.appstoreconnect.apple.com`, refuses redirects and untrusted pagination links, and bounds pagination. It does not log authorization material; auth/network errors are sanitized. Credential setup and any live permission/auth validation are human tasks.
 
+The report uses Apple's documented [`CiBuildRun` schema](https://developer.apple.com/documentation/appstoreconnectapi/cibuildrun): `isPullRequestBuild` selects the exact-commit field. For branch/tag builds, the requested SHA is matched to `attributes.destinationCommit.commitSha`; for pull-request builds it is matched to `attributes.sourceCommit.commitSha`. Both are commit metadata objects, not scalar strings. Missing/malformed documented commit metadata is an explicit error, not a guessed fallback. The status reports which field matched.
+
+The report returns Apple's build-run progress/completion values. For each CI build it keeps `Build.attributes.version` as `buildNumber`, then reads the documented related `preReleaseVersion` resource for the marketing `version` and `platform`. The optional `--version` is compared only with that marketing version; missing relationship data is `unknown`, and a known nonmatch is `mismatch`. Multiple builds retain their individual numbers, marketing versions, and platforms. Build-run/build metadata is not evidence of TestFlight delivery. Verify TestFlight separately. See Apple's [`CiBuildRun` endpoint](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-cibuildruns-_id_), [`builds` endpoint](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-cibuildruns-_id_-builds), [`Build preReleaseVersion relationship endpoint`](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds-_id_-prereleaseversion), and [`PrereleaseVersion` schema](https://developer.apple.com/documentation/appstoreconnectapi/prereleaseversion).
+
 ### Post-tag status from the Keychain
 
 On the release Mac, `--keychain` reads the API key from the login Keychain instead of the environment. Store each value once; `security` prompts for it, so it never lands in shell history or `ps`:
@@ -32,7 +36,7 @@ security add-generic-password -a "$USER" -s cauldron-asc-issuer-id -w
 security add-generic-password -a "$USER" -s cauldron-asc-key-path -w   # path to the .p8 file
 ```
 
-To replace an entry, add `-U` before `-a`. The `.p8` itself stays a file; only its path is in the Keychain.
+To replace an entry, or fill one that exists but is empty, add `-U` before `-a`. The `.p8` itself stays a file; only its path is in the Keychain.
 
 After pushing a release tag:
 
@@ -40,11 +44,8 @@ After pushing a release tag:
 python3 -B tools/cloud_status.py --keychain --tag v1.2.3
 ```
 
-`--tag` resolves the tag's commit with `git rev-parse refs/tags/v1.2.3^{commit}` and implies `--version 1.2.3`; a different `--version`, or a commit SHA that isn't the tag's, is an error. Fetch tags first if the tag was made elsewhere. An exact SHA still works in place of `--tag`.
+With `--keychain`, `--tag` resolves the tag's commit with `git rev-parse refs/tags/v1.2.3^{commit}` and implies `--version 1.2.3`; a different `--version`, or a commit SHA that isn't the tag's, is an error. Fetch tags first if the tag was made elsewhere. An exact SHA still works in place of `--tag`.
 
 The workflow ID comes from `XCODE_CLOUD_WORKFLOW_ID` at the top of `tools/cloud_status.py`. It starts as `None`; until it's set, pass `--workflow-id`, or the command stops and says where to set it. `--build-run-id` skips the workflow lookup.
 
-The Keychain values go to the status code as `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_PRIVATE_KEY_FILE`. Any `ASC_TOKEN` in your shell is dropped, so a stale token can't win. The values are never printed or passed on a command line; the one exception is the existing OpenSSL signing step, which takes the `.p8` path as an argument, as it does without `--keychain`. A missing entry names its service and the `security add-generic-password` command to add it.
-The report uses Apple's documented [`CiBuildRun` schema](https://developer.apple.com/documentation/appstoreconnectapi/cibuildrun): `isPullRequestBuild` selects the exact-commit field. For branch/tag builds, the requested SHA is matched to `attributes.destinationCommit.commitSha`; for pull-request builds it is matched to `attributes.sourceCommit.commitSha`. Both are commit metadata objects, not scalar strings. Missing/malformed documented commit metadata is an explicit error, not a guessed fallback. The status reports which field matched.
-
-The report returns Apple's build-run progress/completion values. For each CI build it keeps `Build.attributes.version` as `buildNumber`, then reads the documented related `preReleaseVersion` resource for the marketing `version` and `platform`. The optional `--version` is compared only with that marketing version; missing relationship data is `unknown`, and a known nonmatch is `mismatch`. Multiple builds retain their individual numbers, marketing versions, and platforms. Build-run/build metadata is not evidence of TestFlight delivery. Verify TestFlight separately. See Apple's [`CiBuildRun` endpoint](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-cibuildruns-_id_), [`builds` endpoint](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-cibuildruns-_id_-builds), [`Build preReleaseVersion relationship endpoint`](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds-_id_-prereleaseversion), and [`PrereleaseVersion` schema](https://developer.apple.com/documentation/appstoreconnectapi/prereleaseversion).
+The Keychain values go to the status code as `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_PRIVATE_KEY_FILE`. Any `ASC_TOKEN` in your shell is dropped, so a stale token can't win. The values are never printed or passed on a command line; the one exception is the existing OpenSSL signing step, which takes the `.p8` path as an argument, as it does without `--keychain`. A missing entry names its service and the `security add-generic-password` command to add it; an empty one gets the `-U` command to replace it. If `security` fails for another reason, such as denied access, the error gives the service and exit code but not `security`'s own output.
