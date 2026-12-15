@@ -305,12 +305,20 @@ class HookTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("evidence", result.stderr)
 
-    def install_checks(self):
+    def install_checks(self, marker=None):
         # The hook runs the pushed revision's own checks.py, so the fixture carries a copy of it.
         tools = self.root / "tools"
         tools.mkdir(exist_ok=True)
         for name in ("checks.py", "workflow_support.py"):
             (tools / name).write_bytes((TOOLS / name).read_bytes())
+        if marker:
+            # Every record this copy writes carries the marker, proving which checks.py ran.
+            checks = tools / "checks.py"
+            original = "support.finish_run(path, record, status, **details)"
+            source = checks.read_text()
+            self.assertIn(original, source)
+            checks.write_text(source.replace(
+                original, f"support.finish_run(path, record, status, marker={marker!r}, **details)"))
         self.git("add", "tools")
         self.git("commit", "-m", "checks")
         return self.git("rev-parse", "HEAD")
@@ -321,7 +329,7 @@ class HookTests(unittest.TestCase):
         return json.loads(Path(paths[0]).read_text())
 
     def test_tooling_push_tests_the_active_worktree_not_the_hook_owner(self):
-        self.install_checks()
+        self.install_checks(marker="active worktree")
         path = self.root / "tools/tests/test_new_failure.py"
         path.parent.mkdir(parents=True)
         path.write_text("import unittest\nclass NewTests(unittest.TestCase):\n def test_new(self):\n  self.fail('new revision fails')\n")
@@ -330,7 +338,7 @@ class HookTests(unittest.TestCase):
         head = self.git("rev-parse", "HEAD")
         owner = self.root / ".git/owning-checkout/tools"
         (owner / "tests").mkdir(parents=True)
-        for name in ("hooks.py", "workflow_support.py"):
+        for name in ("hooks.py", "workflow_support.py", "checks.py"):
             (owner / name).write_bytes((TOOLS / name).read_bytes())
         (owner / "tests/test_owner.py").write_text("import unittest\nclass OldTests(unittest.TestCase):\n def test_old(self):\n  self.assertTrue(True)\n")
         result = subprocess.run(
@@ -343,6 +351,7 @@ class HookTests(unittest.TestCase):
         self.assertIn("  test_new (test_new_failure.NewTests", result.stdout)
         self.assertNotIn("test_old", output)
         record = self.record(result.stdout)
+        self.assertEqual(record["marker"], "active worktree")
         self.assertEqual(record["before"]["worktree"], str(self.root.resolve()))
         # The runner's own output stays in the run's log, not the push.
         self.assertIn("new revision fails", Path(record["log"]).read_text())
@@ -358,9 +367,66 @@ class HookTests(unittest.TestCase):
         head = self.git("rev-parse", "HEAD")
         result = self.command("pre-push", stdin=f"refs/heads/main {head} refs/heads/main {base}\n")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("checks: passed (focused/tooling), 1 tests", result.stdout)
+        self.assertIn("running tooling tests…\nchecks: passed (focused/tooling), 1 tests", result.stdout)
         self.assertEqual(self.record(result.stdout)["status"], "passed")
         self.assertNotIn("Ran 1 test", result.stdout + result.stderr)
+
+    def test_tooling_push_without_checks_py_is_blocked(self):
+        path = self.root / "tools/tests/test_new.py"
+        path.parent.mkdir(parents=True)
+        path.write_text("import unittest\nclass NewTests(unittest.TestCase):\n def test_new(self):\n  self.assertTrue(True)\n")
+        self.git("add", "tools")
+        self.git("commit", "-m", "tooling without checks.py")
+        head = self.git("rev-parse", "HEAD")
+        result = self.command("pre-push", stdin=f"refs/heads/main {head} refs/heads/main {self.base}\n")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("tools/checks.py is missing", result.stderr)
+
+    def test_a_pass_needs_a_record_the_hook_owner_accepts(self):
+        # A stand-in checks.py that claims a pass and names whatever record the test planted.
+        checks = self.root / "tools/checks.py"
+        checks.parent.mkdir(parents=True)
+        checks.write_text("import os\nprint(os.environ['FAKE_CHECKS_OUTPUT'])\n")
+        self.git("add", "tools")
+        self.git("commit", "-m", "stub checks")
+        head = self.git("rev-parse", "HEAD")
+        revision = {
+            "head": head, "tree": self.git("rev-parse", "HEAD^{tree}"), "dirty": False,
+            "worktree": str(self.root.resolve()),
+        }
+        valid = {
+            "version": 1, "kind": "checks", "platform": "tooling", "scope": "focused", "status": "passed",
+            "command": ["checks.py", "tooling"], "reproducible": True, "before": revision, "after": revision,
+            "testCount": 1,
+        }
+        stale = {**revision, "head": self.base}
+        for name, directory, changes, expected in (
+            ("valid", "runs", {}, None),
+            ("no record line", None, {}, "left no run record (exit 0)"),
+            ("outside runs", "elsewhere", {}, "not a run record"),
+            ("zero tests", "runs", {"testCount": 0}, "test count is 0"),
+            ("wrong head", "runs", {"before": stale, "after": stale}, "not a clean, passing focused run"),
+            ("wrong command", "runs", {"platform": "package", "command": ["checks.py", "package"]},
+             "not checks.py tooling"),
+        ):
+            with self.subTest(name):
+                output = "checks: passed (focused/tooling), 1 tests"
+                if directory:
+                    identifier = name.replace(" ", "-")
+                    path = self.root / ".git/cauldron" / directory / identifier / "result.json"
+                    path.parent.mkdir(parents=True)
+                    path.write_text(json.dumps({**valid, "id": identifier, **changes}))
+                    output += f"\nrecord: {path}"
+                result = self.command(
+                    "pre-push", stdin=f"refs/heads/main {head} refs/heads/main {self.base}\n",
+                    environment={**os.environ, "FAKE_CHECKS_OUTPUT": output},
+                )
+                if expected is None:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(expected, result.stderr)
+                    self.assertIn("push blocked", result.stderr)
 
     def fake_make(self, lint="true"):
         # A stand-in for apple/Makefile that leaves a mark for each target the hook ran.
@@ -448,7 +514,7 @@ class HookTests(unittest.TestCase):
                 self.assertEqual(result.returncode == 0, status == "passed", result.stdout + result.stderr)
                 self.assertTrue(self.ran("lint"))
                 self.assertFalse(self.ran("test-kit"))
-                self.assertIn(f"checks: {status} (focused/package)", result.stdout)
+                self.assertIn(f"running CauldronKit tests…\nchecks: {status} (focused/package)", result.stdout)
                 self.assertEqual(self.record(result.stdout)["status"], status)
                 listed = [line.strip() for line in result.stdout.splitlines() if line.startswith("  ")]
                 self.assertEqual(listed, failures)

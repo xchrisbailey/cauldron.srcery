@@ -18,7 +18,7 @@ from xml.parsers.expat import ExpatError
 
 from workflow_support import (
     WorkflowError, git, read_json, repository, run_records, snapshot,
-    state_directory, full_checks_for,
+    state_directory, full_checks_for, successful_for,
 )
 
 TOOLS = Path(__file__).resolve().parent
@@ -47,6 +47,7 @@ FAILED_TESTS = (
     re.compile(r"^(?:FAIL|ERROR): (.+)$", re.MULTILINE),
 )
 FAILED_TESTS_SHOWN = 20
+CHECK_LABELS = {"package": "CauldronKit", "tooling": "tooling"}
 
 
 def child_environment() -> dict[str, str]:
@@ -310,12 +311,29 @@ def failed_tests(log: str) -> list[str]:
     return list(dict.fromkeys(names))
 
 
-def recorded_check(root: Path, command: str) -> None:
+def record_mismatches(record: dict, command: str, current: dict) -> list[str]:
+    # The pushed checks.py grades its own run, so the hook owner's code confirms the pass is a
+    # real, positive run of the expected command at the exact clean revision being pushed.
+    problems = []
+    if record.get("kind") != "checks":
+        problems.append(f"kind is {record.get('kind')!r}, not 'checks'")
+    if record.get("platform") != command or record.get("command") != ["checks.py", command]:
+        problems.append(f"it records {record.get('command')!r}, not checks.py {command}")
+    count = record.get("testCount")
+    if type(count) is not int or count <= 0:
+        problems.append(f"test count is {count!r}")
+    if not successful_for(record, current["head"], scope="focused") or record.get("before") != current:
+        problems.append(f"it is not a clean, passing focused run of {current['head']} in {current['worktree']}")
+    return problems
+
+
+def recorded_check(root: Path, command: str, current: dict) -> None:
     # The pushed revision's own checks.py runs its tests and records them; the push shows only
     # its summary, and the full output stays in the run's log.
     script = root / "tools/checks.py"
     if not script.is_file():
         raise WorkflowError(f"{script} is missing, so the {command} tests cannot run; push blocked")
+    print(f"running {CHECK_LABELS[command]} tests…", flush=True)
     result = subprocess.run(
         [sys.executable, "-B", str(script), command], cwd=root, env=child_environment(),
         text=True, capture_output=True,
@@ -323,9 +341,20 @@ def recorded_check(root: Path, command: str) -> None:
     print(result.stdout, end="", flush=True)
     print(result.stderr, end="", file=sys.stderr, flush=True)
     paths = [line.removeprefix("record: ") for line in result.stdout.splitlines() if line.startswith("record: ")]
-    record = read_json(Path(paths[-1])) if paths else {}
+    if not paths:
+        raise WorkflowError(f"{command} checks left no run record (exit {result.returncode}); push blocked")
+    path = Path(paths[-1]).resolve()
+    runs = (state_directory(root) / "runs").resolve()
+    record = read_json(path) if path.is_file() else {}
+    if not path.is_relative_to(runs) or path.name != "result.json" or record.get("id") != path.parent.name:
+        raise WorkflowError(f"{command} checks named {path}, which is not a run record under {runs}; push blocked")
     if result.returncode == 0 and record.get("status") == "passed":
-        return
+        problems = record_mismatches(record, command, current)
+        if not problems:
+            return
+        raise WorkflowError(
+            f"{command} checks reported a pass, but {path} does not back it: {'; '.join(problems)}; push blocked"
+        )
     log = Path(record["log"]) if record.get("log") else None
     names = failed_tests(log.read_text(errors="replace")) if log and log.is_file() else []
     if names:
@@ -388,9 +417,9 @@ def pre_push(lines: list[str], remote_name: str | None = None) -> None:
     if needs_native:
         subprocess.run(["make", "-C", "apple", "lint"], cwd=root, env=child_environment(), check=True)
     if needs_kit:
-        recorded_check(root, "package")
+        recorded_check(root, "package", current)
     if needs_tooling:
-        recorded_check(root, "tooling")
+        recorded_check(root, "tooling", current)
     if snapshot(root) != current:
         raise WorkflowError("Checkout changed during pre-push validation; validate the new revision")
     print("Pre-push validation passed; this hook did not push anything.")
