@@ -3,6 +3,11 @@
 
   /// The app opens on the recipe box, and Settings is the only other place to go (#283).
   final class RecipeBoxUITests: XCTestCase {
+    // A missing tab bar would otherwise cascade into a string of follow-on failures.
+    override func setUpWithError() throws {
+      continueAfterFailure = false
+    }
+
     @MainActor
     func testOpensOnRecipesWithSettingsBeside() {
       let app = XCUIApplication()
@@ -39,7 +44,8 @@
     /// The tab bar's buttons, found by their place in the bar: Recipes, Settings, then the search
     /// tab. Identifiers can't find them: SwiftUI doesn't reliably carry an identifier from a `Tab`
     /// or its label onto the system's tab button, and on some launches it never arrives (#352).
-    /// Exactly three buttons also means no other section has come back.
+    /// Exactly three buttons also means no other section has come back. iPhone only: a full-width
+    /// iPad shows a sidebar instead of a tab bar.
     @MainActor
     private static func tabs(
       in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
