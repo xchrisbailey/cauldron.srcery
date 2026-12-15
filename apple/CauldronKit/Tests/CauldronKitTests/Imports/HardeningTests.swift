@@ -102,18 +102,22 @@ struct DurationTests {
       + "\n\nIngredients\n1 egg\n\nMethod\nCook it."
   }
 
-  @Test func aLineOfShortUnitWordsThatFailsTheEndIsLinear() async {
+  // Each run checks what it read, so a run that fails fast (too large, say) fails the test
+  // instead of passing as quick.
+  @Test func aLineOfShortUnitWordsThatFailsTheEndIsLinear() async throws {
     await expectLinear("TextRecipe.read", from: 2_000) {
-      _ = TextRecipe.read(Self.recipe(withATimeLineOf: $0))
+      let read = TextRecipe.read(Self.recipe(withATimeLineOf: $0))
+      #expect(read?.recipe.ingredients.map(\.line) == ["1 egg"])
     }
-    await expectLinear("Distill.text", from: 2_000) {
-      _ = try? await Distill.text(Self.recipe(withATimeLineOf: $0), extractor: nil)
+    try await expectLinear("Distill.text", from: 2_000) {
+      let distilled = try await Distill.text(Self.recipe(withATimeLineOf: $0), extractor: nil)
+      #expect(distilled.draft.ingredients.map(\.line) == ["1 egg"])
     }
   }
 
   @Test func theScannerItselfIsLinear() async {
     await expectLinear("TextRecipe.isDuration", from: 2_000) {
-      _ = TextRecipe.isDuration(String(repeating: "1 m ", count: $0) + "x")
+      #expect(!TextRecipe.isDuration(String(repeating: "1 m ", count: $0) + "x"))
     }
   }
 }
