@@ -40,6 +40,13 @@ KIT_RESOLVED = "apple/CauldronKit/Package.resolved"
 APP_RESOLVED = "apple/Cauldron.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 COPY_ROOTS = ("apple/Cauldron/", "apple/CauldronImports/", "apple/CauldronShare/",
               "apple/CauldronWidgets/", "apple/ShareSheet/", "apple/Shared/")
+# Failing-test lines in a run's log: Swift Testing, XCTest, then Python unittest.
+FAILED_TESTS = (
+    re.compile(r"^✘ Test (?!run with )(.+?)(?: with \d+ test cases?)? failed after ", re.MULTILINE),
+    re.compile(r"^Test Case '(.+?)' failed \(", re.MULTILINE),
+    re.compile(r"^(?:FAIL|ERROR): (.+)$", re.MULTILINE),
+)
+FAILED_TESTS_SHOWN = 20
 
 
 def child_environment() -> dict[str, str]:
@@ -296,6 +303,42 @@ def changed_paths(local: str, remote: str, remote_name: str | None = None) -> li
     return git("log", "--no-renames", "--format=", "--name-only", local).splitlines()
 
 
+def failed_tests(log: str) -> list[str]:
+    names = []
+    for pattern in FAILED_TESTS:
+        names.extend(match.strip() for match in pattern.findall(log))
+    return list(dict.fromkeys(names))
+
+
+def recorded_check(root: Path, command: str) -> None:
+    # The pushed revision's own checks.py runs its tests and records them; the push shows only
+    # its summary, and the full output stays in the run's log.
+    script = root / "tools/checks.py"
+    if not script.is_file():
+        raise WorkflowError(f"{script} is missing, so the {command} tests cannot run; push blocked")
+    result = subprocess.run(
+        [sys.executable, "-B", str(script), command], cwd=root, env=child_environment(),
+        text=True, capture_output=True,
+    )
+    print(result.stdout, end="", flush=True)
+    print(result.stderr, end="", file=sys.stderr, flush=True)
+    paths = [line.removeprefix("record: ") for line in result.stdout.splitlines() if line.startswith("record: ")]
+    record = read_json(Path(paths[-1])) if paths else {}
+    if result.returncode == 0 and record.get("status") == "passed":
+        return
+    log = Path(record["log"]) if record.get("log") else None
+    names = failed_tests(log.read_text(errors="replace")) if log and log.is_file() else []
+    if names:
+        print("failing tests:")
+        for name in names[:FAILED_TESTS_SHOWN]:
+            print(f"  {name}")
+        if len(names) > FAILED_TESTS_SHOWN:
+            print(f"  … and {len(names) - FAILED_TESTS_SHOWN} more in the log")
+    sys.stdout.flush()
+    status = record.get("status") or f"exit {result.returncode}"
+    raise WorkflowError(f"{command} checks {status}; push blocked")
+
+
 def pre_push(lines: list[str], remote_name: str | None = None) -> None:
     root = repository()
     updates = []
@@ -345,12 +388,9 @@ def pre_push(lines: list[str], remote_name: str | None = None) -> None:
     if needs_native:
         subprocess.run(["make", "-C", "apple", "lint"], cwd=root, env=child_environment(), check=True)
     if needs_kit:
-        subprocess.run(["make", "-C", "apple", "test-kit"], cwd=root, env=child_environment(), check=True)
+        recorded_check(root, "package")
     if needs_tooling:
-        subprocess.run(
-            [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tools/tests"],
-            cwd=root, env=child_environment(), check=True,
-        )
+        recorded_check(root, "tooling")
     if snapshot(root) != current:
         raise WorkflowError("Checkout changed during pre-push validation; validate the new revision")
     print("Pre-push validation passed; this hook did not push anything.")

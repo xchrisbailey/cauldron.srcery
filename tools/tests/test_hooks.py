@@ -305,7 +305,23 @@ class HookTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("evidence", result.stderr)
 
+    def install_checks(self):
+        # The hook runs the pushed revision's own checks.py, so the fixture carries a copy of it.
+        tools = self.root / "tools"
+        tools.mkdir(exist_ok=True)
+        for name in ("checks.py", "workflow_support.py"):
+            (tools / name).write_bytes((TOOLS / name).read_bytes())
+        self.git("add", "tools")
+        self.git("commit", "-m", "checks")
+        return self.git("rev-parse", "HEAD")
+
+    def record(self, output):
+        paths = [line.removeprefix("record: ") for line in output.splitlines() if line.startswith("record: ")]
+        self.assertEqual(len(paths), 1, output)
+        return json.loads(Path(paths[0]).read_text())
+
     def test_tooling_push_tests_the_active_worktree_not_the_hook_owner(self):
+        self.install_checks()
         path = self.root / "tools/tests/test_new_failure.py"
         path.parent.mkdir(parents=True)
         path.write_text("import unittest\nclass NewTests(unittest.TestCase):\n def test_new(self):\n  self.fail('new revision fails')\n")
@@ -322,15 +338,37 @@ class HookTests(unittest.TestCase):
             input=f"refs/heads/main {head} refs/heads/main {self.base}\n", capture_output=True, text=True,
         )
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("new revision fails", result.stderr)
+        output = result.stdout + result.stderr
+        self.assertIn("checks: assertion-failed (focused/tooling)", result.stdout)
+        self.assertIn("  test_new (test_new_failure.NewTests", result.stdout)
+        self.assertNotIn("test_old", output)
+        record = self.record(result.stdout)
+        self.assertEqual(record["before"]["worktree"], str(self.root.resolve()))
+        # The runner's own output stays in the run's log, not the push.
+        self.assertIn("new revision fails", Path(record["log"]).read_text())
+        self.assertNotIn("new revision fails", output)
 
-    def fake_make(self, lint="true", test_kit="true"):
+    def test_passing_tooling_push_prints_the_summary_not_the_runner_output(self):
+        base = self.install_checks()
+        path = self.root / "tools/tests/test_new.py"
+        path.parent.mkdir(parents=True)
+        path.write_text("import unittest\nclass NewTests(unittest.TestCase):\n def test_new(self):\n  self.assertTrue(True)\n")
+        self.git("add", "tools")
+        self.git("commit", "-m", "tooling")
+        head = self.git("rev-parse", "HEAD")
+        result = self.command("pre-push", stdin=f"refs/heads/main {head} refs/heads/main {base}\n")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("checks: passed (focused/tooling), 1 tests", result.stdout)
+        self.assertEqual(self.record(result.stdout)["status"], "passed")
+        self.assertNotIn("Ran 1 test", result.stdout + result.stderr)
+
+    def fake_make(self, lint="true"):
         # A stand-in for apple/Makefile that leaves a mark for each target the hook ran.
         makefile = self.root / "apple/Makefile"
         makefile.parent.mkdir(parents=True, exist_ok=True)
         makefile.write_text(
             f"lint:\n\ttouch ../.git/ran-lint && {lint}\n"
-            f"test-kit:\n\ttouch ../.git/ran-test-kit && {test_kit}\n"
+            "test-kit:\n\ttouch ../.git/ran-test-kit\n"
             "ready:\n\ttouch ../.git/ran-ready\n"
         )
         self.git("add", "apple/Makefile")
@@ -354,8 +392,8 @@ class HookTests(unittest.TestCase):
         result = self.command("pre-push", stdin=update)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(self.ran("lint"))
-        self.assertFalse(self.ran("test-kit"))
         self.assertFalse(self.ran("ready"))
+        self.assertNotIn("checks:", result.stdout)
         (self.root / "README").write_text("uncommitted user work\n")
         result = self.command("pre-push", stdin=update)
         self.assertNotEqual(result.returncode, 0)
@@ -379,13 +417,42 @@ class HookTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(self.ran("lint"))
 
-    def test_cauldronkit_push_also_runs_its_tests(self):
-        self.fake_make(test_kit="false")
+    def test_cauldronkit_push_blocks_unless_its_recorded_tests_pass(self):
+        self.fake_make()
+        base = self.install_checks()
         head = self.commit_native("apple/CauldronKit/Sources/CauldronKit/Feature.swift")
-        result = self.command("pre-push", stdin=f"refs/heads/main {head} refs/heads/main {self.base}\n")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertTrue(self.ran("lint"))
-        self.assertTrue(self.ran("test-kit"))
+        binary = self.root / ".git/fake-bin"
+        binary.mkdir()
+        swift = binary / "swift"
+        environment = {**os.environ, "PATH": str(binary) + os.pathsep + os.environ["PATH"]}
+        failing = "\n".join([
+            "✘ Test parsesServings() recorded an issue at ServingsTests.swift:9:5: Expectation failed: n == 2",
+            "✘ Test parsesServings() failed after 0.001 seconds with 1 issue.",
+            '✘ Test "Scales a recipe" with 3 test cases failed after 0.002 seconds with 1 issue.',
+            "Test Case '-[KitTests.LegacyTests testRounds]' failed (0.001 seconds).",
+            '✘ Suite "Servings" failed after 0.002 seconds with 3 issues.',
+            "✘ Test run with 3 tests in 1 suite failed after 0.002 seconds with 3 issues.",
+        ])
+        for name, output, code, status, failures in (
+            ("passing", "✔ Test run with 2 tests in 1 suite passed after 0.001 seconds.", 0, "passed", []),
+            ("failing", failing, 1, "assertion-failed",
+             ["parsesServings()", '"Scales a recipe"', "-[KitTests.LegacyTests testRounds]"]),
+            ("zero tests", "Build complete!", 0, "zero-tests", []),
+            ("runner failed", "swift-test: unable to launch", 1, "runner-failed", []),
+        ):
+            with self.subTest(name):
+                swift.write_text(f"#!/bin/sh\ncat <<'EOF'\n{output}\nEOF\nexit {code}\n")
+                swift.chmod(0o755)
+                result = self.command(
+                    "pre-push", stdin=f"refs/heads/main {head} refs/heads/main {base}\n", environment=environment)
+                self.assertEqual(result.returncode == 0, status == "passed", result.stdout + result.stderr)
+                self.assertTrue(self.ran("lint"))
+                self.assertFalse(self.ran("test-kit"))
+                self.assertIn(f"checks: {status} (focused/package)", result.stdout)
+                self.assertEqual(self.record(result.stdout)["status"], status)
+                listed = [line.strip() for line in result.stdout.splitlines() if line.startswith("  ")]
+                self.assertEqual(listed, failures)
+                self.assertNotIn("Expectation failed", result.stdout + result.stderr)
 
     def test_new_branch_without_origin_main_cannot_hide_earlier_native_change(self):
         self.fake_make(lint="false")
@@ -472,7 +539,7 @@ class HookTests(unittest.TestCase):
         }))
 
     def test_release_tag_trusts_preflight_but_not_a_dirty_checkout(self):
-        self.fake_make(lint="false", test_kit="false")
+        self.fake_make(lint="false")
         self.commit_native("apple/CauldronKit/Sources/CauldronKit/Feature.swift")
         path = self.root / "tools/tests/test_new_failure.py"
         path.parent.mkdir(parents=True)
@@ -485,7 +552,7 @@ class HookTests(unittest.TestCase):
         result = self.push(tag, "origin")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(self.ran("lint"))
-        self.assertFalse(self.ran("test-kit"))
+        self.assertNotIn("checks:", result.stdout)
         # A branch in the same push is still checked for its own paths.
         result = self.push(tag + f"HEAD {head} refs/heads/new {'0' * 40}\n", "origin")
         self.assertNotEqual(result.returncode, 0)
