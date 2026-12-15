@@ -20,6 +20,18 @@ HOST = "api.appstoreconnect.apple.com"
 BASE = f"https://{HOST}/v1"
 PAGE_LIMIT = 10
 
+# Cauldron's Xcode Cloud workflow ID in App Store Connect. --keychain uses it unless
+# --workflow-id or --build-run-id is given.
+XCODE_CLOUD_WORKFLOW_ID: str | None = None
+
+KEYCHAIN_SERVICES = (("ASC_KEY_ID", "cauldron-asc-key-id"),
+                     ("ASC_ISSUER_ID", "cauldron-asc-issuer-id"),
+                     ("ASC_PRIVATE_KEY_FILE", "cauldron-asc-key-path"))
+SECURITY_ITEM_NOT_FOUND = 44
+ROOT = Path(__file__).resolve().parents[1]
+EXACT_SHA = re.compile(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
+RELEASE_TAG = re.compile(r"v((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))")
+
 
 class StatusError(Exception):
     pass
@@ -33,11 +45,12 @@ def b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 
 
-def token() -> str:
-    inline = os.environ.get("ASC_TOKEN")
+def token(env: dict[str, str] | None = None) -> str:
+    source = os.environ if env is None else env
+    inline = source.get("ASC_TOKEN")
     if inline:
         return inline
-    key_id, issuer, private_key = (os.environ.get(name) for name in
+    key_id, issuer, private_key = (source.get(name) for name in
                                    ("ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_PRIVATE_KEY_FILE"))
     if not (key_id and issuer and private_key):
         raise StatusError("Credentials missing. Set ASC_TOKEN, or ASC_KEY_ID, ASC_ISSUER_ID, and ASC_PRIVATE_KEY_FILE.")
@@ -168,10 +181,11 @@ def build_release_metadata(build: dict, bearer: str) -> dict:
 
 
 def status(commit: str, version: str | None = None, tag: str | None = None,
-           build_run_id: str | None = None, workflow_id: str | None = None) -> dict:
-    if not re.fullmatch(r"(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})", commit):
+           build_run_id: str | None = None, workflow_id: str | None = None,
+           env: dict[str, str] | None = None) -> dict:
+    if not EXACT_SHA.fullmatch(commit):
         raise StatusError("Commit must be an exact 40- or 64-character hexadecimal SHA.")
-    bearer = token()
+    bearer = token(env)
     run_data = None
     if build_run_id:
         run_data = resource(f"{BASE}/ciBuildRuns/{urllib.parse.quote(build_run_id, safe='')}", bearer)
@@ -216,16 +230,116 @@ def status(commit: str, version: str | None = None, tag: str | None = None,
              "builds": build_statuses}
 
 
+def setup_command(service: str, replace: bool = False) -> str:
+    # Nothing after -w, so security prompts and the secret stays out of shell history and ps.
+    update = " -U" if replace else ""
+    return f'security add-generic-password{update} -a "$USER" -s {service} -w'
+
+
+def keychain_value(service: str) -> str | None:
+    """Return a generic password's value ("" when it is empty), or None when the entry is missing."""
+    try:
+        # Only the service name goes on the command line; the value comes back on stdout.
+        result = subprocess.run(["security", "find-generic-password", "-w", "-s", service],
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    except OSError:
+        raise StatusError("Could not run the macOS security tool to read Keychain credentials.") from None
+    if result.returncode == SECURITY_ITEM_NOT_FOUND:
+        return None
+    if result.returncode:
+        raise StatusError(f"Could not read Keychain entry {service} (security exited {result.returncode}).")
+    return result.stdout.rstrip("\n")
+
+
+def keychain_environment() -> dict[str, str]:
+    """The status code's environment: Keychain credentials in, any stale ASC_TOKEN out."""
+    env = {name: value for name, value in os.environ.items() if name != "ASC_TOKEN"}
+    missing, empty = [], []
+    for name, service in KEYCHAIN_SERVICES:
+        value = keychain_value(service)
+        if value is None:
+            missing.append(service)
+        elif not value:
+            empty.append(service)
+        else:
+            env[name] = value
+    problems = []
+    if missing:
+        problems.append("Keychain credentials missing: " + ", ".join(missing)
+                        + ". Add each one; security prompts for the value:\n"
+                        + "\n".join(f"  {setup_command(service)}" for service in missing))
+    if empty:
+        # The entry exists, so a plain add fails with "already exists"; -U replaces it.
+        problems.append("Keychain credentials empty: " + ", ".join(empty)
+                        + ". Replace each one; security prompts for the value:\n"
+                        + "\n".join(f"  {setup_command(service, replace=True)}" for service in empty))
+    if problems:
+        raise StatusError("\n".join(problems))
+    env["ASC_PRIVATE_KEY_FILE"] = os.path.expanduser(env["ASC_PRIVATE_KEY_FILE"])
+    if not os.path.isfile(env["ASC_PRIVATE_KEY_FILE"]):
+        raise StatusError("Keychain entry cauldron-asc-key-path does not point to a .p8 file. Replace it: "
+                          + setup_command("cauldron-asc-key-path", replace=True))
+    return env
+
+
+def tag_commit(tag: str) -> str:
+    try:
+        result = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}^{{commit}}"],
+                                cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    except OSError:
+        raise StatusError("Could not run git to resolve the tag.") from None
+    sha = result.stdout.strip()
+    if result.returncode or not EXACT_SHA.fullmatch(sha):
+        raise StatusError(f"Tag {tag} was not found locally or does not point to a commit. Run git fetch --tags and retry.")
+    return sha.lower()
+
+
+def keychain_status(commit: str | None, version: str | None, tag: str | None,
+                    build_run_id: str | None, workflow_id: str | None) -> dict:
+    # Cheap argument checks come first so a bad invocation never touches the Keychain.
+    if tag is not None:
+        match = RELEASE_TAG.fullmatch(tag)
+        if not match:
+            raise StatusError("--tag must look like vX.Y.Z.")
+        if version is not None and version != match[1]:
+            raise StatusError(f"--version {version} does not match --tag {tag}.")
+        version = match[1]
+    elif commit is None:
+        raise StatusError("Give an exact commit SHA or --tag vX.Y.Z.")
+    if commit is not None and not EXACT_SHA.fullmatch(commit):
+        raise StatusError("Commit must be an exact 40- or 64-character hexadecimal SHA.")
+    if build_run_id is None:
+        workflow_id = workflow_id or XCODE_CLOUD_WORKFLOW_ID
+        if not workflow_id:
+            raise StatusError("No Xcode Cloud workflow ID. Set XCODE_CLOUD_WORKFLOW_ID in tools/cloud_status.py, "
+                              "or pass --workflow-id.")
+    if tag is not None:
+        resolved = tag_commit(tag)
+        if commit is not None and commit.lower() != resolved:
+            raise StatusError(f"Tag {tag} points to a different commit than the one given.")
+        commit = resolved
+    return status(commit, version, tag, build_run_id, workflow_id, env=keychain_environment())
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("commit")
+    parser.add_argument("commit", nargs="?")
     parser.add_argument("--version")
     parser.add_argument("--tag")
     parser.add_argument("--build-run-id")
     parser.add_argument("--workflow-id")
+    parser.add_argument("--keychain", action="store_true",
+                        help="read credentials from the login Keychain; --tag vX.Y.Z then resolves the commit "
+                             "and version, and the workflow ID defaults to XCODE_CLOUD_WORKFLOW_ID")
     args = parser.parse_args(argv)
+    if not args.keychain and args.commit is None:
+        parser.error("the commit argument is required without --keychain")
     try:
-        print(json.dumps(status(args.commit, args.version, args.tag, args.build_run_id, args.workflow_id), indent=2))
+        if args.keychain:
+            result = keychain_status(args.commit, args.version, args.tag, args.build_run_id, args.workflow_id)
+        else:
+            result = status(args.commit, args.version, args.tag, args.build_run_id, args.workflow_id)
+        print(json.dumps(result, indent=2))
         return 0
     except StatusError as error:
         print(f"cloud-status: {error}", file=sys.stderr)
