@@ -23,6 +23,19 @@ CONTAINER = "iCloud.computer.srcery.cauldron"
 BUNDLE_ID = "computer.srcery.cauldron"
 VERSION_RE = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 SCHEMA_PHASES = {"initialized", "deployed", "production-current"}
+ENVIRONMENTS = {"Debug": "Development", "Release": "Production"}
+# Mirrors step 2 of Release preparation in docs/agents/workflow.md; keep the two in step.
+INITIALIZE_STEPS = (
+    "Initialize Development with the guarded scratch-store command (docs/native/data-model.md), "
+    "then run: python3 -B tools/release.py record-schema {version} --phase initialized --note '...'",
+)
+PRODUCTION_STEPS = (
+    "Open CloudKit Console and inspect Development -> Schema -> Deploy Schema Changes.",
+    "If it lists changes, deploy them and run: python3 -B tools/release.py record-schema {version} "
+    "--phase deployed --note '...'. If nothing is pending, run: python3 -B tools/release.py record-schema "
+    "{version} --phase production-current --note '...' describing that inspection. "
+    "Never record deployed unless a deployment happened.",
+)
 
 
 def run(command: list[str], *, cwd: Path) -> subprocess.CompletedProcess:
@@ -194,6 +207,33 @@ def plan(requested_version: str | None = None) -> dict:
         raise support.WorkflowError(f"Cannot produce committed release plan: {error}") from error
 
 
+def plan_gate(root: Path, value: dict) -> tuple[list[str], tuple[str, ...]]:
+    """Problems that would stop a release candidate before any build, and the schema steps still needed."""
+    version = value["requestedVersion"]
+    problems = []
+    if not value["versionsMatch"]:
+        problems.append("Committed project.yml and generated project versions differ")
+    if not value["requestedVersionMatches"]:
+        problems.append(f"{version} does not match the committed project version v{value['projectVersion']}; "
+                        f"run python3 -B tools/release.py bump {version[1:]} and commit it")
+    if value["workingTree"] != "clean":
+        problems.append("A release candidate needs a clean checkout; commit or remove working changes")
+    if version in support.git("tag", "--list", version, cwd=root).splitlines():
+        problems.append(f"Tag already exists: {version}")
+    steps: tuple[str, ...] = ()
+    if value["requiredEvidence"]:
+        # Read without creating the evidence folder: the gate, like plan, writes nothing.
+        initialized, production_phase, _ = schema_evidence(
+            support.state_directory(root, create=False) / "schemas", version, value["head"], model_fingerprint(root))
+        if initialized is None:
+            problems.append("Missing or stale initialized schema attestation")
+            steps = INITIALIZE_STEPS + PRODUCTION_STEPS
+        elif production_phase is None:
+            problems.append("Missing or stale deployed or production-current schema attestation")
+            steps = PRODUCTION_STEPS
+    return problems, steps
+
+
 def artifact_digest(app: Path) -> str:
     if not app.is_dir() or app.is_symlink():
         raise support.WorkflowError(f"App bundle does not exist or is not a directory: {app}")
@@ -358,7 +398,117 @@ def valid_schema_record(record: dict, phase: str, version: str, head: str,
             and record["createdAt"] <= time.time() and nonempty(record.get("id")))
 
 
-def preflight(version: str, debug_path: Path, release_path: Path) -> dict:
+def schema_evidence(directory: Path, version: str, head: str,
+                    fingerprint: str) -> tuple[dict | None, str | None, dict | None]:
+    """The valid initialized record, then the valid production phase and record; None where missing."""
+    records = {}
+    for phase in ("initialized", "deployed", "production-current"):
+        path = directory / f"{phase}-{version}-{head}-{fingerprint}.json"
+        if path.exists():
+            records[phase] = support.read_json(path)
+    initialized = records.get("initialized")
+    if initialized is None or not valid_schema_record(initialized, "initialized", version, head, fingerprint):
+        return None, None, None
+    production_phase = next((phase for phase in ("deployed", "production-current")
+                             if phase in records and valid_schema_record(
+                                 records[phase], phase, version, head, fingerprint)
+                             and records[phase]["createdAt"] >= initialized["createdAt"]), None)
+    return initialized, production_phase, records.get(production_phase) if production_phase else None
+
+
+def signature_digest(evidence: dict, root: Path) -> str:
+    return hashlib.sha256(
+        (evidence["digest"] + json.dumps(signed_entitlements(Path(evidence["path"]), root), sort_keys=True)).encode()
+    ).hexdigest()
+
+
+def proves_artifact(path: Path, record: dict, configuration: str, evidence: dict, signature: str,
+                    snapshot: dict) -> bool:
+    """Whether one build record, and the run that wrote it, account for this inspected bundle.
+
+    A malformed or unreadable record or run record proves nothing and is passed over rather than
+    raised, so an unrelated corrupt record can't block a release. Preflight still fails closed:
+    without one complete, matching record and run, the bundle has no provenance.
+    """
+    if record.get("version") != 1 or record.get("configuration") != configuration:
+        return False
+    if (record.get("head") != snapshot["head"] or record.get("tree") != snapshot["tree"]
+            or record.get("id") != path.stem.removeprefix(f"{configuration.lower()}-")):
+        return False
+    artifact = record.get("artifact")
+    if (not isinstance(artifact, dict) or artifact.get("path") != evidence["path"]
+            or artifact.get("digest") != evidence["digest"] or record.get("signatureDigest") != signature):
+        return False
+    run_path = record.get("runRecord")
+    if not nonempty(run_path) or not Path(run_path).is_file():
+        return False
+    try:
+        run_record = support.read_json(Path(run_path))
+    except support.WorkflowError:
+        return False
+    run_artifact = run_record.get("artifact")
+    if not all(isinstance(run_record.get(key), dict) for key in ("before", "after")):
+        return False
+    return (run_record.get("kind") == "release-build"
+            and run_record.get("configuration") == configuration
+            and run_record.get("buildRecord") == record.get("id")
+            and support.successful_for(run_record, snapshot["head"], scope="artifact")
+            and isinstance(run_artifact, dict)
+            and run_artifact.get("path") == evidence["path"]
+            and run_artifact.get("digest") == evidence["digest"])
+
+
+def build_records(root: Path) -> list[tuple[Path, dict]]:
+    """Every readable build record. An unreadable one is skipped in both modes (see proves_artifact)."""
+    result = []
+    for path in sorted((support.state_directory(root) / "builds").glob("*.json")):
+        try:
+            result.append((path, support.read_json(path)))
+        except support.WorkflowError:
+            continue
+    return result
+
+
+def explicit_artifact(evidence: dict, configuration: str, root: Path, snapshot: dict) -> dict:
+    signature = signature_digest(evidence, root)
+    matches = [record for path, record in build_records(root)
+               if proves_artifact(path, record, configuration, evidence, signature, snapshot)]
+    if not matches:
+        raise support.WorkflowError(f"Missing exact-revision {configuration} build provenance for artifact")
+    return {**evidence, "buildRecord": matches[-1]["id"], "revision": snapshot["head"]}
+
+
+def selected_artifact(configuration: str, expected: str, root: Path, snapshot: dict) -> dict:
+    """Pick the newest build record for this revision whose bundle passes the explicit-path checks."""
+    candidates = [(path, record) for path, record in build_records(root)
+                  if path.name.startswith(f"{configuration.lower()}-")
+                  and record.get("configuration") == configuration
+                  and record.get("head") == snapshot["head"] and record.get("tree") == snapshot["tree"]
+                  and valid_timestamp(record.get("createdAt"))]
+    candidates.sort(key=lambda item: item[1]["createdAt"], reverse=True)
+    for path, record in candidates:
+        app = record.get("artifact", {}).get("path") if isinstance(record.get("artifact"), dict) else None
+        try:
+            if not nonempty(app):
+                raise support.WorkflowError("record names no app bundle")
+            # The record only says where to look; the bundle on disk is inspected and re-hashed.
+            evidence = inspect_app(Path(app), ENVIRONMENTS[configuration], root)
+            if evidence["version"] != expected:
+                raise support.WorkflowError("Signed app bundle version does not match requested version")
+            if not proves_artifact(path, record, configuration, evidence, signature_digest(evidence, root), snapshot):
+                raise support.WorkflowError("bundle no longer matches its build record")
+        except support.WorkflowError as error:
+            print(f"release: skipped {configuration} build record {path}: {error}", file=sys.stderr)
+            continue
+        print(f"release: chose {configuration} build record {path} for {evidence['path']}", file=sys.stderr)
+        return {**evidence, "buildRecord": record["id"], "revision": snapshot["head"]}
+    raise support.WorkflowError(
+        f"No {configuration} build for HEAD {snapshot['head']} verifies ({len(candidates)} checked); "
+        f"run python3 -B tools/release.py build --configuration {configuration}"
+    )
+
+
+def preflight(version: str, debug_path: Path | None = None, release_path: Path | None = None) -> dict:
     root = support.repository()
     version_label(version)
     snapshot = support.snapshot(root)
@@ -371,65 +521,32 @@ def preflight(version: str, debug_path: Path, release_path: Path) -> dict:
     if version in support.git("tag", "--list", version, cwd=root).splitlines():
         raise support.WorkflowError(f"Tag already exists: {version}")
     records = []
-    for path, record in support.run_records(root):
-        if support.full_checks_for(record, snapshot["head"], snapshot["tree"]):
+    for path, record in support.run_records(root, skip_unreadable=True):
+        if (all(isinstance(record.get(key, {}), dict) for key in ("before", "after"))
+                and support.full_checks_for(record, snapshot["head"], snapshot["tree"])):
             records.append((path, record))
     if not records:
         raise support.WorkflowError("Missing current reproducible full check evidence")
     check_path, check = records[-1]
-    debug = inspect_app(debug_path, "Development", root)
-    release = inspect_app(release_path, "Production", root)
-    if debug["version"] != expected or release["version"] != expected:
+    # Inspect both explicit bundles before any provenance lookup, as before auto-selection existed.
+    explicit = {configuration: inspect_app(path, ENVIRONMENTS[configuration], root)
+                for configuration, path in (("Debug", debug_path), ("Release", release_path)) if path}
+    if any(evidence["version"] != expected for evidence in explicit.values()):
         raise support.WorkflowError("Signed app bundle version does not match requested version")
-    builds = list((support.state_directory(root) / "builds").glob("*.json"))
-    artifacts = []
-    for evidence, configuration in ((debug, "Debug"), (release, "Release")):
-        matches = []
-        for path in builds:
-            record = support.read_json(path)
-            recorded_id = path.stem.removeprefix(f"{configuration.lower()}-")
-            signature_digest = hashlib.sha256(
-                (evidence["digest"] + json.dumps(signed_entitlements(Path(evidence["path"]), root), sort_keys=True)).encode()
-            ).hexdigest()
-            run_path = Path(record.get("runRecord", ""))
-            run_record = support.read_json(run_path) if run_path.is_file() else {}
-            if (record.get("version") == 1 and record.get("configuration") == configuration
-                    and record.get("head") == snapshot["head"] and record.get("tree") == snapshot["tree"]
-                    and record.get("id") == recorded_id
-                    and record.get("artifact", {}).get("path") == evidence["path"]
-                    and record.get("artifact", {}).get("digest") == evidence["digest"]
-                    and record.get("signatureDigest") == signature_digest):
-                if (run_record.get("kind") == "release-build"
-                        and run_record.get("configuration") == configuration
-                        and run_record.get("buildRecord") == record.get("id")
-                        and support.successful_for(run_record, snapshot["head"], scope="artifact")
-                        and run_record.get("artifact", {}).get("path") == evidence["path"]
-                        and run_record.get("artifact", {}).get("digest") == evidence["digest"]):
-                    matches.append(record)
-        if not matches:
-            raise support.WorkflowError(f"Missing exact-revision {configuration} build provenance for artifact")
-        artifacts.append({**evidence, "buildRecord": matches[-1]["id"], "revision": snapshot["head"]})
+    artifacts = [explicit_artifact(explicit[configuration], configuration, root, snapshot)
+                 if configuration in explicit else selected_artifact(configuration, expected, root, snapshot)
+                 for configuration in ("Debug", "Release")]
     changed, previous, fingerprint = schema_change(root)
     schema = {"changedSincePreviousRelease": changed, "previousRelease": previous,
               "fingerprint": fingerprint, "attestations": []}
     if changed:
-        directory = support.state_directory(root) / "schemas"
-        records = {}
-        for phase in ("initialized", "deployed", "production-current"):
-            path = directory / f"{phase}-{version}-{snapshot['head']}-{fingerprint}.json"
-            if path.exists():
-                records[phase] = support.read_json(path)
-        initialized = records.get("initialized")
-        if initialized is None or not valid_schema_record(
-                initialized, "initialized", version, snapshot["head"], fingerprint):
+        initialized, production_phase, production = schema_evidence(
+            support.state_directory(root) / "schemas", version, snapshot["head"], fingerprint)
+        if initialized is None:
             raise support.WorkflowError("Missing or stale initialized schema attestation")
-        production_phase = next((phase for phase in ("deployed", "production-current")
-                                 if phase in records and valid_schema_record(
-                                     records[phase], phase, version, snapshot["head"], fingerprint)
-                                 and records[phase]["createdAt"] >= initialized["createdAt"]), None)
-        if production_phase is None:
+        if production is None:
             raise support.WorkflowError("Missing or stale deployed or production-current schema attestation")
-        schema["attestations"] = [initialized["id"], records[production_phase]["id"]]
+        schema["attestations"] = [initialized["id"], production["id"]]
         schema["productionEvidencePhase"] = production_phase
         schema["status"] = ("initialized and deployed attestations recorded" if production_phase == "deployed"
                             else "initialized; production confirmed current")
@@ -446,6 +563,9 @@ def preflight(version: str, debug_path: Path, release_path: Path) -> dict:
     }
     destination = support.state_directory(root) / "releases" / f"{version}.json"
     support.write_json(destination, output)
+    print(f"release: preflight passed for {version} at {snapshot['head']}. It made no tag; "
+          "with authorization, run:\n"
+          f"  git tag {version} {snapshot['head']}\n  git push origin {version}", file=sys.stderr)
     return output
 
 
@@ -454,6 +574,8 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     plan_parser = commands.add_parser("plan", help="show a read-only advisory for committed HEAD")
     plan_parser.add_argument("version", nargs="?")
+    plan_parser.add_argument("--gate", action="store_true",
+                             help="exit nonzero unless VERSION is ready to build as a release candidate")
     bump_parser = commands.add_parser("bump", help="set MARKETING_VERSION in project.yml and the generated project")
     bump_parser.add_argument("version")
     schema = commands.add_parser("record-schema")
@@ -464,14 +586,26 @@ def main(argv: list[str] | None = None) -> int:
     build_parser.add_argument("--configuration", required=True, choices=("Debug", "Release"))
     check = commands.add_parser("preflight")
     check.add_argument("version")
-    check.add_argument("--debug-app", required=True, type=Path)
-    check.add_argument("--release-app", required=True, type=Path)
+    check.add_argument("--debug-app", type=Path, help="default: newest verified Debug build of HEAD")
+    check.add_argument("--release-app", type=Path, help="default: newest verified Release build of HEAD")
     args = parser.parse_args(argv)
+    if args.command == "plan" and args.gate and not args.version:
+        parser.error("plan --gate needs a VERSION")
     try:
         if args.command == "record-schema":
             value = attest(args.phase, args.version, args.note)
         elif args.command == "plan":
             value = plan(args.version)
+            if args.gate:
+                print(json.dumps(value, indent=2, sort_keys=True))
+                problems, steps = plan_gate(support.repository(), value)
+                for problem in problems:
+                    print(f"release: {problem}", file=sys.stderr)
+                if steps:
+                    print("release: schema evidence is required for this release; still to do:", file=sys.stderr)
+                    for number, step in enumerate(steps, 1):
+                        print(f"  {number}. {step.format(version=args.version)}", file=sys.stderr)
+                return 1 if problems else 0
         elif args.command == "bump":
             value = bump(args.version)
         elif args.command == "build":

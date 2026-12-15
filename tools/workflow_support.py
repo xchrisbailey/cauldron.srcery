@@ -27,13 +27,15 @@ def repository() -> Path:
     return Path(git("rev-parse", "--show-toplevel")).resolve()
 
 
-def state_directory(root: Path | None = None) -> Path:
+def state_directory(root: Path | None = None, *, create: bool = True) -> Path:
+    """The shared evidence folder; read-only callers pass create=False so they write nothing."""
     root = root or repository()
     common = Path(git("rev-parse", "--git-common-dir", cwd=root))
     if not common.is_absolute():
         common = root / common
     state = common.resolve() / "cauldron"
-    state.mkdir(parents=True, exist_ok=True)
+    if create:
+        state.mkdir(parents=True, exist_ok=True)
     return state
 
 
@@ -100,10 +102,15 @@ def finish_run(path: Path, record: dict, status: str, **details) -> dict:
     return record
 
 
-def run_records(root: Path | None = None) -> list[tuple[Path, dict]]:
+def run_records(root: Path | None = None, *, skip_unreadable: bool = False) -> list[tuple[Path, dict]]:
     records = []
     for path in (state_directory(root) / "runs").glob("*/result.json"):
-        records.append((path, read_json(path)))
+        try:
+            records.append((path, read_json(path)))
+        except WorkflowError:
+            # Release preflight passes over a corrupt record: it proves nothing either way.
+            if not skip_unreadable:
+                raise
     return sorted(records, key=lambda item: item[1].get("startedAt", 0))
 
 
