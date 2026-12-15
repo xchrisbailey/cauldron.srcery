@@ -273,8 +273,9 @@ def full_checks_exist(head: str) -> bool:
 
 
 def changed_paths(local: str, remote: str, remote_name: str | None = None) -> list[str]:
+    # --no-renames lists both sides of a move, so a file moved out of apple/ still counts as native.
     if set(remote) != {"0"}:
-        return git("diff", "--name-only", remote, local).splitlines()
+        return git("diff", "--no-renames", "--name-only", remote, local).splitlines()
     # A new destination ref has no advertised comparison commit. Only the push remote's own
     # tracking ref stands in for what it already has; another remote's main proves nothing about
     # this one. Without that ref, or with no common ancestor (orphan or shallow history), inspect
@@ -289,10 +290,10 @@ def changed_paths(local: str, remote: str, remote_name: str | None = None) -> li
                 ["git", "merge-base", local, tracking.stdout.strip()], text=True, capture_output=True,
             )
             if base.returncode == 0:
-                return git("diff", "--name-only", base.stdout.strip(), local).splitlines()
+                return git("diff", "--no-renames", "--name-only", base.stdout.strip(), local).splitlines()
             if base.returncode != 1:
                 raise WorkflowError(base.stderr.strip() or "git merge-base failed")
-    return git("log", "--format=", "--name-only", local).splitlines()
+    return git("log", "--no-renames", "--format=", "--name-only", local).splitlines()
 
 
 def pre_push(lines: list[str], remote_name: str | None = None) -> None:

@@ -368,6 +368,17 @@ class HookTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertTrue(self.ran("lint"))
 
+    def test_moving_a_native_file_out_of_apple_still_lints(self):
+        self.fake_make()
+        before = self.commit_native()
+        (self.root / "docs").mkdir(exist_ok=True)
+        self.git("mv", "apple/Cauldron/Feature.swift", "docs/Feature.swift")
+        self.git("commit", "-m", "move")
+        head = self.git("rev-parse", "HEAD")
+        result = self.command("pre-push", stdin=f"refs/heads/main {head} refs/heads/main {before}\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(self.ran("lint"))
+
     def test_cauldronkit_push_also_runs_its_tests(self):
         self.fake_make(test_kit="false")
         head = self.commit_native("apple/CauldronKit/Sources/CauldronKit/Feature.swift")
