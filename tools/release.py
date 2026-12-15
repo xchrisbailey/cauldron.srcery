@@ -25,12 +25,16 @@ VERSION_RE = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 SCHEMA_PHASES = {"initialized", "deployed", "production-current"}
 ENVIRONMENTS = {"Debug": "Development", "Release": "Production"}
 # Mirrors step 2 of Release preparation in docs/agents/workflow.md; keep the two in step.
-SCHEMA_STEPS = (
+INITIALIZE_STEPS = (
     "Initialize Development with the guarded scratch-store command (docs/native/data-model.md), "
-    "then record: python3 -B tools/release.py record-schema {version} --phase initialized --note '...'",
+    "then run: python3 -B tools/release.py record-schema {version} --phase initialized --note '...'",
+)
+PRODUCTION_STEPS = (
     "Open CloudKit Console and inspect Development -> Schema -> Deploy Schema Changes.",
-    "If it lists changes, deploy them and record --phase deployed; if nothing is pending, record "
-    "--phase production-current describing that inspection. Never record deployed unless a deployment happened.",
+    "If it lists changes, deploy them and run: python3 -B tools/release.py record-schema {version} "
+    "--phase deployed --note '...'. If nothing is pending, run: python3 -B tools/release.py record-schema "
+    "{version} --phase production-current --note '...' describing that inspection. "
+    "Never record deployed unless a deployment happened.",
 )
 
 
@@ -133,12 +137,6 @@ def schema_change(root: Path) -> tuple[bool, str | None, str]:
     return changed, previous, fingerprint
 
 
-def existing_state(root: Path) -> Path:
-    """The evidence folder's path, without creating it, so the read-only plan writes nothing."""
-    common = Path(support.git("rev-parse", "--git-common-dir", cwd=root))
-    return (common if common.is_absolute() else root / common).resolve() / "cauldron"
-
-
 def committed_text(root: Path, path: str) -> str:
     return support.git("show", f"HEAD:{path}", cwd=root)
 
@@ -209,8 +207,8 @@ def plan(requested_version: str | None = None) -> dict:
         raise support.WorkflowError(f"Cannot produce committed release plan: {error}") from error
 
 
-def plan_gate(root: Path, value: dict) -> tuple[list[str], bool]:
-    """Problems that would stop a release candidate before any build, and whether schema steps apply."""
+def plan_gate(root: Path, value: dict) -> tuple[list[str], tuple[str, ...]]:
+    """Problems that would stop a release candidate before any build, and the schema steps still needed."""
     version = value["requestedVersion"]
     problems = []
     if not value["versionsMatch"]:
@@ -222,14 +220,18 @@ def plan_gate(root: Path, value: dict) -> tuple[list[str], bool]:
         problems.append("A release candidate needs a clean checkout; commit or remove working changes")
     if version in support.git("tag", "--list", version, cwd=root).splitlines():
         problems.append(f"Tag already exists: {version}")
-    schema_missing = False
+    steps: tuple[str, ...] = ()
     if value["requiredEvidence"]:
-        try:
-            schema_attestations(existing_state(root) / "schemas", version, value["head"], model_fingerprint(root))
-        except support.WorkflowError as error:
-            problems.append(str(error))
-            schema_missing = True
-    return problems, schema_missing
+        # Read without creating the evidence folder: the gate, like plan, writes nothing.
+        initialized, production_phase, _ = schema_evidence(
+            support.state_directory(root, create=False) / "schemas", version, value["head"], model_fingerprint(root))
+        if initialized is None:
+            problems.append("Missing or stale initialized schema attestation")
+            steps = INITIALIZE_STEPS + PRODUCTION_STEPS
+        elif production_phase is None:
+            problems.append("Missing or stale deployed or production-current schema attestation")
+            steps = PRODUCTION_STEPS
+    return problems, steps
 
 
 def artifact_digest(app: Path) -> str:
@@ -396,7 +398,9 @@ def valid_schema_record(record: dict, phase: str, version: str, head: str,
             and record["createdAt"] <= time.time() and nonempty(record.get("id")))
 
 
-def schema_attestations(directory: Path, version: str, head: str, fingerprint: str) -> tuple[dict, str, dict]:
+def schema_evidence(directory: Path, version: str, head: str,
+                    fingerprint: str) -> tuple[dict | None, str | None, dict | None]:
+    """The valid initialized record, then the valid production phase and record; None where missing."""
     records = {}
     for phase in ("initialized", "deployed", "production-current"):
         path = directory / f"{phase}-{version}-{head}-{fingerprint}.json"
@@ -404,14 +408,12 @@ def schema_attestations(directory: Path, version: str, head: str, fingerprint: s
             records[phase] = support.read_json(path)
     initialized = records.get("initialized")
     if initialized is None or not valid_schema_record(initialized, "initialized", version, head, fingerprint):
-        raise support.WorkflowError("Missing or stale initialized schema attestation")
+        return None, None, None
     production_phase = next((phase for phase in ("deployed", "production-current")
                              if phase in records and valid_schema_record(
                                  records[phase], phase, version, head, fingerprint)
                              and records[phase]["createdAt"] >= initialized["createdAt"]), None)
-    if production_phase is None:
-        raise support.WorkflowError("Missing or stale deployed or production-current schema attestation")
-    return initialized, production_phase, records[production_phase]
+    return initialized, production_phase, records.get(production_phase) if production_phase else None
 
 
 def signature_digest(evidence: dict, root: Path) -> str:
@@ -422,7 +424,12 @@ def signature_digest(evidence: dict, root: Path) -> str:
 
 def proves_artifact(path: Path, record: dict, configuration: str, evidence: dict, signature: str,
                     snapshot: dict) -> bool:
-    """Whether one build record, and the run that wrote it, account for this inspected bundle."""
+    """Whether one build record, and the run that wrote it, account for this inspected bundle.
+
+    A malformed or unreadable record or run record proves nothing and is passed over rather than
+    raised, so an unrelated corrupt record can't block a release. Preflight still fails closed:
+    without one complete, matching record and run, the bundle has no provenance.
+    """
     if record.get("version") != 1 or record.get("configuration") != configuration:
         return False
     if (record.get("head") != snapshot["head"] or record.get("tree") != snapshot["tree"]
@@ -432,17 +439,27 @@ def proves_artifact(path: Path, record: dict, configuration: str, evidence: dict
     if (not isinstance(artifact, dict) or artifact.get("path") != evidence["path"]
             or artifact.get("digest") != evidence["digest"] or record.get("signatureDigest") != signature):
         return False
-    run_path = Path(record.get("runRecord", ""))
-    run_record = support.read_json(run_path) if run_path.is_file() else {}
+    run_path = record.get("runRecord")
+    if not nonempty(run_path) or not Path(run_path).is_file():
+        return False
+    try:
+        run_record = support.read_json(Path(run_path))
+    except support.WorkflowError:
+        return False
+    run_artifact = run_record.get("artifact")
+    if not all(isinstance(run_record.get(key), dict) for key in ("before", "after")):
+        return False
     return (run_record.get("kind") == "release-build"
             and run_record.get("configuration") == configuration
             and run_record.get("buildRecord") == record.get("id")
             and support.successful_for(run_record, snapshot["head"], scope="artifact")
-            and run_record.get("artifact", {}).get("path") == evidence["path"]
-            and run_record.get("artifact", {}).get("digest") == evidence["digest"])
+            and isinstance(run_artifact, dict)
+            and run_artifact.get("path") == evidence["path"]
+            and run_artifact.get("digest") == evidence["digest"])
 
 
 def build_records(root: Path) -> list[tuple[Path, dict]]:
+    """Every readable build record. An unreadable one is skipped in both modes (see proves_artifact)."""
     result = []
     for path in sorted((support.state_directory(root) / "builds").glob("*.json")):
         try:
@@ -504,8 +521,9 @@ def preflight(version: str, debug_path: Path | None = None, release_path: Path |
     if version in support.git("tag", "--list", version, cwd=root).splitlines():
         raise support.WorkflowError(f"Tag already exists: {version}")
     records = []
-    for path, record in support.run_records(root):
-        if support.full_checks_for(record, snapshot["head"], snapshot["tree"]):
+    for path, record in support.run_records(root, skip_unreadable=True):
+        if (all(isinstance(record.get(key, {}), dict) for key in ("before", "after"))
+                and support.full_checks_for(record, snapshot["head"], snapshot["tree"])):
             records.append((path, record))
     if not records:
         raise support.WorkflowError("Missing current reproducible full check evidence")
@@ -522,8 +540,12 @@ def preflight(version: str, debug_path: Path | None = None, release_path: Path |
     schema = {"changedSincePreviousRelease": changed, "previousRelease": previous,
               "fingerprint": fingerprint, "attestations": []}
     if changed:
-        initialized, production_phase, production = schema_attestations(
+        initialized, production_phase, production = schema_evidence(
             support.state_directory(root) / "schemas", version, snapshot["head"], fingerprint)
+        if initialized is None:
+            raise support.WorkflowError("Missing or stale initialized schema attestation")
+        if production is None:
+            raise support.WorkflowError("Missing or stale deployed or production-current schema attestation")
         schema["attestations"] = [initialized["id"], production["id"]]
         schema["productionEvidencePhase"] = production_phase
         schema["status"] = ("initialized and deployed attestations recorded" if production_phase == "deployed"
@@ -576,12 +598,12 @@ def main(argv: list[str] | None = None) -> int:
             value = plan(args.version)
             if args.gate:
                 print(json.dumps(value, indent=2, sort_keys=True))
-                problems, schema_missing = plan_gate(support.repository(), value)
+                problems, steps = plan_gate(support.repository(), value)
                 for problem in problems:
                     print(f"release: {problem}", file=sys.stderr)
-                if schema_missing:
-                    print("release: schema evidence is required for this release; first:", file=sys.stderr)
-                    for number, step in enumerate(SCHEMA_STEPS, 1):
+                if steps:
+                    print("release: schema evidence is required for this release; still to do:", file=sys.stderr)
+                    for number, step in enumerate(steps, 1):
                         print(f"  {number}. {step.format(version=args.version)}", file=sys.stderr)
                 return 1 if problems else 0
         elif args.command == "bump":

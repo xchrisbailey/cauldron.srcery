@@ -542,6 +542,116 @@ PLIST
         self.assertEqual(passed.returncode, 0, passed.stderr)
         self.assertEqual(self.run_cli("plan", "--gate", check=False).returncode, 2)
 
+    def debug_choice(self, *paths):
+        result = self.run_cli("preflight", "v1.2.3", *paths, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        artifact = next(item for item in json.loads(result.stdout)["artifacts"] if item["environment"] == "Development")
+        return artifact["buildRecord"], result.stderr
+
+    def test_auto_selection_needs_the_run_that_wrote_the_record(self):
+        self.add_full_check_record()
+        newest = self.newer_build("Debug")
+        run = Path(newest["runRecord"])
+        original = run.read_text()
+        for case in ("missing", "failed", "other-build"):
+            with self.subTest(case=case):
+                record = json.loads(original)
+                if case == "missing":
+                    run.unlink()
+                else:
+                    if case == "failed":
+                        record["status"] = "build-failed"
+                    else:
+                        record["buildRecord"] = self.debug_record["id"]
+                    run.write_text(json.dumps(record))
+                chosen, stderr = self.debug_choice()
+                self.assertEqual(chosen, self.debug_record["id"])
+                self.assertIn(f"skipped Debug build record {newest['record']}", stderr)
+                run.write_text(original)
+
+    def test_auto_selection_rejects_a_record_copied_under_a_new_id(self):
+        self.add_full_check_record()
+        source = json.loads(Path(self.debug_record["record"]).read_text())
+        for renamed in (True, False):
+            with self.subTest(id_renamed=renamed):
+                copy = dict(source, createdAt=source["createdAt"] + 50)
+                if renamed:
+                    copy["id"] = "f" * 32
+                copy_path = self.state / "builds" / f"debug-{'f' * 32}.json"
+                copy_path.write_text(json.dumps(copy))
+                chosen, stderr = self.debug_choice()
+                self.assertEqual(chosen, self.debug_record["id"])
+                self.assertIn(f"skipped Debug build record {copy_path}", stderr)
+                copy_path.unlink()
+
+    def test_malformed_records_are_skipped_in_both_modes(self):
+        self.add_full_check_record()
+        builds = self.state / "builds"
+        (builds / "debug-garbage.json").write_text("{not json")
+        (builds / "debug-list.json").write_text("[]")
+        newest = self.newer_build("Debug")
+        manifest = Path(newest["record"])
+        run = Path(newest["runRecord"])
+        manifest_text, run_text = manifest.read_text(), run.read_text()
+        for case in ("runRecord-number", "runRecord-list", "run-artifact-string", "run-before-list", "run-not-json"):
+            with self.subTest(case=case):
+                record, run_record = json.loads(manifest_text), json.loads(run_text)
+                if case.startswith("runRecord"):
+                    record["runRecord"] = 123 if case == "runRecord-number" else ["x"]
+                elif case == "run-artifact-string":
+                    run_record["artifact"] = "bundle"
+                elif case == "run-before-list":
+                    run_record["before"] = []
+                manifest.write_text(json.dumps(record))
+                run.write_text("{not json" if case == "run-not-json" else json.dumps(run_record))
+                chosen, stderr = self.debug_choice()
+                self.assertEqual(chosen, self.debug_record["id"])
+                self.assertIn(f"skipped Debug build record {manifest}", stderr)
+                self.assertEqual(self.debug_choice(*self.apps())[0], self.debug_record["id"])
+                explicit = self.run_cli("preflight", "v1.2.3", "--debug-app", newest["artifact"]["path"],
+                                        "--release-app", self.release, check=False)
+                self.assertEqual(explicit.returncode, 1, explicit.stderr)
+                self.assertIn("build provenance", explicit.stderr)
+                self.assertNotIn("Traceback", explicit.stderr)
+                manifest.write_text(manifest_text)
+                run.write_text(run_text)
+
+    def git_and_state_files(self):
+        git_dir = self.root / ".git"
+        return {path.relative_to(git_dir): path.read_bytes() for path in git_dir.rglob("*") if path.is_file()}
+
+    def test_plan_gate_writes_nothing_and_fails_on_tag_and_generated_version(self):
+        before = self.git_and_state_files()
+        self.assertEqual(self.run_cli("plan", "v1.2.3", "--gate", check=False).returncode, 0)
+        self.assertEqual(self.run_cli("plan", "v9.9.9", "--gate", check=False).returncode, 1)
+        self.assertEqual(self.git_and_state_files(), before)
+        self.git("tag", "v1.2.3")
+        tagged = self.run_cli("plan", "v1.2.3", "--gate", check=False)
+        self.assertEqual(tagged.returncode, 1)
+        self.assertIn("Tag already exists: v1.2.3", tagged.stderr)
+        self.git("tag", "-d", "v1.2.3")
+        (self.root / "apple/Cauldron.xcodeproj/project.pbxproj").write_text("MARKETING_VERSION = 1.2.4;\n")
+        self.commit()
+        mismatch = self.run_cli("plan", "v1.2.3", "--gate", check=False)
+        self.assertEqual(mismatch.returncode, 1)
+        self.assertIn("generated project versions differ", mismatch.stderr)
+
+    def test_plan_gate_prints_only_the_schema_steps_still_needed(self):
+        self.model.write_text('@Model final class Recipe { var title: String = "" }\n')
+        self.commit()
+        command = "python3 -B tools/release.py record-schema v1.2.3"
+        missing = self.run_cli("plan", "v1.2.3", "--gate", check=False)
+        self.assertIn(f"{command} --phase initialized", missing.stderr)
+        self.assertIn(f"{command} --phase production-current", missing.stderr)
+        self.run_cli("record-schema", "v1.2.3", "--phase", "initialized", "--note", "Initializer succeeded")
+        production = self.run_cli("plan", "v1.2.3", "--gate", check=False)
+        self.assertEqual(production.returncode, 1)
+        self.assertNotIn("--phase initialized", production.stderr)
+        self.assertNotIn("Missing or stale initialized", production.stderr)
+        self.assertIn("Deploy Schema Changes", production.stderr)
+        self.assertIn(f"{command} --phase deployed", production.stderr)
+        self.assertIn(f"{command} --phase production-current", production.stderr)
+
     def make(self, *args, env=None):
         environment = {key: value for key, value in (env or self.env).items()
                        if key not in {"MAKEFLAGS", "MFLAGS", "MAKELEVEL"}}
