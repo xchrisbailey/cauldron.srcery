@@ -35,7 +35,12 @@ struct RecipeEstimateControl: View {
             .foregroundStyle(Brand.Colors.dangerText)
         }
         Button(action: estimate) {
-          Text(verbatim: Copy.editor.divineMacros.text(wording))
+          Label {
+            Text(verbatim: Copy.editor.divineMacros.text(wording))
+          } icon: {
+            Image(systemName: "sparkles")
+              .foregroundStyle(Brand.Colors.textMuted)
+          }
         }
         .buttonStyle(RecipeActionButtonStyle(.secondary))
         // A button that fills its width would stretch across a wide window.

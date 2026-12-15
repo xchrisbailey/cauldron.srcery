@@ -2,8 +2,9 @@ import Bedrock
 import SwiftUI
 
 /// The look of a button inside a page's content: `primary` is the one filled in `primary`,
-/// `secondary` sits on a `bgSubtle` plate, and `quiet` is bare text for the actions that should
-/// stay reachable without competing. Floating buttons use the glass styles instead.
+/// `secondary` sits on a `bgSubtle` plate with a `borderStrong` outline, and `quiet` is bare
+/// text for the actions that should stay reachable without competing. Floating buttons use the
+/// glass styles instead.
 struct RecipeActionButtonStyle: ButtonStyle {
   enum Kind { case primary, secondary, quiet }
 
@@ -24,7 +25,11 @@ struct RecipeActionButtonStyle: ButtonStyle {
       // Plates share a row's width; quiet text keeps its own and wraps on to the next line.
       .frame(maxWidth: kind == .quiet ? nil : .infinity)
       .foregroundStyle(foreground)
-      .background(fill, in: .rect(cornerRadius: Radius.md))
+      .background {
+        RoundedRectangle(cornerRadius: Radius.md)
+          .fill(fill)
+          .stroke(border, lineWidth: 1)
+      }
       .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
       .contentShape(.rect(cornerRadius: Radius.md))
   }
@@ -41,6 +46,13 @@ struct RecipeActionButtonStyle: ButtonStyle {
     case .primary: Brand.Colors.primary
     case .secondary: Brand.Colors.bgSubtle
     case .quiet: Color.clear
+    }
+  }
+
+  private var border: Color {
+    switch kind {
+    case .secondary: Brand.Colors.borderStrong
+    case .primary, .quiet: .clear
     }
   }
 }
