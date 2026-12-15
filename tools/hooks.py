@@ -272,15 +272,31 @@ def full_checks_exist(head: str) -> bool:
     )
 
 
-def changed_paths(local: str, remote: str) -> list[str]:
+def changed_paths(local: str, remote: str, remote_name: str | None = None) -> list[str]:
+    # --no-renames lists both sides of a move, so a file moved out of apple/ still counts as native.
     if set(remote) != {"0"}:
-        return git("diff", "--name-only", remote, local).splitlines()
-    # A new destination ref has no advertised comparison commit. origin/main might belong to
-    # another remote, so conservatively inspect the introduced history rather than trusting it.
-    return git("log", "--format=", "--name-only", local).splitlines()
+        return git("diff", "--no-renames", "--name-only", remote, local).splitlines()
+    # A new destination ref has no advertised comparison commit. Only the push remote's own
+    # tracking ref stands in for what it already has; another remote's main proves nothing about
+    # this one. Without that ref, or with no common ancestor (orphan or shallow history), inspect
+    # the whole introduced history instead.
+    if remote_name and remote_name in git("remote").splitlines():
+        tracking = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", f"refs/remotes/{remote_name}/main^{{commit}}"],
+            text=True, capture_output=True,
+        )
+        if tracking.returncode == 0:
+            base = subprocess.run(
+                ["git", "merge-base", local, tracking.stdout.strip()], text=True, capture_output=True,
+            )
+            if base.returncode == 0:
+                return git("diff", "--no-renames", "--name-only", base.stdout.strip(), local).splitlines()
+            if base.returncode != 1:
+                raise WorkflowError(base.stderr.strip() or "git merge-base failed")
+    return git("log", "--no-renames", "--format=", "--name-only", local).splitlines()
 
 
-def pre_push(lines: list[str]) -> None:
+def pre_push(lines: list[str], remote_name: str | None = None) -> None:
     root = repository()
     updates = []
     for line in lines:
@@ -291,7 +307,11 @@ def pre_push(lines: list[str]) -> None:
         if set(local_object) == {"0"}:
             continue
         commit = git("rev-parse", f"{local_object}^{{commit}}")
-        updates.append((remote_ref, commit, changed_paths(commit, remote_object)))
+        # A release tag's preflight already required the full suite at this exact commit, so its
+        # history is not re-checked; other refs in the same push still are.
+        release = remote_ref.startswith("refs/tags/v")
+        paths = [] if release else changed_paths(commit, remote_object, remote_name)
+        updates.append((remote_ref, commit, paths))
     if not updates:
         return
     current = snapshot(root)
@@ -369,7 +389,9 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("install")
     sub.add_parser("pre-commit")
-    sub.add_parser("pre-push")
+    push = sub.add_parser("pre-push")
+    push.add_argument("remote", nargs="?")
+    push.add_argument("url", nargs="?")
     lint = sub.add_parser("lint-native")
     lint.add_argument("--policy", choices=("all", "store", "buttons", "colors", "copy", "project"), default="all")
     args = parser.parse_args()
@@ -379,7 +401,7 @@ def main() -> int:
         elif args.command == "pre-commit":
             pre_commit()
         elif args.command == "pre-push":
-            pre_push(sys.stdin.read().splitlines())
+            pre_push(sys.stdin.read().splitlines(), args.remote)
         else:
             lint_native(args.policy)
         return 0
