@@ -48,8 +48,9 @@ Run `make -C apple setup-hooks` in the owning checkout. Installation is reposito
 
 - Pre-commit checks **staged** Swift formatting/store/button policies, JSON/property-list parsing and Python syntax. It never formats, stages or stashes. Partially staged working copies do not substitute for staged content.
 - Swift-aware [copy lint](copy-lint.md) checks visible literal/interpolated view titles in both staged and full-source checks. Keep exceptions attached to the specific call with a reason.
-- Pre-push requires a clean checked-out revision for native/tooling/release changes. Native changes run `make lint`, plus `make test-kit` when CauldronKit changed; the full suite is CI's job. Tooling changes run tooling tests. Other revisions must be validated from their own clean checkout. A release tag additionally requires that exact commit/version's successful preflight.
-- For a new destination ref, no destination comparison commit is advertised, so the gate conservatively checks introduced history instead of trusting another remote's main branch. Workers return local commits; the lead pushes native branches after review.
+- Pre-push requires a clean checked-out revision for native/tooling/release changes. Native changes run `make lint`, plus `make test-kit` when CauldronKit changed; the full suite is CI's job. Tooling changes run tooling tests. Other revisions must be validated from their own clean checkout.
+- A release tag (`v*`) needs the tagged commit to be the clean checked-out HEAD and that commit/version's successful preflight, which already required the full suite. So a tag-only push runs no lint or tests; a branch pushed alongside it is still checked.
+- For a new destination ref, no destination comparison commit is advertised. The hook compares from the merge base with the push remote's own `refs/remotes/<remote>/main`, never another remote's. Without a remote name or that tracking ref, or with no common ancestor (orphan branch, shallow clone), it checks the whole introduced history. Workers return local commits; the lead pushes native branches after review.
 - As with any local Git hook, deliberate `--no-verify` bypasses it; these are local guardrails, not a remote security boundary. The server-side gate is CI: a ruleset on `main` requires its checks before a merge (`.github/workflows/ci.yml`).
 
 ## Release preparation

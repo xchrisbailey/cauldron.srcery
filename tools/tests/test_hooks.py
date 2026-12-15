@@ -388,14 +388,102 @@ class HookTests(unittest.TestCase):
         self.assertTrue(self.ran("lint"))
         self.assertEqual(self.git("rev-parse", "HEAD"), head)
 
+    def commit_docs(self):
+        (self.root / "README").write_text("later documentation\n")
+        self.git("add", "README")
+        self.git("commit", "-m", "documentation tip")
+        return self.git("rev-parse", "HEAD")
+
+    def push(self, update, *remote):
+        (self.root / ".git/ran-lint").unlink(missing_ok=True)
+        # Git passes the remote name and its URL; a URL alone is the push remote when no name exists.
+        return self.command("pre-push", *remote, *(f"file:///{name}" for name in remote), stdin=update)
+
     def test_new_destination_ref_does_not_trust_unrelated_origin_main(self):
         self.fake_make(lint="false")
-        head = self.commit_native()
-        self.git("update-ref", "refs/remotes/origin/main", head)
-        result = self.command("pre-push", stdin=f"HEAD {head} refs/heads/new-on-another-remote {'0' * 40}\n")
+        native = self.commit_native()
+        tip = self.commit_docs()
+        self.git("remote", "add", "origin", "file:///origin")
+        self.git("remote", "add", "fork", "file:///fork")
+        self.git("update-ref", "refs/remotes/origin/main", native)
+        self.git("update-ref", "refs/remotes/fork/main", self.base)
+        update = f"HEAD {tip} refs/heads/new {'0' * 40}\n"
+        result = self.push(update, "fork")
         self.assertNotEqual(result.returncode, 0)
         self.assertTrue(self.ran("lint"))
-        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+        # The push remote's own main already holds the native change, so only README is new.
+        result = self.push(update, "origin")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.ran("lint"))
+        # An existing ref still compares to the object the remote advertised, not to its main.
+        result = self.push(f"HEAD {tip} refs/heads/old {self.base}\n", "origin")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(self.ran("lint"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), tip)
+
+    def test_new_destination_ref_falls_back_to_whole_history(self):
+        self.fake_make(lint="false")
+        self.commit_native()
+        tip = self.commit_docs()
+        self.git("remote", "add", "origin", "file:///origin")
+        self.git("remote", "add", "fork", "file:///fork")
+        self.git("update-ref", "refs/remotes/origin/main", tip)
+        update = f"HEAD {tip} refs/heads/new {'0' * 40}\n"
+        lone = self.git("commit-tree", f"{tip}^{{tree}}", "-m", "unrelated history")
+        for name, remote, prepare in (
+            ("no remote name", (), lambda: None),
+            ("no tracking ref", ("fork",), lambda: None),
+            ("no common ancestor", ("fork",), lambda: self.git("update-ref", "refs/remotes/fork/main", lone)),
+        ):
+            with self.subTest(name):
+                prepare()
+                result = self.push(update, *remote)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertTrue(self.ran("lint"))
+
+    def preflight(self, label, commit):
+        # Stand-ins for the evidence tools/checks.py ready and tools/release.py preflight leave.
+        state = self.root / ".git/cauldron"
+        tree = self.git("rev-parse", f"{commit}^{{tree}}")
+        revision = {"head": commit, "tree": tree, "dirty": False, "worktree": str(self.root.resolve())}
+        run = state / "runs/full/result.json"
+        run.parent.mkdir(parents=True, exist_ok=True)
+        run.write_text(json.dumps({
+            "version": 1, "kind": "checks", "status": "passed", "reproducible": True, "scope": "full",
+            "before": revision, "after": revision, "lint": True, "tooling": True,
+            "counts": {"package": 1, "macos": 1, "ios": 1},
+        }))
+        release = state / f"releases/{label}.json"
+        release.parent.mkdir(parents=True, exist_ok=True)
+        release.write_text(json.dumps({
+            "version": 1, "status": "passed", "head": commit, "tree": tree,
+            "label": label, "artifacts": ["checked"],
+        }))
+
+    def test_release_tag_trusts_preflight_but_not_a_dirty_checkout(self):
+        self.fake_make(lint="false", test_kit="false")
+        self.commit_native("apple/CauldronKit/Sources/CauldronKit/Feature.swift")
+        path = self.root / "tools/tests/test_new_failure.py"
+        path.parent.mkdir(parents=True)
+        path.write_text("import unittest\nclass NewTests(unittest.TestCase):\n def test_new(self):\n  self.fail('tooling ran')\n")
+        self.git("add", "tools")
+        self.git("commit", "-m", "tooling")
+        head = self.git("rev-parse", "HEAD")
+        self.preflight("v0.0.1", head)
+        tag = f"HEAD {head} refs/tags/v0.0.1 {'0' * 40}\n"
+        result = self.push(tag, "origin")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.ran("lint"))
+        self.assertFalse(self.ran("test-kit"))
+        # A branch in the same push is still checked for its own paths.
+        result = self.push(tag + f"HEAD {head} refs/heads/new {'0' * 40}\n", "origin")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(self.ran("lint"))
+        (self.root / "README").write_text("uncommitted user work\n")
+        result = self.push(tag, "origin")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("clean checked-out revision", result.stderr)
+        self.assertEqual((self.root / "README").read_text(), "uncommitted user work\n")
 
 if __name__ == "__main__":
     unittest.main()
