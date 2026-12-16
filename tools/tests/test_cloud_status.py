@@ -22,8 +22,10 @@ class CloudStatusTests(unittest.TestCase):
     def run_fixture(self, *, run_id="R1", is_pr=False, source=None, destination=None, progress="COMPLETE", completion="SUCCEEDED"):
         return {"id": run_id, "type": "ciBuildRuns", "attributes": {
                "isPullRequestBuild": is_pr,
-               "sourceCommit": {"commitSha": source or "b" * 40, "message": "source"},
-               "destinationCommit": {"commitSha": destination or self.commit, "message": "destination"},
+               # As App Store Connect returns them: the built commit is sourceCommit for every build,
+               # and destinationCommit is null except for a pull request's target branch.
+               "sourceCommit": {"commitSha": source or self.commit, "message": "source"},
+               "destinationCommit": {"commitSha": destination, "message": "destination"} if destination else None,
                "executionProgress": progress, "completionStatus": completion}}
 
     @staticmethod
@@ -31,7 +33,7 @@ class CloudStatusTests(unittest.TestCase):
         return {"data": {"id": "P1", "type": "preReleaseVersions",
                          "attributes": {"version": version, "platform": platform}}}
 
-    def test_build_run_uses_destination_commit_and_prerelease_version_and_platform(self):
+    def test_build_run_uses_source_commit_and_prerelease_version_and_platform(self):
         run = self.run_fixture()
         build = {"id": "B1", "type": "builds", "attributes": {
             "version": "42", "processingState": "VALID"}}
@@ -41,8 +43,8 @@ class CloudStatusTests(unittest.TestCase):
              patch.object(cloud, "get_json", return_value=self.prerelease()):
             result = cloud.status(self.commit, version="1.2.3", build_run_id="R1")
         self.assertEqual(result["verifiedCommit"], self.commit)
-        self.assertEqual(result["commitField"], "attributes.destinationCommit.commitSha")
-        self.assertEqual(result["commitType"], "branch-or-tag-destination")
+        self.assertEqual(result["commitField"], "attributes.sourceCommit.commitSha")
+        self.assertEqual(result["commitType"], "branch-or-tag")
         self.assertEqual(result["versionStatus"], "matched")
         self.assertEqual(result["builds"][0]["platform"], "IOS")
         self.assertEqual(result["builds"][0]["marketingVersion"], "1.2.3")
@@ -50,7 +52,7 @@ class CloudStatusTests(unittest.TestCase):
 
     def test_64_character_commit_sha_matches_api_metadata(self):
         sha = "d" * 64
-        run = self.run_fixture(destination=sha)
+        run = self.run_fixture(source=sha)
         with patch.object(cloud, "token", return_value="safe"), \
              patch.object(cloud, "resource", return_value=run), patch.object(cloud, "pages", return_value=[]):
             result = cloud.status(sha, build_run_id="R1")
@@ -69,6 +71,17 @@ class CloudStatusTests(unittest.TestCase):
         self.assertEqual(result["verifiedCommit"], self.commit)
         self.assertEqual(result["commitField"], "attributes.sourceCommit.commitSha")
         self.assertEqual(result["commitType"], "pull-request-source")
+
+    def test_workflow_finds_a_tag_build_whose_destination_commit_is_null(self):
+        # The v0.7.3 lookup failed on exactly this shape: tag builds with destinationCommit null.
+        older = self.run_fixture(run_id="R0", source="e" * 40)
+        tagged = self.run_fixture(run_id="R1")
+        with patch.object(cloud, "token", return_value="safe"), \
+             patch.object(cloud, "pages", side_effect=[[older, tagged], []]):
+            result = cloud.status(self.commit, workflow_id="WF")
+        self.assertEqual(result["verifiedCommit"], self.commit)
+        self.assertEqual(result["buildRun"]["id"], "R1")
+        self.assertEqual(result["commitType"], "branch-or-tag")
 
     def test_requested_version_mismatch_is_reported(self):
         build = {"id": "B1", "attributes": {"version": "42"}}
@@ -143,7 +156,7 @@ class CloudStatusTests(unittest.TestCase):
         self.assertEqual(result["versionStatus"], "unknown")
 
     def test_build_run_rejects_commit_mismatch_and_missing_documented_shape(self):
-        with patch.object(cloud, "token", return_value="safe"), patch.object(cloud, "resource", return_value=self.run_fixture(destination="d" * 40)):
+        with patch.object(cloud, "token", return_value="safe"), patch.object(cloud, "resource", return_value=self.run_fixture(source="d" * 40)):
             with self.assertRaisesRegex(cloud.StatusError, "different commit"):
                 cloud.status(self.commit, build_run_id="R1")
         malformed = {"id": "R1", "attributes": {"sourceCommit": {"commitSha": self.commit}}}
@@ -179,8 +192,9 @@ class CloudStatusTests(unittest.TestCase):
         with patch.object(cloud, "get_json", side_effect=[first, second]):
             result = cloud.pages(f"{cloud.BASE}/ciBuildRuns?page=1", "safe")
         self.assertEqual([item["id"] for item in result], ["B1", "B2"])
+
     def test_workflow_listing_never_selects_another_commit(self):
-        wrong = self.run_fixture(destination="b" * 40)
+        wrong = self.run_fixture(source="b" * 40)
         with patch.object(cloud, "token", return_value="safe"), \
              patch.object(cloud, "pages", return_value=[wrong]):
             result = cloud.status(self.commit, workflow_id="WF", version="1.2.3")
@@ -250,7 +264,7 @@ class KeychainStatusTests(unittest.TestCase):
             seen["env"] = env
             return "safe"
 
-        run = CloudStatusTests().run_fixture(destination=self.tag_sha)
+        run = CloudStatusTests().run_fixture(source=self.tag_sha)
         stdout, stderr = io.StringIO(), io.StringIO()
         environ = {"ASC_TOKEN": "stale-token", "HOME": "/home/test"} if environ is None else environ
         with patch.dict("os.environ", environ, clear=True), \

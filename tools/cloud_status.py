@@ -148,7 +148,9 @@ def exact_run_commit(run: dict) -> tuple[str, str, dict]:
     attrs = run.get("attributes")
     if not isinstance(attrs, dict) or type(attrs.get("isPullRequestBuild")) is not bool:
         raise StatusError("Build run is missing Apple's documented isPullRequestBuild boolean.")
-    field = "sourceCommit" if attrs["isPullRequestBuild"] else "destinationCommit"
+    # sourceCommit is the commit Xcode Cloud built, for tag, branch and pull-request builds alike;
+    # destinationCommit is null except as a pull request's target branch.
+    field = "sourceCommit"
     metadata = attrs.get(field)
     if not isinstance(metadata, dict):
         raise StatusError(f"Build run is missing Apple's {field} commit metadata object.")
@@ -222,7 +224,7 @@ def status(commit: str, version: str | None = None, tag: str | None = None,
     return {"status": attrs.get("completionStatus") or attrs.get("executionProgress") or "unknown",
             "requestedCommit": commit, "verifiedCommit": verified_commit,
             "commitField": f"attributes.{commit_field}.commitSha",
-            "commitType": "pull-request-source" if attrs["isPullRequestBuild"] else "branch-or-tag-destination",
+            "commitType": "pull-request-source" if attrs["isPullRequestBuild"] else "branch-or-tag",
             "version": version, "versionStatus": version_status,
             "tag": tag, "buildRun": {"id": run_id, "url": f"https://appstoreconnect.apple.com/ci/builds/{urllib.parse.quote(str(run_id), safe='')}",
                                       "progress": attrs.get("executionProgress"),
