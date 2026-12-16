@@ -124,39 +124,73 @@ struct DurationTests {
 
 @Suite("Pathological text")
 struct PathologicalTextTests {
-  private func check(_ label: String, _ text: String, limit: Double = 5) async {
-    let took = await seconds {
+  private func check(_ label: String, _ text: String, limit: Double = 5) {
+    let took = seconds {
       for kind in [ExtractKind.text, .caption, .page] { _ = Distill.planText(text, kind: kind) }
     }
     #expect(took < limit, "\(label) took \(took)s")
   }
 
-  @Test func decorationRunsThatDontReachTheEnd() async {
-    await check("dashes", String(repeating: "- ", count: 24_000) + "x")
-    await check("spaces", "Ingredients\n" + String(repeating: " ", count: 40_000) + "x")
-    await check("stars", String(repeating: "*", count: 45_000) + "x")
-    await check("emoji", String(repeating: "✨", count: 20_000) + "x")
+  @Test func decorationRunsThatDontReachTheEnd() {
+    check("dashes", String(repeating: "- ", count: 24_000) + "x")
+    check("spaces", "Ingredients\n" + String(repeating: " ", count: 40_000) + "x")
+    check("stars", String(repeating: "*", count: 45_000) + "x")
+    check("emoji", String(repeating: "✨", count: 20_000) + "x")
   }
 
-  @Test func separatorsAndUnitsInOneLine() async {
-    await check("pipes", "Serves " + String(repeating: "| ", count: 20_000) + "x")
-    await check("commas", "Prep " + String(repeating: ",", count: 40_000) + "x")
-    await check("spaces", "Prep: 5 min" + String(repeating: " ", count: 40_000) + "x")
+  @Test func separatorsAndUnitsInOneLine() {
+    check("pipes", "Serves " + String(repeating: "| ", count: 20_000) + "x")
+    check("commas", "Prep " + String(repeating: ",", count: 40_000) + "x")
+    check("spaces", "Prep: 5 min" + String(repeating: " ", count: 40_000) + "x")
   }
 
+  /// The ingredient and step counts of what each kind of text reads as, clear or rough.
+  private static func counts(_ text: String) -> [[Int]] {
+    [ExtractKind.text, .caption, .page].map { kind in
+      let recipe: ExtractedRecipe? =
+        switch Distill.planText(text, kind: kind) {
+        case .clear(let recipe): recipe
+        case .needsModel(_, let rough): rough
+        }
+      return recipe.map { [$0.ingredients.count, $0.steps.count] } ?? []
+    }
+  }
+
+  // A growth guard, not a budget (#368): the old 5 s limit was 7× or more what these took, so it
+  // only ever caught a reader that grows faster than its text. Each check expects what it read,
+  // so a reader that gives up early fails instead of passing as quick.
   @Test func manyLinesOfEveryKind() async {
-    await check(
-      "blank lines", "Ingredients\n" + String(repeating: "\n", count: 40_000) + "Method\nx")
-    await check(
-      "steps", "Ingredients\n1 egg\nMethod\n1. a\n" + String(repeating: "b\n", count: 20_000))
-    await check(
-      "numbered",
-      "Ingredients\n1 egg\nMethod\n" + (1...9000).map { "\($0 % 90). step" }.joined(separator: "\n")
-    )
-    await check(
-      "ingredients", "Ingredients\n" + String(repeating: "1 egg\n", count: 3000) + "Method\nx")
-    await check("loose", String(repeating: "2 eggs\n\n", count: 6000) + "stir")
-    await check("colons", String(repeating: "a: ", count: 16_000))
+    func reads(_ ingredients: Int, _ steps: Int) -> [[Int]] {
+      Array(repeating: [ingredients, steps], count: 3)
+    }
+    // An ingredient and a step around the blank lines, so there is a reading to check.
+    await expectLinear("blank lines", from: 1_000) {
+      let text = "Ingredients\n1 egg" + String(repeating: "\n", count: $0) + "Method\nCook it."
+      #expect(Self.counts(text) == reads(1, 1))
+    }
+    await expectLinear("steps", from: 1_000) {
+      let text = "Ingredients\n1 egg\nMethod\n1. a\n" + String(repeating: "b\n", count: $0)
+      #expect(Self.counts(text) == reads(1, $0 + 1))
+    }
+    await expectLinear("numbered", from: 500) {
+      let text =
+        "Ingredients\n1 egg\nMethod\n"
+        + (1...$0).map { "\($0 % 90). step" }.joined(separator: "\n")
+      #expect(Self.counts(text) == reads(1, $0))
+    }
+    // With one short line under it, "Method" reads as a step, not a heading: two steps.
+    await expectLinear("ingredients", from: 200) {
+      let text = "Ingredients\n" + String(repeating: "1 egg\n", count: $0) + "Method\nx"
+      #expect(Self.counts(text) == reads($0, 2))
+    }
+    await expectLinear("loose", from: 250) {
+      #expect(Self.counts(String(repeating: "2 eggs\n\n", count: $0) + "stir") == reads($0, 1))
+    }
+    // A recipe after the line, so the check can see the line was read past.
+    await expectLinear("colons", from: 1_000) {
+      let text = String(repeating: "a: ", count: $0) + "\n\n2 eggs\n1 cup milk\n\nstir"
+      #expect(Self.counts(text) == reads(2, 1))
+    }
   }
 
   @Test func anInstagramDescriptionOfWhiteSpaceAndNumbers() {
@@ -183,24 +217,51 @@ struct PathologicalTextTests {
 struct MicrodataScanTests {
   private func page(nesting: Int, prop: String, tag: String = "div") -> String {
     "<html><body><div itemscope itemtype=\"https://schema.org/Recipe\">"
-      + (0..<nesting).map { _ in "<\(tag) itemprop=\"\(prop)\">" }.joined() + "x"
+      + (0..<nesting).map { _ in "<\(tag) itemprop=\"\(prop)\">" }.joined() + "4"
       + (0..<nesting).map { _ in "</\(tag)>" }.joined() + "</div></body></html>"
   }
 
-  /// The reading of the item, not the HTML parse before it (SwiftSoup takes about 10 µs per
-  /// element, linear, and is not under this code's control).
-  @Test(arguments: [5_000, 50_000])
-  func nestedPropertiesAreReadInOnePass(nesting: Int) {
-    for prop in [
-      "name", "recipeIngredient", "recipeInstructions", "author", "image", "recipeYield",
-    ] {
-      let document = HTMLDocument(page(nesting: nesting, prop: prop))
-      let took = seconds {
-        _ = SchemaOrg.microdataRecipe(document, base: "https://cook.example/x")
-      }
-      // 1 s alone; the margin is for the rest of the suite running beside it. The quadratic
-      // version took 10 s at 4,000.
-      #expect(took < 2.5, "\(nesting) nested \(prop) took \(took)s")
+  /// Whether `recipe` holds what a page of nested `prop` says: the innermost "4". A list
+  /// property is read only as far as the work budget allows, so fewer than the draft's limit of
+  /// them come back, however deep the nesting: a time check can't see that budget go.
+  private static func readsTheNesting(_ recipe: ExtractedRecipe?, _ prop: String) -> Bool {
+    guard let recipe else { return false }
+    return switch prop {
+    case "name": recipe.title == "4"
+    case "recipeIngredient":
+      (1..<RecipeLimits.ingredients).contains(recipe.ingredients.count)
+        && recipe.ingredients.allSatisfy { $0.line == "4" }
+    case "recipeInstructions":
+      (1..<RecipeLimits.steps).contains(recipe.steps.count)
+        && recipe.steps.allSatisfy { $0.text == "4" }
+    case "author": recipe.author == "4"
+    case "recipeYield": recipe.servings == 4
+    // An image is read from its element's link, and these elements have none.
+    default: recipe.imageUrl == nil
+    }
+  }
+
+  // A growth guard, not a budget (#368): the pass must stay linear in the nesting, and the work
+  // budget caps the reading below it. The reading of the item is timed, not the HTML parse
+  // before it (SwiftSoup takes about 10 µs per element, linear, and is not under this code's
+  // control).
+  @Test(arguments: [
+    "name", "recipeIngredient", "recipeInstructions", "author", "image", "recipeYield",
+  ])
+  func nestedPropertiesAreReadInOnePass(prop: String) async throws {
+    // The lists' reading runs to the work budget at any nesting, a fixed 0.05–0.15 s that hid a
+    // quadratic pass at 500 (15× growth) and left it close to the line at 1,000 (28×).
+    let small = ["recipeIngredient", "recipeInstructions"].contains(prop) ? 1_500 : 500
+    var documents: [Int: HTMLDocument] = [:]
+    for nesting in [small, small * 8] {
+      documents[nesting] = HTMLDocument(page(nesting: nesting, prop: prop))
+    }
+    try await expectLinear("microdata \(prop)", from: small) { nesting in
+      let document = try #require(documents[nesting])
+      let recipe = SchemaOrg.microdataRecipe(document, base: "https://cook.example/x")
+      let read = Self.readsTheNesting(recipe, prop)
+      let (ingredients, steps) = (recipe?.ingredients.count ?? 0, recipe?.steps.count ?? 0)
+      #expect(read, "\(nesting) nested \(prop): \(ingredients) ingredients, \(steps) steps")
     }
   }
 
