@@ -260,7 +260,8 @@ def xcode_run(
         # shield(2001), so build first and read the lock again just before the tests launch.
         code, output = run_command(command + ["build-for-testing"], cwd=root / "apple", log=log)
         if code:
-            raise CheckFailure("build-failed", f"build failed (exit {code})")
+            # Compile errors read as build-failed; a bad destination or package resolution keeps its own class.
+            raise classify_failure(output, code)
         require_unlocked_screen(screen_lock, log, warn=state != "unknown")
         action = "test-without-building"
     else:
