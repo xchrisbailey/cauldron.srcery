@@ -43,7 +43,8 @@ class ChecksCLITests(unittest.TestCase):
             f"if [ \"$state\" = fail ]; then exit 1; fi\ncat \"{fixtures}/ioreg-$state.plist\"\n",
         )
         self.install("make", "if [ -n \"${CALLS:-}\" ]; then echo make >> \"$CALLS\"; fi\nexit 0\n")
-        self.install("xcodebuild", "echo 'SwiftCompile normal arm64 source.swift'\nif [ \"${STALE:-0}\" = 1 ]; then echo changed >> ../tracked.txt; fi\nwhile [ $# -gt 0 ]; do if [ \"$1\" = -resultBundlePath ]; then shift; mkdir -p \"$1\"; fi; shift; done\nif [ \"${XCODE_EXIT:-0}\" != 0 ]; then if [ \"${XCODE_ASSERTION:-0}\" = 1 ]; then echo \"Test Case 'Suite.testExample' failed\"; else echo 'error: emit-module command failed'; fi; exit \"$XCODE_EXIT\"; fi\n")
+        # macOS runs build first; the build step can lock the screen or fail before any test runs.
+        self.install("xcodebuild", "case \" $* \" in *' build-for-testing '*) echo 'SwiftCompile normal arm64 source.swift'; if [ -n \"${LOCK_DURING_BUILD:-}\" ]; then echo locked > \"$SCREEN_STATE\"; fi; if [ \"${BUILD_EXIT:-0}\" != 0 ]; then echo 'error: emit-module command failed'; echo '** TEST BUILD FAILED **'; exit \"$BUILD_EXIT\"; fi; exit 0 ;; esac\necho 'SwiftCompile normal arm64 source.swift'\nif [ \"${STALE:-0}\" = 1 ]; then echo changed >> ../tracked.txt; fi\nwhile [ $# -gt 0 ]; do if [ \"$1\" = -resultBundlePath ]; then shift; mkdir -p \"$1\"; fi; shift; done\nif [ \"${XCODE_EXIT:-0}\" != 0 ]; then if [ \"${XCODE_ASSERTION:-0}\" = 1 ]; then echo \"Test Case 'Suite.testExample' failed\"; else echo 'error: emit-module command failed'; fi; exit \"$XCODE_EXIT\"; fi\n")
         self.install(
             "xcrun",
             "case \"$*\" in *'test-results tests'*) case \"$*\" in *macos-*) tree=\"${MAC_TREE:-}\" ;; *ios-*) tree=\"${IOS_TREE:-}\" ;; esac; if [ -n \"$tree\" ]; then printf '%s\\n' \"$tree\"; else cat tools/tests/fixtures/checks/target-tests.json; fi ;; *) if [ -n \"${SUMMARY:-}\" ]; then printf '%s\\n' \"$SUMMARY\"; else cat tools/tests/fixtures/checks/summary.json; fi ;; esac\n",
@@ -208,7 +209,7 @@ class ChecksCLITests(unittest.TestCase):
         self.assertEqual(record["xcresult"]["failedTests"], 1)
 
     def test_bootstrap_failure_with_empty_bundle_is_not_a_zero_test_success(self) -> None:
-        self.install("xcodebuild", "while [ $# -gt 0 ]; do if [ \"$1\" = -resultBundlePath ]; then shift; mkdir -p \"$1\"; fi; shift; done\necho 'SwiftCompile normal arm64 source.swift'\necho 'Early unexpected exit while bootstrapping tests'\nexit 65\n")
+        self.install("xcodebuild", "case \" $* \" in *' build-for-testing '*) exit 0 ;; esac\nwhile [ $# -gt 0 ]; do if [ \"$1\" = -resultBundlePath ]; then shift; mkdir -p \"$1\"; fi; shift; done\necho 'SwiftCompile normal arm64 source.swift'\necho 'Early unexpected exit while bootstrapping tests'\nexit 65\n")
         self.git("add", "fake-bin/xcodebuild")
         self.git("commit", "-qm", "bootstrap failure fixture")
         result = self.invoke(
@@ -499,6 +500,50 @@ class ChecksCLITests(unittest.TestCase):
             cwd=self.root, capture_output=True, text=True,
         )
         self.assertEqual(hook_check.returncode, 0, hook_check.stderr)
+
+    def test_macos_builds_then_tests_the_same_selection_and_ios_still_tests_in_one_step(self) -> None:
+        mac = self.invoke("focused", "--platform", "macos", "--test", "CauldronTests/Suite")
+        self.assertEqual(mac.returncode, 0, mac.stderr + mac.stdout)
+        record = self.records()[-1]
+        self.assertEqual((record["status"], record["testCount"]), ("passed", 2))
+        build, test = [line for line in Path(record["log"]).read_text().splitlines() if line.startswith("$ xcodebuild")]
+        selection = '-destination platform=macOS -only-testing:CauldronTests/Suite'
+        self.assertTrue(build.endswith(selection + " build-for-testing"), build)
+        self.assertIn(selection + " -resultBundlePath ", test)
+        self.assertTrue(test.endswith(" test-without-building"), test)
+
+        ios = self.invoke("focused", "--platform", "ios", "--test", "CauldronTests/Suite")
+        self.assertEqual(ios.returncode, 0, ios.stderr + ios.stdout)
+        commands = [line for line in Path(self.records()[-1]["log"]).read_text().splitlines() if line.startswith("$ xcodebuild")]
+        self.assertEqual(len(commands), 1)
+        self.assertTrue(commands[0].endswith(" test"), commands[0])
+
+    def test_a_lock_during_the_macos_build_stops_before_the_tests_start(self) -> None:
+        for command in (("focused", "--platform", "macos", "--test", "CauldronTests/Suite"), ("ready",)):
+            with self.subTest(command=command[0]):
+                result = self.invoke(*command, SCREEN_STATE=self.set_screen("unlocked"), LOCK_DURING_BUILD="1")
+                self.assertEqual(result.returncode, 1, result.stdout)
+                record = self.records()[-1]
+                self.assertEqual(record["status"], "screen-locked")
+                log = Path(record["log"]).read_text()
+                self.assertIn("build-for-testing", log)
+                self.assertNotIn("test-without-building", log)
+                self.assertIn('-destination "platform=macOS" build-for-testing', result.stderr)
+                self.assertIn("App tests (mac)", result.stderr)
+
+    def test_a_failed_macos_build_is_build_failed_and_runs_no_tests(self) -> None:
+        result = self.invoke("focused", "--platform", "macos", "--test", "CauldronTests/Suite", BUILD_EXIT="65")
+        self.assertEqual(result.returncode, 1)
+        record = self.records()[-1]
+        self.assertEqual(record["status"], "build-failed")
+        self.assertNotIn("testCount", record)
+        self.assertNotIn("test-without-building", Path(record["log"]).read_text())
+
+    def test_make_test_mac_checks_the_lock_before_and_after_building(self) -> None:
+        dry_run = subprocess.run(["make", "-n", "-C", str(SOURCE.parent / "apple"), "test-mac"],
+                                 capture_output=True, text=True, check=True)
+        steps = [line.split()[-1] for line in dry_run.stdout.splitlines() if line.strip()]
+        self.assertEqual(steps, ["screen-lock", "build-for-testing", "screen-lock", "test-without-building"])
 
     def test_screen_lock_subcommand_guards_make_test_mac_without_a_record(self) -> None:
         locked = self.invoke("screen-lock", SCREEN_STATE=self.set_screen("locked"))

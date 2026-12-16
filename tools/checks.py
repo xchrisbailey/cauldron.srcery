@@ -78,23 +78,26 @@ def read_screen_lock() -> str:
     return screen_lock_state(result.stdout, os.getuid())
 
 
-def require_unlocked_screen(read: Callable[[], str], log: Path | None = None) -> None:
+def require_unlocked_screen(read: Callable[[], str], log: Path | None = None, *, warn: bool = True) -> str:
     """Fail before a macOS host-app test starts on a locked screen, where it would hang."""
     state = read()
     if state == "unlocked":
-        return
+        return state
     if state == "locked":
         message = "the Mac screen is locked; macOS app tests were not started"
         line = f"checks: screen-locked: {message}"
-    else:
+    elif warn:
         message = None
         line = "checks: warning: could not read the screen lock state; starting macOS app tests anyway"
         print(line, file=sys.stderr, flush=True)
+    else:
+        return state
     if log is not None:
         with log.open("a") as stream:
             stream.write(line + "\n")
     if message is not None:
         raise CheckFailure("screen-locked", message)
+    return state
 
 
 def validate_selector(value: str) -> str:
@@ -243,9 +246,6 @@ def xcode_run(
     root: Path, platform: str, selectors: list[str], log: Path, artifact_dir: Path,
     screen_lock: Callable[[], str] = read_screen_lock,
 ) -> tuple[int, dict[str, int]]:
-    if platform == "macos":
-        # Read right before the run, not when `ready` starts: the screen can lock during earlier steps.
-        require_unlocked_screen(screen_lock, log)
     bundle = artifact_dir / f"{platform}-{uuid.uuid4().hex}.xcresult"
     destination = "platform=macOS" if platform == "macos" else os.environ.get(
         "IOS_SIMULATOR", "platform=iOS Simulator,name=iPhone 17,OS=27.0"
@@ -253,7 +253,20 @@ def xcode_run(
     command = ["xcodebuild", "-project", "Cauldron.xcodeproj", "-scheme", "Cauldron", "-skipPackagePluginValidation", "-destination", destination]
     for selector in selectors:
         command.extend(["-only-testing:" + selector])
-    command.extend(["-resultBundlePath", str(bundle), "test"])
+    if platform == "macos":
+        # Read right before the run, not when `ready` starts: the screen can lock during earlier steps.
+        state = require_unlocked_screen(screen_lock, log)
+        # The compile takes minutes, and a screen that locks meanwhile would hang the host app at
+        # shield(2001), so build first and read the lock again just before the tests launch.
+        code, output = run_command(command + ["build-for-testing"], cwd=root / "apple", log=log)
+        if code:
+            # Compile errors read as build-failed; a bad destination or package resolution keeps its own class.
+            raise classify_failure(output, code)
+        require_unlocked_screen(screen_lock, log, warn=state != "unknown")
+        action = "test-without-building"
+    else:
+        action = "test"
+    command.extend(["-resultBundlePath", str(bundle), action])
     code, output = run_command(command, cwd=root / "apple", log=log)
     counts = None
     if bundle.exists():
