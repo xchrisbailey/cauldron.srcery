@@ -129,8 +129,11 @@ struct RecipeSearchIndexPerformanceTests {
     #expect(times[0] < Self.build)
   }
 
-  // 100 ms keeps a main-thread rebuild short of a noticeable pause: 3× today's 30 ms debug build.
-  private static let build = Duration.milliseconds(100)
+  // 100 ms keeps a main-thread rebuild short of a noticeable pause: about 6× the 16 ms -O build.
+  private static let optimisedBuild = Duration.milliseconds(100)
+  // Unoptimised builds get 250 ms: their quietest build is about 33 ms, and 126 ms under load.
+  private static let unoptimisedBuild = Duration.milliseconds(250)
+  private static let build = _isDebugAssertConfiguration() ? unoptimisedBuild : optimisedBuild
 
   // Growth catches what a budget at 1,000 recipes can't: work that grows faster than the box.
   // From 1,000, a quadratic adding 14 ms at 1,000 recipes fails (32×), well inside the 100 ms budget.

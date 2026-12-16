@@ -95,8 +95,8 @@ struct DurationTests {
     expectSame(got, entry["reading"], "duration \(duration.debugDescription)")
   }
 
-  // Each check times 2,000 and 16,000 tokens: milliseconds for a linear reader, and few enough
-  // that a quadratic one fails within seconds rather than hanging the suite.
+  // Each check times 2,000 and 16,000 tokens, or 3,000 and 24,000: milliseconds for a linear
+  // reader, and few enough that a quadratic one fails within seconds rather than hanging the suite.
   private static func recipe(withATimeLineOf tokens: Int) -> String {
     "Prep: 1 " + String(repeating: "m ", count: tokens) + "x"
       + "\n\nIngredients\n1 egg\n\nMethod\nCook it."
@@ -109,7 +109,9 @@ struct DurationTests {
       let read = TextRecipe.read(Self.recipe(withATimeLineOf: $0))
       #expect(read?.recipe.ingredients.map(\.line) == ["1 egg"])
     }
-    try await expectLinear("Distill.text", from: 2_000) {
+    // From 3,000, the most `textMax` allows at 8× (48,000 characters), so the timed reading is
+    // as long as it can be next to the call's fixed async cost.
+    try await expectLinear("Distill.text", from: 3_000) {
       let distilled = try await Distill.text(Self.recipe(withATimeLineOf: $0), extractor: nil)
       #expect(distilled.draft.ingredients.map(\.line) == ["1 egg"])
     }
