@@ -68,10 +68,13 @@ test-models:
 
 test-app: test-mac test-ios
 
-## refuses to start on a locked screen, where the host-app runner hangs at shield(2001)
+## refuses to start on a locked screen, where the host-app runner hangs at shield(2001); it checks
+## again after the build, since the screen can lock during the minutes the compile takes
 test-mac:
 	python3 -B ../tools/checks.py screen-lock
-	$(XCODEBUILD) -destination "platform=macOS" test
+	$(XCODEBUILD) -destination "platform=macOS" build-for-testing
+	python3 -B ../tools/checks.py screen-lock
+	$(XCODEBUILD) -destination "platform=macOS" test-without-building
 
 test-ios:
 	$(XCODEBUILD) -destination "$(IOS_SIMULATOR)" test
