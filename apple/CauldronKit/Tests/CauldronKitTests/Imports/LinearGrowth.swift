@@ -24,10 +24,15 @@ struct Growth {
 /// each, as the `RecipeSearchIndex` performance tests do: other tests running beside this one
 /// slow a round down, and the quietest is the least disturbed.
 ///
-/// A busy machine mostly interrupts the longer, large run, so it makes linear work look worse
-/// rather than better. Rounds go on past the first three only while the growth doesn't yet look
-/// linear, up to `rounds`. Any round that ends past `budget` is the last, so a quadratic
-/// regression fails in seconds instead of grinding through more rounds at the large size.
+/// The small size runs `factor` times back to back and counts as their average, so both sides of
+/// a round take about as long. On a machine with more busy threads than cores, a run short enough
+/// to fit in one time slice goes uninterrupted while a longer one is shared, which made linear
+/// work look several times worse (#368). What a busy machine still does mostly slows the large
+/// run, so it makes linear work look worse rather than better.
+///
+/// Rounds go on past the first three only while the growth doesn't yet look linear, up to
+/// `rounds`. Any round that ends past `budget` is the last, so a quadratic regression fails in
+/// seconds instead of grinding through more rounds at the large size.
 func growth(
   from small: Int, factor: Int = 8, rounds: Int = 15, budget: Duration = .seconds(3),
   _ work: (Int) async throws -> Void
@@ -37,7 +42,8 @@ func growth(
   var measured = Growth(
     small: .seconds(Int64.max), large: .seconds(Int64.max), factor: factor, rounds: 0)
   for round in 1...rounds {
-    let smallTook = try await clock.measure { try await work(small) }
+    let smallTook =
+      try await clock.measure { for _ in 0..<factor { try await work(small) } } / factor
     let largeTook = try await clock.measure { try await work(small * factor) }
     measured = Growth(
       small: min(measured.small, smallTook), large: min(measured.large, largeTook), factor: factor,
