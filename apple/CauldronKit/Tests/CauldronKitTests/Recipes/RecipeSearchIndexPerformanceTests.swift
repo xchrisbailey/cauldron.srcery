@@ -2,9 +2,12 @@ import CauldronKit
 import Foundation
 import Testing
 
-/// A box of 1,000 recipes, searched as someone types. Timings are medians, so one slow step on
-/// a busy machine doesn't fail the run. They run one at a time: side by side they are busy
-/// work enough to hold up other suites' timed async calls.
+/// A box of 1,000 recipes, searched as someone types. Every keystroke has a budget the search field
+/// needs to feel instant. Building the index has a budget too, since the app rebuilds it on the main
+/// thread whenever recipes change (`RecipeSearchCache`), and it has to grow linearly as the box and
+/// its vocabulary grow. Budgets retry until met or out of time, so a busy machine can't fail them on
+/// its own. They run one at a time: side by side they are busy work enough to hold up other suites'
+/// timed async calls.
 @Suite("RecipeSearchIndex at 1,000 recipes", .serialized)
 struct RecipeSearchIndexPerformanceTests {
   /// A small repeatable generator, so the box is the same on every run.
@@ -67,62 +70,109 @@ struct RecipeSearchIndexPerformanceTests {
     (1...word.count).map { String(word.prefix($0)) }
   }
 
-  /// The median time to answer each of `texts`, in the quietest of several rounds. Other tests
-  /// run beside this one and slow a round down; the quietest is the least disturbed.
-  private static func medianSearch(_ texts: [String], on index: RecipeSearchIndex) -> Duration {
+  /// The quietest time of each of `count` pieces of work, timed in rounds. Other tests run beside
+  /// this one and slow a round down; the quietest of a piece is its least disturbed.
+  ///
+  /// Rounds go on until the slowest of the quietest times is under `limit` or `budget` has passed,
+  /// so a busy machine gets more chances rather than a failure, and work that is really too slow
+  /// fails once the budget is spent.
+  private static func quietest(
+    _ count: Int, under limit: Duration, budget: Duration = .seconds(3), _ work: (Int) -> Void
+  ) -> (times: [Duration], rounds: Int) {
     let clock = ContinuousClock()
-    let rounds = (0..<9).map { _ in
-      let samples = texts.map { text in clock.measure { _ = index.search(text) } }
-      return samples.sorted()[samples.count / 2]
+    let start = clock.now
+    var times = [Duration](repeating: .seconds(Int64.max), count: count)
+    var rounds = 0
+    repeat {
+      for piece in 0..<count { times[piece] = min(times[piece], clock.measure { work(piece) }) }
+      rounds += 1
+    } while times.contains(where: { $0 >= limit }) && start.duration(to: clock.now) < budget
+    return (times, rounds)
+  }
+
+  /// Times each keystroke of `typed` and expects the slowest to be under the keystroke budget.
+  private static func expectEachKeystroke(
+    _ label: String, _ typed: [String], on index: RecipeSearchIndex,
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) {
+    var found = 0
+    let (times, rounds) = quietest(typed.count, under: keystroke) {
+      found &+= index.search(typed[$0]).count
     }
-    return rounds.min() ?? .zero
-  }
-
-  @Test func buildingTheIndexForAThousandRecipesTakesUnder50Milliseconds() {
-    let entries = Self.box(1_000)
-    let clock = ContinuousClock()
-    let built = (0..<9).map { _ in clock.measure { _ = RecipeSearchIndex(entries) } }.min() ?? .zero
-    print("RecipeSearchIndex build, 1,000 recipes: quietest of 9 \(built)")
-    #expect(built < .milliseconds(50))
-  }
-
-  @Test func eachKeystrokeOfATypedWordTakesUnder2Milliseconds() {
-    let index = RecipeSearchIndex(Self.box(1_000))
-    let typed = Self.prefixes(of: "chicken") + Self.prefixes(of: "casserole")
-    let median = Self.medianSearch(typed, on: index)
-    print("RecipeSearchIndex keystroke, 1,000 recipes: median, quietest of 9 rounds \(median)")
-    #expect(median < .milliseconds(2))
-  }
-
-  @Test func eachKeystrokeOfAMisspeltWordTakesUnder2Milliseconds() {
-    let index = RecipeSearchIndex(Self.box(1_000))
-    let typed = Self.prefixes(of: "chikcen")
-    let median = Self.medianSearch(typed, on: index)
+    // Using the results keeps the optimiser from dropping the searches it times.
+    #expect(found > 0, sourceLocation: sourceLocation)
+    let slowest = times.indices.max { times[$0] < times[$1] } ?? 0
     print(
-      "RecipeSearchIndex misspelt keystroke, 1,000 recipes: median, quietest of 9 rounds \(median)")
-    #expect(median < .milliseconds(2))
+      "RecipeSearchIndex \(label), 1,000 recipes: slowest keystroke \"\(typed[slowest])\" "
+        + "\(times[slowest]), quietest of \(rounds) rounds")
+    #expect(
+      times[slowest] < keystroke, "\"\(typed[slowest])\" took \(times[slowest])",
+      sourceLocation: sourceLocation)
   }
 
-  @Test func eachKeystrokeOfAnotherNameTakesUnder2Milliseconds() {
+  // 2 ms a keystroke keeps typing instant with room to spare: a 120 Hz frame is 8 ms.
+  private static let optimisedKeystroke = Duration.milliseconds(2)
+  // Unoptimised builds (`make test-kit`) get 5 ms: their slowest keystroke is 3.5 ms, 0.6 ms at -O.
+  private static let unoptimisedKeystroke = Duration.milliseconds(5)
+  // `#if DEBUG` stays true under `swift test -Xswiftc -O`, so ask whether this build is optimised.
+  private static let keystroke =
+    _isDebugAssertConfiguration() ? unoptimisedKeystroke : optimisedKeystroke
+
+  @Test func buildingTheIndexForAThousandRecipesFitsItsBudget() {
+    let box = Self.box(1_000)
+    var built = 0
+    let (times, rounds) = Self.quietest(1, under: Self.build) { _ in
+      built = RecipeSearchIndex(box).entries.count
+    }
+    #expect(built == 1_000)
+    print("RecipeSearchIndex build, 1,000 recipes: \(times[0]), quietest of \(rounds) rounds")
+    #expect(times[0] < Self.build)
+  }
+
+  // 100 ms keeps a main-thread rebuild short of a noticeable pause: 3× today's 30 ms debug build.
+  private static let build = Duration.milliseconds(100)
+
+  // Growth catches what a budget at 1,000 recipes can't: work that grows faster than the box.
+  // From 1,000, a quadratic adding 14 ms at 1,000 recipes fails (32×), well inside the 100 ms budget.
+  @Test func buildingTheIndexGrowsLinearly() async {
+    // A word of its own in each recipe, so the vocabulary grows with the box as a real one does.
+    var dice = Dice(state: 0x2545_F491_4F6C_DD1D)
+    let box = Self.box(8_000).map { entry in
+      let word = String((0..<8).map { _ in Character(Unicode.Scalar(UInt8(97 + dice.roll(26)))) })
+      return RecipeSearchIndex.Entry(
+        id: entry.id, title: "\(entry.title) \(word)", document: "\(entry.document) \(word)")
+    }
+    await expectLinear("RecipeSearchIndex build", from: 1_000) { count in
+      #expect(RecipeSearchIndex(Array(box.prefix(count))).entries.count == count)
+    }
+  }
+
+  @Test func eachKeystrokeOfATypedWordFitsTheBudget() {
+    let index = RecipeSearchIndex(Self.box(1_000))
+    Self.expectEachKeystroke(
+      "keystroke", Self.prefixes(of: "chicken") + Self.prefixes(of: "casserole"), on: index)
+  }
+
+  @Test func eachKeystrokeOfAMisspeltWordFitsTheBudget() {
+    let index = RecipeSearchIndex(Self.box(1_000))
+    Self.expectEachKeystroke("misspelt keystroke", Self.prefixes(of: "chikcen"), on: index)
+  }
+
+  @Test func eachKeystrokeOfAnotherNameFitsTheBudget() {
     // "eggplant" is another name for the box's aubergine, and "bell pepper" for its capsicum.
     let index = RecipeSearchIndex(Self.box(1_000))
-    let typed = Self.prefixes(of: "eggplant") + Self.prefixes(of: "bell pepper")
-    let median = Self.medianSearch(typed, on: index)
-    print("RecipeSearchIndex other-name keystroke, 1,000 recipes: median, quietest of 9 \(median)")
-    #expect(median < .milliseconds(2))
+    Self.expectEachKeystroke(
+      "other-name keystroke", Self.prefixes(of: "eggplant") + Self.prefixes(of: "bell pepper"),
+      on: index)
     #expect(index.search("eggplant").count == index.search("aubergine").count)
     #expect(index.search("eggplant").allSatisfy { $0.tier == .close })
   }
 
-  @Test func eachKeystrokeOfAThreeWordMisspeltSearchTakesUnder2Milliseconds() {
+  @Test func eachKeystrokeOfAThreeWordMisspeltSearchFitsTheBudget() {
     let index = RecipeSearchIndex(Self.box(1_000))
     // Three words, so a recipe lacking one still matches, and the first is misspelt.
-    let typed = Self.prefixes(of: "chikcen tomato casserole")
-    let median = Self.medianSearch(typed, on: index)
-    print(
-      "RecipeSearchIndex three-word misspelt keystroke, 1,000 recipes: median, quietest of 9 rounds \(median)"
-    )
-    #expect(median < .milliseconds(2))
+    Self.expectEachKeystroke(
+      "three-word misspelt keystroke", Self.prefixes(of: "chikcen tomato casserole"), on: index)
   }
 
   @Test func theBoxIsBigEnoughToMatterAndTheKeystrokesFindThings() {
