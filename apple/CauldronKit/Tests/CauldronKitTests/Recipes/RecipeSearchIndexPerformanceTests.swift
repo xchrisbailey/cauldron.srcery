@@ -136,7 +136,8 @@ struct RecipeSearchIndexPerformanceTests {
   private static let build = _isDebugAssertConfiguration() ? unoptimisedBuild : optimisedBuild
 
   // Growth catches what a budget at 1,000 recipes can't: work that grows faster than the box.
-  // From 1,000, a quadratic adding 14 ms at 1,000 recipes fails (32×), well inside the 100 ms budget.
+  // From 1,000, a quadratic adding 14 ms at 1,000 recipes fails (32×), well inside either build
+  // budget (100 ms optimised, 250 ms unoptimised).
   @Test func buildingTheIndexGrowsLinearly() async {
     // A word of its own in each recipe, so the vocabulary grows with the box as a real one does.
     var dice = Dice(state: 0x2545_F491_4F6C_DD1D)

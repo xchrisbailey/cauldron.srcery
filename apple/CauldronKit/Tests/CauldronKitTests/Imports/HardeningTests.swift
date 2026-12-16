@@ -217,9 +217,14 @@ struct PathologicalTextTests {
 
 @Suite("Microdata scanning")
 struct MicrodataScanTests {
+  private static let imageLink = "https://cdn.example/dish.jpg"
+
+  /// A recipe item with `nesting` elements of `prop`, each inside the last, around a "4". Image
+  /// elements carry a link too, since an image is read from its element's link, not its text.
   private func page(nesting: Int, prop: String, tag: String = "div") -> String {
-    "<html><body><div itemscope itemtype=\"https://schema.org/Recipe\">"
-      + (0..<nesting).map { _ in "<\(tag) itemprop=\"\(prop)\">" }.joined() + "4"
+    let link = prop == "image" ? " href=\"\(Self.imageLink)\"" : ""
+    return "<html><body><div itemscope itemtype=\"https://schema.org/Recipe\">"
+      + (0..<nesting).map { _ in "<\(tag) itemprop=\"\(prop)\"\(link)>" }.joined() + "4"
       + (0..<nesting).map { _ in "</\(tag)>" }.joined() + "</div></body></html>"
   }
 
@@ -238,8 +243,7 @@ struct MicrodataScanTests {
         && recipe.steps.allSatisfy { $0.text == "4" }
     case "author": recipe.author == "4"
     case "recipeYield": recipe.servings == 4
-    // An image is read from its element's link, and these elements have none.
-    default: recipe.imageUrl == nil
+    default: recipe.imageUrl == imageLink
     }
   }
 
@@ -270,6 +274,14 @@ struct MicrodataScanTests {
   // A growth guard, not a budget (#368), through the whole page reader: the parse, the
   // microdata and the readable text all walk the nesting. From 1,500, as for the lists above:
   // the steps' reading is a fixed 0.15 s that hides a quadratic below that.
+  // Untimed: every walk over the nesting must be a loop, not recursion, or a hostile page this
+  // deep overflows the stack. The timed checks above stop at 12,000.
+  @Test func anItemNestedFiftyThousandDeepIsRead() {
+    let document = HTMLDocument(page(nesting: 50_000, prop: "recipeIngredient"))
+    let recipe = SchemaOrg.microdataRecipe(document, base: "https://cook.example/x")
+    #expect(Self.readsTheNesting(recipe, "recipeIngredient"))
+  }
+
   @Test func nestedListsOfSteps() async throws {
     let small = 1_500
     var pages: [Int: String] = [:]
