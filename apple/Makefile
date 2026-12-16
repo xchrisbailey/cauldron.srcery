@@ -68,7 +68,9 @@ test-models:
 
 test-app: test-mac test-ios
 
+## refuses to start on a locked screen, where the host-app runner hangs at shield(2001)
 test-mac:
+	python3 -B ../tools/checks.py screen-lock
 	$(XCODEBUILD) -destination "platform=macOS" test
 
 test-ios:

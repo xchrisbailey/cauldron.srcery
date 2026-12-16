@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import importlib
 import json
 import os
 from pathlib import Path
 import fcntl
+import plistlib
 import signal
 import select
 import shutil
@@ -31,7 +33,15 @@ class ChecksCLITests(unittest.TestCase):
         (self.root / "tools/tests").mkdir(parents=True)
         self.bin = self.root / "fake-bin"
         self.bin.mkdir()
-        self.install("swift", "printf '%s\\n' \"${SWIFT_OUTPUT:-Executed 2 tests}\"\nexit \"${SWIFT_EXIT:-0}\"\n")
+        self.screen_state = self.root / ".git/screen-state"
+        self.install("swift", "if [ -n \"${LOCK_DURING_PACKAGE:-}\" ]; then echo locked > \"$SCREEN_STATE\"; fi\nprintf '%s\\n' \"${SWIFT_OUTPUT:-Executed 2 tests}\"\nexit \"${SWIFT_EXIT:-0}\"\n")
+        # The real ioreg would make these tests depend on whether this Mac is locked.
+        fixtures = self.root / "tools/tests/fixtures/checks"
+        self.install(
+            "ioreg",
+            f"state=unlocked\nif [ -n \"${{SCREEN_STATE:-}}\" ] && [ -f \"$SCREEN_STATE\" ]; then state=$(cat \"$SCREEN_STATE\"); fi\n"
+            f"if [ \"$state\" = fail ]; then exit 1; fi\ncat \"{fixtures}/ioreg-$state.plist\"\n",
+        )
         self.install("make", "if [ -n \"${CALLS:-}\" ]; then echo make >> \"$CALLS\"; fi\nexit 0\n")
         self.install("xcodebuild", "echo 'SwiftCompile normal arm64 source.swift'\nif [ \"${STALE:-0}\" = 1 ]; then echo changed >> ../tracked.txt; fi\nwhile [ $# -gt 0 ]; do if [ \"$1\" = -resultBundlePath ]; then shift; mkdir -p \"$1\"; fi; shift; done\nif [ \"${XCODE_EXIT:-0}\" != 0 ]; then if [ \"${XCODE_ASSERTION:-0}\" = 1 ]; then echo \"Test Case 'Suite.testExample' failed\"; else echo 'error: emit-module command failed'; fi; exit \"$XCODE_EXIT\"; fi\n")
         self.install(
@@ -49,6 +59,10 @@ class ChecksCLITests(unittest.TestCase):
         (self.root / "tools/tests/fixtures/checks/target-tests.json").write_text(
             '{"testNodes":[{"name":"Cauldron","nodeType":"Test Plan","children":[{"name":"CauldronTests","nodeType":"Unit test bundle","children":[{"name":"Suite","nodeType":"Test Suite","children":[{"name":"testApp()","nodeType":"Test Case","result":"Passed"}]}]},{"name":"CauldronUITests","nodeType":"UI test bundle","children":[{"name":"WeekTargetsUITests","nodeType":"Test Suite","children":[{"name":"testTargetsRoundtrip()","nodeType":"Test Case","result":"Passed"}]}]}]}]}\n'
         )
+        for state, sessions in self.console_sessions().items():
+            (self.root / f"tools/tests/fixtures/checks/ioreg-{state}.plist").write_bytes(
+                plistlib.dumps({"IOConsoleUsers": sessions})
+            )
         self.git("init", "-q")
         self.git("config", "user.email", "checks@example.test")
         self.git("config", "user.name", "Checks Test")
@@ -57,6 +71,23 @@ class ChecksCLITests(unittest.TestCase):
         self.git("add", "-f", "fake-bin")
         self.git("commit", "-qm", "fixture")
         self.assertEqual(subprocess.check_output(["git", "status", "--porcelain"], cwd=self.root, text=True), "")
+
+    @staticmethod
+    def console_sessions() -> dict[str, list[dict]]:
+        uid = os.getuid()
+        return {
+            "locked": [{"kCGSSessionUserIDKey": uid, "kCGSSessionOnConsoleKey": True, "CGSSessionScreenIsLocked": True}],
+            "unlocked": [{"kCGSSessionUserIDKey": uid, "kCGSSessionOnConsoleKey": True}],
+            # Fast user switching: this user's session is off console while someone else's is on it.
+            "unknown": [
+                {"kCGSSessionUserIDKey": uid + 1, "kCGSSessionOnConsoleKey": True},
+                {"kCGSSessionUserIDKey": uid, "kCGSSessionOnConsoleKey": False, "CGSSessionScreenIsLocked": True},
+            ],
+        }
+
+    def set_screen(self, state: str) -> str:
+        self.screen_state.write_text(state + "\n")
+        return str(self.screen_state)
 
     def tearDown(self) -> None:
         self.temporary.cleanup()
@@ -409,6 +440,77 @@ class ChecksCLITests(unittest.TestCase):
                     os.killpg(process.pid, signal.SIGTERM)
         stdout, stderr = process.communicate(timeout=5)
         self.assertEqual(process.returncode, 0, stderr + stdout)
+
+    def test_screen_lock_state_reads_only_this_users_console_session(self) -> None:
+        sys.path.insert(0, str(SOURCE))
+        self.addCleanup(sys.path.remove, str(SOURCE))
+        checks = importlib.import_module("checks")
+        uid = os.getuid()
+        sessions = self.console_sessions()
+        cases = {
+            "locked": plistlib.dumps({"IOConsoleUsers": sessions["locked"]}),
+            "unlocked": plistlib.dumps({"IOConsoleUsers": sessions["unlocked"]}),
+            "unknown": plistlib.dumps({"IOConsoleUsers": sessions["unknown"]}),
+        }
+        for expected, data in cases.items():
+            with self.subTest(expected=expected):
+                self.assertEqual(checks.screen_lock_state(data, uid), expected)
+        for unreadable in (b"", b"not a plist", plistlib.dumps({}), plistlib.dumps([]),
+                           plistlib.dumps({"IOConsoleUsers": "nope"})):
+            with self.subTest(unreadable=unreadable[:20]):
+                self.assertEqual(checks.screen_lock_state(unreadable, uid), "unknown")
+
+    def test_focused_macos_refuses_a_locked_screen_and_warns_when_unknown(self) -> None:
+        locked = self.invoke("focused", "--platform", "macos", "--test", "CauldronTests/Suite",
+                             SCREEN_STATE=self.set_screen("locked"))
+        self.assertEqual(locked.returncode, 1)
+        record = self.records()[-1]
+        self.assertEqual(record["status"], "screen-locked")
+        self.assertNotIn("$ xcodebuild", Path(record["log"]).read_text())
+        self.assertIn('-destination "platform=macOS" build-for-testing', locked.stderr)
+        self.assertIn("App tests (mac)", locked.stderr)
+
+        for state in ("unknown", "fail"):
+            with self.subTest(state=state):
+                result = self.invoke("focused", "--platform", "macos", "--test", "CauldronTests/Suite",
+                                     SCREEN_STATE=self.set_screen(state))
+                self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+                self.assertEqual(self.records()[-1]["status"], "passed")
+                warnings = [line for line in result.stderr.splitlines() if "screen lock" in line]
+                self.assertEqual(len(warnings), 1, result.stderr)
+
+        ios = self.invoke("focused", "--platform", "ios", "--test", "CauldronTests/Suite",
+                          SCREEN_STATE=self.set_screen("locked"))
+        self.assertEqual(ios.returncode, 0, ios.stderr + ios.stdout)
+
+    def test_ready_catches_a_lock_that_appears_after_it_starts(self) -> None:
+        result = self.invoke("ready", SCREEN_STATE=self.set_screen("unlocked"), LOCK_DURING_PACKAGE="1")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        record = self.records()[-1]
+        self.assertEqual(record["status"], "screen-locked")
+        self.assertEqual(record["counts"]["package"], 2)
+        log = Path(record["log"]).read_text()
+        self.assertIn("$ swift test", log)
+        self.assertNotIn("$ xcodebuild", log)
+        self.assertIn("build-for-testing", result.stderr)
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.root, text=True).strip()
+        hook_check = subprocess.run(
+            [sys.executable, "-B", "-c", "import sys; sys.path.insert(0, 'tools'); from hooks import full_checks_exist; assert not full_checks_exist(sys.argv[1])", head],
+            cwd=self.root, capture_output=True, text=True,
+        )
+        self.assertEqual(hook_check.returncode, 0, hook_check.stderr)
+
+    def test_screen_lock_subcommand_guards_make_test_mac_without_a_record(self) -> None:
+        locked = self.invoke("screen-lock", SCREEN_STATE=self.set_screen("locked"))
+        self.assertEqual(locked.returncode, 1)
+        self.assertIn("screen-locked", locked.stderr)
+        self.assertIn("build-for-testing", locked.stderr)
+        unlocked = self.invoke("screen-lock", SCREEN_STATE=self.set_screen("unlocked"))
+        self.assertEqual(unlocked.returncode, 0, unlocked.stderr)
+        unknown = self.invoke("screen-lock", SCREEN_STATE=self.set_screen("unknown"))
+        self.assertEqual(unknown.returncode, 0, unknown.stderr)
+        self.assertEqual(len(unknown.stderr.strip().splitlines()), 1, unknown.stderr)
+        self.assertEqual(self.records(), [])
 
 
 if __name__ == "__main__":
