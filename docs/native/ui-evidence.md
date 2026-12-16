@@ -19,7 +19,7 @@ exists. It adds them to the `evidence` branch under `pr-N/` and prints Markdown 
 
 `checks.py ready` is the full local suite, which release preflight needs (CI runs the same on every PR): it runs lint, package tests, Mac app tests
 (`CauldronTests` only), iOS app tests and iOS UI tests, plus tooling tests. The Mac UI suite is
-intentionally opt-in because it requires interactive macOS automation (and hangs at `shield(2001)` whenever `CGSSessionScreenIsLocked` is true; check screen lock before running Mac host-app tests locally). Run it explicitly when
+intentionally opt-in because it requires interactive macOS automation (and hangs at `shield(2001)` whenever `CGSSessionScreenIsLocked` is true, so the runner refuses to start Mac host-app tests on a locked screen). Run it explicitly when
 needed, for example `make -C apple test-focused PLATFORM=macos TEST=CauldronUITests/RecipeBoxUITests`.
 Focused UI selections retain the runner's positive executed-test and skipped-test failure guards;
 opting in never silently counts an omitted or skipped UI suite as passing. Readiness evidence

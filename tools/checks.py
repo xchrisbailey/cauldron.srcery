@@ -36,7 +36,10 @@ class CheckFailure(Exception):
         self.details = details
 
 
-BUILD_FOR_TESTING = 'xcodebuild -project Cauldron.xcodeproj -scheme Cauldron -destination "platform=macOS" build-for-testing'
+BUILD_FOR_TESTING = (
+    'xcodebuild -project Cauldron.xcodeproj -scheme Cauldron -skipPackagePluginValidation '
+    '-destination "platform=macOS" build-for-testing'
+)
 LOCKED_ADVICE = (
     f"checks: the macOS test runner hangs at shield(2001) on a locked screen; run `{BUILD_FOR_TESTING}` "
     "from apple/ instead and rely on CI's `App tests (mac)` for the test run"
