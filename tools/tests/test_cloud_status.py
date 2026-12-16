@@ -379,8 +379,9 @@ class KeychainStatusTests(unittest.TestCase):
         self.assertNotIn("env", seen)
         self.assertFalse([call for call in self.calls if call[0] == "security"])
 
-    def test_workflow_constant_starts_unset(self):
-        self.assertIsNone(cloud.XCODE_CLOUD_WORKFLOW_ID)
+    def test_workflow_constant_is_an_app_store_connect_id(self):
+        self.assertRegex(cloud.XCODE_CLOUD_WORKFLOW_ID or "",
+                         r"^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$")
 
 if __name__ == "__main__":
     unittest.main()

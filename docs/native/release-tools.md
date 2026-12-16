@@ -46,6 +46,6 @@ python3 -B tools/cloud_status.py --keychain --tag v1.2.3
 
 With `--keychain`, `--tag` resolves the tag's commit with `git rev-parse refs/tags/v1.2.3^{commit}` and implies `--version 1.2.3`; a different `--version`, or a commit SHA that isn't the tag's, is an error. Fetch tags first if the tag was made elsewhere. An exact SHA still works in place of `--tag`.
 
-The workflow ID comes from `XCODE_CLOUD_WORKFLOW_ID` at the top of `tools/cloud_status.py`. It starts as `None`; until it's set, pass `--workflow-id`, or the command stops and says where to set it. `--build-run-id` skips the workflow lookup.
+The workflow ID comes from `XCODE_CLOUD_WORKFLOW_ID` at the top of `tools/cloud_status.py`. It holds Cauldron's TestFlight workflow; `--workflow-id` overrides it, and if it's ever cleared to `None` the command stops and says where to set it. `--build-run-id` skips the workflow lookup.
 
 The Keychain values go to the status code as `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_PRIVATE_KEY_FILE`. Any `ASC_TOKEN` in your shell is dropped, so a stale token can't win. The values are never printed or passed on a command line; the one exception is the existing OpenSSL signing step, which takes the `.p8` path as an argument, as it does without `--keychain`. A missing entry names its service and the `security add-generic-password` command to add it; an empty one gets the `-U` command to replace it. If `security` fails for another reason, such as denied access, the error gives the service and exit code but not `security`'s own output.

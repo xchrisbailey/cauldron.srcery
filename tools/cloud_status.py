@@ -22,7 +22,7 @@ PAGE_LIMIT = 10
 
 # Cauldron's Xcode Cloud workflow ID in App Store Connect. --keychain uses it unless
 # --workflow-id or --build-run-id is given.
-XCODE_CLOUD_WORKFLOW_ID: str | None = None
+XCODE_CLOUD_WORKFLOW_ID: str | None = "DC05CCA3-1742-4220-BF40-0B7D4C5218C1"
 
 KEYCHAIN_SERVICES = (("ASC_KEY_ID", "cauldron-asc-key-id"),
                      ("ASC_ISSUER_ID", "cauldron-asc-issuer-id"),
