@@ -8,12 +8,15 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import plistlib
 import re
 import signal
 import subprocess
 import sys
 import time
 import uuid
+from typing import Callable
+from xml.parsers.expat import ExpatError
 
 sys.dont_write_bytecode = True
 
@@ -31,6 +34,64 @@ class CheckFailure(Exception):
         super().__init__(message)
         self.status = status
         self.details = details
+
+
+BUILD_FOR_TESTING = 'xcodebuild -project Cauldron.xcodeproj -scheme Cauldron -destination "platform=macOS" build-for-testing'
+LOCKED_ADVICE = (
+    f"checks: the macOS test runner hangs at shield(2001) on a locked screen; run `{BUILD_FOR_TESTING}` "
+    "from apple/ instead and rely on CI's `App tests (mac)` for the test run"
+)
+
+
+def screen_lock_state(data: bytes, uid: int) -> str:
+    """Return locked, unlocked or unknown for uid's on-console session in `ioreg -a` output."""
+    try:
+        root = plistlib.loads(data)
+    except (ValueError, ExpatError):
+        return "unknown"
+    sessions = root.get("IOConsoleUsers") if isinstance(root, dict) else None
+    if not isinstance(sessions, list):
+        return "unknown"
+    # Over SSH or after fast user switching this user has no on-console session, so the lock
+    # state of the screen the test runner would draw on can't be read.
+    console = [
+        session for session in sessions
+        if isinstance(session, dict)
+        and session.get("kCGSSessionUserIDKey") == uid
+        and session.get("kCGSSessionOnConsoleKey") is True
+    ]
+    if not console:
+        return "unknown"
+    return "locked" if any(session.get("CGSSessionScreenIsLocked") is True for session in console) else "unlocked"
+
+
+def read_screen_lock() -> str:
+    try:
+        result = subprocess.run(["ioreg", "-n", "Root", "-d1", "-a"], capture_output=True, check=False, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return "unknown"
+    if result.returncode:
+        return "unknown"
+    return screen_lock_state(result.stdout, os.getuid())
+
+
+def require_unlocked_screen(read: Callable[[], str], log: Path | None = None) -> None:
+    """Fail before a macOS host-app test starts on a locked screen, where it would hang."""
+    state = read()
+    if state == "unlocked":
+        return
+    if state == "locked":
+        message = "the Mac screen is locked; macOS app tests were not started"
+        line = f"checks: screen-locked: {message}"
+    else:
+        message = None
+        line = "checks: warning: could not read the screen lock state; starting macOS app tests anyway"
+        print(line, file=sys.stderr, flush=True)
+    if log is not None:
+        with log.open("a") as stream:
+            stream.write(line + "\n")
+    if message is not None:
+        raise CheckFailure("screen-locked", message)
 
 
 def validate_selector(value: str) -> str:
@@ -176,8 +237,12 @@ def xcode_target_test_count(bundle: Path, target: str) -> int:
 
 
 def xcode_run(
-    root: Path, platform: str, selectors: list[str], log: Path, artifact_dir: Path
+    root: Path, platform: str, selectors: list[str], log: Path, artifact_dir: Path,
+    screen_lock: Callable[[], str] = read_screen_lock,
 ) -> tuple[int, dict[str, int]]:
+    if platform == "macos":
+        # Read right before the run, not when `ready` starts: the screen can lock during earlier steps.
+        require_unlocked_screen(screen_lock, log)
     bundle = artifact_dir / f"{platform}-{uuid.uuid4().hex}.xcresult"
     destination = "platform=macOS" if platform == "macos" else os.environ.get(
         "IOS_SIMULATOR", "platform=iOS Simulator,name=iPhone 17,OS=27.0"
@@ -274,7 +339,9 @@ def tooling_run(root: Path, log: Path) -> int:
     return count
 
 
-def execute_ready(root: Path, log: Path, artifact_dir: Path) -> dict:
+def execute_ready(
+    root: Path, log: Path, artifact_dir: Path, screen_lock: Callable[[], str] = read_screen_lock
+) -> dict:
     counts: dict[str, object] = {}
     required_targets = {
         "macos": ["CauldronTests"],
@@ -295,7 +362,7 @@ def execute_ready(root: Path, log: Path, artifact_dir: Path) -> dict:
             selectors = targets
             try:
                 counts[platform], target_counts = xcode_run(
-                    root, platform, selectors, log, artifact_dir)
+                    root, platform, selectors, log, artifact_dir, screen_lock)
                 counts.setdefault("targetTestCounts", {})[platform] = target_counts
                 if platform == "ios":
                     counts["iosUITests"] = target_counts["CauldronUITests"]
@@ -355,11 +422,24 @@ def parser() -> argparse.ArgumentParser:
     package.add_argument("--filter")
     commands.add_parser("tooling")
     commands.add_parser("ready")
+    commands.add_parser("screen-lock", help="exit nonzero when the screen is locked; `make test-mac` runs it first")
     return result
+
+
+def screen_lock_command(read: Callable[[], str] = read_screen_lock) -> int:
+    try:
+        require_unlocked_screen(read)
+    except CheckFailure as error:
+        print(f"checks: {error.status}: {error}", file=sys.stderr)
+        print(LOCKED_ADVICE, file=sys.stderr)
+        return 1
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
+    if args.command == "screen-lock":
+        return screen_lock_command()
     root = support.repository()
     scope = "full" if args.command == "ready" else "focused"
     platform = (
@@ -420,6 +500,8 @@ def main(argv: list[str] | None = None) -> int:
         status = error.status
         details = {"error": str(error), **error.details}
         print(f"checks: {error.status}: {error}", file=sys.stderr)
+        if error.status == "screen-locked":
+            print(LOCKED_ADVICE, file=sys.stderr)
     except KeyboardInterrupt:
         status = "interrupted"
         details = {"error": "interrupted"}

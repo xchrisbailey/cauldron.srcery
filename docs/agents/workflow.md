@@ -13,7 +13,7 @@ python3 -B tools/checks.py package --filter CopyTests
 make -C apple tooling-test
 ```
 
-Use exact Xcode identifiers. A method identifier includes its parentheses; an exit-zero run with zero executed tests is a failure. The runner reads result bundles, records actual counts and classifies assertion, compilation, test-runner and selection failures separately. iOS runs share a lock; this is not permission to boot/drive an unrelated simulator. A run that finds the lock held queues behind it, printing who holds it, for up to two hours (`CAULDRON_LOCK_WAIT` seconds; `0` fails at once). To queue several runs, start them one after another.
+Use exact Xcode identifiers. A method identifier includes its parentheses; an exit-zero run with zero executed tests is a failure. The runner reads result bundles, records actual counts and classifies assertion, compilation, test-runner and selection failures separately. A macOS app-test run checks the screen right before `xcodebuild` and stops as `screen-locked` on a locked Mac, where the runner would hang; use build-for-testing locally and CI's `App tests (mac)`. iOS runs share a lock; this is not permission to boot/drive an unrelated simulator. A run that finds the lock held queues behind it, printing who holds it, for up to two hours (`CAULDRON_LOCK_WAIT` seconds; `0` fails at once). To queue several runs, start them one after another.
 
 A run's result is its exit code and the record at `.git/cauldron/runs/<id>/result.json`; the last line names it. Read that record for pass or fail. Piping the run into `tail` or `grep` reports the pipe's exit status, so a failed run reads as zero.
 
