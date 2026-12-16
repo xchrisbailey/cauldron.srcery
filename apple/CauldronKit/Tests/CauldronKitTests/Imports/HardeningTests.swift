@@ -265,9 +265,27 @@ struct MicrodataScanTests {
     }
   }
 
-  @Test func nestedListsOfSteps() {
-    let html = page(nesting: 5_000, prop: "recipeInstructions", tag: "ol")
-    #expect(seconds { _ = Distill.readPage(html: html, url: "https://cook.example/x") } < 1.5)
+  // A growth guard, not a budget (#368), through the whole page reader: the parse, the
+  // microdata and the readable text all walk the nesting. From 1,500, as for the lists above:
+  // the steps' reading is a fixed 0.15 s that hides a quadratic below that.
+  @Test func nestedListsOfSteps() async throws {
+    let small = 1_500
+    var pages: [Int: String] = [:]
+    for nesting in [small, small * 8] {
+      pages[nesting] = page(nesting: nesting, prop: "recipeInstructions", tag: "ol")
+    }
+    try await expectLinear("nested lists of steps", from: small) { nesting in
+      let html = try #require(pages[nesting])
+      let reading = Distill.readPage(html: html, url: "https://cook.example/x")
+      guard case .needsText(let request) = reading else {
+        Issue.record("\(nesting) nested lists read as a complete recipe")
+        return
+      }
+      #expect(request.text == "4")
+      let steps = request.structured?.steps.map(\.text) ?? []
+      #expect((1..<RecipeLimits.steps).contains(steps.count), "\(steps.count) steps")
+      #expect(steps.allSatisfy { $0 == "4" })
+    }
   }
 
   @Test func aNestedItemsPropertiesDontBelongToTheOuterOne() {
