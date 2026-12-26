@@ -1,0 +1,21 @@
+[site]
+title = "Cauldron"
+url = "https://cauldron.srcery.computer/"
+lang = "en"
+description = "Cauldron is a personal recipe box for iPhone, iPad and Mac. In alpha, by srcery."
+repo = "https://github.com/xchrisbailey/cauldron.srcery"
+
+[build]
+out_dir = "public"
+minify = false
+drafts = false
+
+[sitemap]
+enabled = true
+path = "/sitemap.xml"
+
+[robots]
+enabled = true
+sitemap = true
+allow = ["/"]
+disallow = []

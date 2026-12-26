@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="{{ $site.lang }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>{{ $page.title }}</title>
+    <marrow:seo />
+    <link rel="icon" href="<marrow:asset src='icon-64.png' />" type="image/png">
+    <link rel="apple-touch-icon" href="<marrow:asset src='icon-512.png' />">
+    <link rel="preload" href="<marrow:asset src='Geist-Variable.ttf' />" as="font" type="font/ttf" crossorigin>
+    <marrow:style src="style.css" />
+    <script>document.documentElement.classList.add('js')</script>
+    <marrow:script src="main.js" />
+  </head>
+  <body>
+    {{{ $page.content }}}
+  </body>
+</html>

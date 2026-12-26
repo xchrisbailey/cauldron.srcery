@@ -1,30 +1,15 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light dark">
-    <meta name="description" content="Cauldron is a personal recipe box for iPhone, iPad and Mac. In alpha, by srcery.">
-    <meta property="og:title" content="Cauldron: a recipe box">
-    <meta property="og:description" content="A personal recipe box for iPhone, iPad and Mac. In alpha, through TestFlight.">
-    <meta property="og:type" content="website">
-    <title>Cauldron: a recipe box</title>
-    <link rel="icon" href="assets/icon-64.png" type="image/png">
-    <link rel="apple-touch-icon" href="assets/icon-512.png">
-    <link rel="preload" href="assets/Geist-Variable.ttf" as="font" type="font/ttf" crossorigin>
-    <link rel="stylesheet" href="style.css">
-    <script>document.documentElement.classList.add('js')</script>
-    <script src="main.js" defer></script>
-  </head>
-  <body>
+---
+title: "Cauldron: a recipe box"
+summary: "Cauldron is a personal recipe box for iPhone, iPad and Mac. In alpha, by srcery."
+---
     <a class="skip-link" href="#main">Skip to content</a>
 
     <main id="main">
       <section class="hero" aria-labelledby="title">
         <div class="hero__room">
           <video class="hero__video" autoplay muted loop playsinline preload="metadata"
-                 poster="assets/boiling-water-2025-jan-9-poster.jpg" aria-hidden="true">
-            <source src="assets/boiling-water-2025-jan-9.webm" type="video/webm">
+                 poster="<marrow:asset src='boiling-water-2025-jan-9-poster.jpg' />" aria-hidden="true">
+            <source src="<marrow:asset src='boiling-water-2025-jan-9.webm' />" type="video/webm">
           </video>
         </div>
         <div class="hero__stage">
@@ -52,12 +37,12 @@
       <section class="plate" aria-labelledby="plate-title">
         <figure class="plate__picture">
           <div class="shots" data-shots>
-            <img class="shot shot--dark is-on" data-shot="mac" src="assets/app/mac-recipe-dark.jpg" width="1600" height="1532"
+            <img class="shot shot--dark is-on" data-shot="mac" src="<marrow:asset src='app/mac-recipe-dark.jpg' />" width="1600" height="1532"
                  alt="Cauldron on a Mac: the recipe list beside Shakshuka with feta, its tags, servings and ingredients.">
-            <img class="shot shot--light is-on" data-shot="mac" src="assets/app/mac-recipe-light.jpg" width="1600" height="1532" alt="">
-            <img class="shot shot--dark" data-shot="iphone" src="assets/app/iphone-recipe-dark.jpg" width="644" height="1400" loading="lazy"
+            <img class="shot shot--light is-on" data-shot="mac" src="<marrow:asset src='app/mac-recipe-light.jpg' />" width="1600" height="1532" alt="">
+            <img class="shot shot--dark" data-shot="iphone" src="<marrow:asset src='app/iphone-recipe-dark.jpg' />" width="644" height="1400" loading="lazy"
                  alt="Cauldron on an iPhone: Shakshuka with feta, with its times, servings and a Start cooking button.">
-            <img class="shot shot--light" data-shot="iphone" src="assets/app/iphone-recipe-light.jpg" width="644" height="1400" loading="lazy" alt="">
+            <img class="shot shot--light" data-shot="iphone" src="<marrow:asset src='app/iphone-recipe-light.jpg' />" width="644" height="1400" loading="lazy" alt="">
           </div>
         </figure>
         <div class="plate__text">
@@ -78,7 +63,7 @@
 
       <section class="recipe" id="recipe" aria-labelledby="recipe-title">
         <article class="sheet">
-          <img class="sheet__plate" src="assets/shakshuka-011.jpg" width="1920" height="1440" loading="lazy"
+          <img class="sheet__plate" src="<marrow:asset src='shakshuka-011.jpg' />" width="1920" height="1440" loading="lazy"
                alt="A pan of shakshuka on a café table, eggs set in tomato sauce, with bread and salad behind.">
           <h2 id="recipe-title">Shakshuka with feta</h2>
           <p class="sheet__intro">Every recipe in Cauldron is kept in parts: amount, unit, item and note. That’s what lets it scale and convert. Try the servings below.</p>
@@ -112,10 +97,10 @@
         <div class="story__grid">
           <figure class="story__media">
             <div class="story__pictures">
-              <img class="shot--dark is-on" data-pic="0" src="assets/app/iphone-distill-dark.jpg" width="644" height="1400" loading="lazy" alt="Import a recipe: a link field, a box to paste a recipe, and buttons to scan pages or choose photos.">
-              <img class="shot--light is-on" data-pic="0" src="assets/app/iphone-distill-light.jpg" width="644" height="1400" loading="lazy" alt="">
-              <img class="shot--dark" data-pic="1" src="assets/app/iphone-brew-dark.jpg" width="769" height="1400" loading="lazy" alt="Cooking the shakshuka: step one of five in large type, its ingredients, and a timer at 7:59.">
-              <img class="shot--light" data-pic="1" src="assets/app/iphone-brew-light.jpg" width="769" height="1400" loading="lazy" alt="">
+              <img class="shot--dark is-on" data-pic="0" src="<marrow:asset src='app/iphone-distill-dark.jpg' />" width="644" height="1400" loading="lazy" alt="Import a recipe: a link field, a box to paste a recipe, and buttons to scan pages or choose photos.">
+              <img class="shot--light is-on" data-pic="0" src="<marrow:asset src='app/iphone-distill-light.jpg' />" width="644" height="1400" loading="lazy" alt="">
+              <img class="shot--dark" data-pic="1" src="<marrow:asset src='app/iphone-brew-dark.jpg' />" width="769" height="1400" loading="lazy" alt="Cooking the shakshuka: step one of five in large type, its ingredients, and a timer at 7:59.">
+              <img class="shot--light" data-pic="1" src="<marrow:asset src='app/iphone-brew-light.jpg' />" width="769" height="1400" loading="lazy" alt="">
             </div>
           </figure>
           <ol class="story__steps">
@@ -139,8 +124,8 @@
 
       <section class="menu" id="menu" aria-labelledby="menu-title">
         <figure class="menu__plate">
-          <img class="shot--dark" src="assets/app/iphone-recipe-dark.jpg" width="644" height="1400" loading="lazy" alt="Shakshuka with feta on an iPhone, with its times, servings and a Start cooking button.">
-          <img class="shot--light" src="assets/app/iphone-recipe-light.jpg" width="644" height="1400" loading="lazy" alt="">
+          <img class="shot--dark" src="<marrow:asset src='app/iphone-recipe-dark.jpg' />" width="644" height="1400" loading="lazy" alt="Shakshuka with feta on an iPhone, with its times, servings and a Start cooking button.">
+          <img class="shot--light" src="<marrow:asset src='app/iphone-recipe-light.jpg' />" width="644" height="1400" loading="lazy" alt="">
         </figure>
         <div class="bill">
           <h2 id="menu-title">What’s in the pot</h2>
@@ -172,7 +157,7 @@
       </section>
 
       <section class="kept" aria-labelledby="kept-title">
-        <img class="kept__flame" src="assets/gas-stove-burner-flame.jpg" width="1920" height="956" loading="lazy" alt="A gas burner lit blue, seen low across the hob.">
+        <img class="kept__flame" src="<marrow:asset src='gas-stove-burner-flame.jpg' />" width="1920" height="956" loading="lazy" alt="A gas burner lit blue, seen low across the hob.">
         <div class="kept__text">
           <h2 id="kept-title">Kept in your kitchen</h2>
           <dl class="kept__facts">
@@ -191,7 +176,7 @@
 
     <footer class="footer">
       <div class="footer__mark">
-        <img class="footer__icon" src="assets/icon-512.png" width="512" height="512" alt="">
+        <img class="footer__icon" src="<marrow:asset src='icon-512.png' />" width="512" height="512" alt="">
         <p class="footer__name">cauldron<span aria-hidden="true">_</span></p>
       </div>
       <div class="footer__links">
@@ -206,5 +191,3 @@
         <button class="theme-toggle" type="button" hidden>Light mode</button>
       </div>
     </footer>
-  </body>
-</html>
