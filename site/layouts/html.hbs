@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="{{ $site.lang }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>{{ $page.title }}</title>
+    <rubric:seo />
+    <link rel="icon" href="<rubric:asset src='icon-64.png' />" type="image/png">
+    <link rel="apple-touch-icon" href="<rubric:asset src='icon-512.png' />">
+    <link rel="preload" href="<rubric:asset src='Geist-Variable.ttf' />" as="font" type="font/ttf" crossorigin>
+    <rubric:style src="style.css" />
+    <script>document.documentElement.classList.add('js')</script>
+    <rubric:script src="main.js" />
+  </head>
+  <body>
+    {{{ $page.content }}}
+  </body>
+</html>

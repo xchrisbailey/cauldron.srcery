@@ -42,18 +42,19 @@ make project    # regenerate the project after editing project.yml; needs XcodeG
 
 ## Landing page
 
-[`site/`](site) is a static HTML/CSS/JavaScript page. It uses the existing brand marks and bundled Geist fonts, with no framework, dependencies, analytics, or third-party requests.
+[`site/`](site) is built with [Rubric](https://github.com/xchrisbailey/rubric). It uses the existing brand marks and bundled Geist fonts, with no JavaScript framework, analytics, or third-party requests.
 
-[`site/assets/app`](site/assets/app) holds the app screenshots, taken from the simulator and the Mac with the sample recipes, in light and dark. The build copies `brand/site-icon-64.png` and `brand/site-icon-512.png` (exported from `brand/Cauldron.icon`) for the favicon and footer. The photographs and the video come from Wikimedia Commons; [`credits.json`](site/assets/credits.json) records each one's source and licence, and the footer credits them.
+[`site/assets/app`](site/assets/app) holds the app screenshots, taken from the simulator and the Mac with the sample recipes, in light and dark. Copies of `brand/site-icon-64.png`, `brand/site-icon-512.png` (exported from `brand/Cauldron.icon`), and the Geist fonts from `apple/Cauldron/Fonts/` live in `site/assets/` so the site builds standalone; CI refreshes them from those sources on deploy. The photographs and the video come from Wikimedia Commons; [`credits.json`](site/assets/credits.json) records each one's source and licence, and the footer credits them.
 
 ```sh
-node site/build.mjs
-python3 -m http.server 8080 --directory _site
+rubric dev -r site --open
+# or build for production:
+rubric build -r site --clean --minify --strict
 ```
 
-Open <http://localhost:8080>. The page collects nothing: tester applications aren't open, so its actions point to the GitHub repository.
+The page collects nothing: tester applications aren't open, so its actions point to the GitHub repository.
 
-The [Pages workflow](.github/workflows/pages.yml) builds and deploys the site when landing-page or brand assets change on `main`. In the repository's **Settings → Pages → Build and deployment**, choose **GitHub Actions** as the source. No custom domain is configured.
+The [Pages workflow](.github/workflows/pages.yml) builds and deploys the site with Rubric when landing-page or brand assets change on `main`. In the repository's **Settings → Pages → Build and deployment**, choose **GitHub Actions** as the source.
 
 ## Brand and development notes
 

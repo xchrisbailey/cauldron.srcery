@@ -1,12 +1,12 @@
 @font-face {
   font-family: Geist;
-  src: url("assets/Geist-Variable.ttf") format("truetype");
+  src: url("Geist-Variable.ttf") format("truetype");
   font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
   font-family: "Geist Mono"; /* taste-skill-ignore: the brand sets quantities in Geist Mono */
-  src: url("assets/GeistMono-Variable.ttf") format("truetype"); /* taste-skill-ignore */
+  src: url("GeistMono-Variable.ttf") format("truetype"); /* taste-skill-ignore */
   font-weight: 100 900;
   font-display: swap;
 }
