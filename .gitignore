@@ -32,5 +32,5 @@ xcuserdata/
 # Landing page build and local design checks
 _site/
 site/public/
-site/.marrow/
+site/.rubric/
 .taste-skill/

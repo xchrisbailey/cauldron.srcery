@@ -42,19 +42,19 @@ make project    # regenerate the project after editing project.yml; needs XcodeG
 
 ## Landing page
 
-[`site/`](site) is built with [Marrow](https://github.com/xchrisbailey/marrow). It uses the existing brand marks and bundled Geist fonts, with no JavaScript framework, analytics, or third-party requests.
+[`site/`](site) is built with [Rubric](https://github.com/xchrisbailey/rubric). It uses the existing brand marks and bundled Geist fonts, with no JavaScript framework, analytics, or third-party requests.
 
 [`site/assets/app`](site/assets/app) holds the app screenshots, taken from the simulator and the Mac with the sample recipes, in light and dark. Copies of `brand/site-icon-64.png`, `brand/site-icon-512.png` (exported from `brand/Cauldron.icon`), and the Geist fonts from `apple/Cauldron/Fonts/` live in `site/assets/` so the site builds standalone; CI refreshes them from those sources on deploy. The photographs and the video come from Wikimedia Commons; [`credits.json`](site/assets/credits.json) records each one's source and licence, and the footer credits them.
 
 ```sh
-marrow dev -r site --open
+rubric dev -r site --open
 # or build for production:
-marrow build -r site --clean --minify --strict
+rubric build -r site --clean --minify --strict
 ```
 
 The page collects nothing: tester applications aren't open, so its actions point to the GitHub repository.
 
-The [Pages workflow](.github/workflows/pages.yml) builds and deploys the site with Marrow when landing-page or brand assets change on `main`. In the repository's **Settings → Pages → Build and deployment**, choose **GitHub Actions** as the source.
+The [Pages workflow](.github/workflows/pages.yml) builds and deploys the site with Rubric when landing-page or brand assets change on `main`. In the repository's **Settings → Pages → Build and deployment**, choose **GitHub Actions** as the source.
 
 ## Brand and development notes
 
